@@ -3,12 +3,12 @@
     <scroll-view class="primary-scroll" scroll-y :show-scrollbar="false">
       <view class="primary-list">
         <view v-if="includeAll" class="primary-item" :class="{ 'is-active': activeId === null }"
-          role="button" :aria-label="allLabel" hover-class="primary-item--pressed" @click="emit('select', null)">
+          role="button" :aria-label="allLabel" hover-class="primary-item--pressed" @tap="emit('select', null)">
           <view class="primary-indicator" /><text>{{ allLabel }}</text>
         </view>
         <view v-for="category in categories" :key="String(category.id)" class="primary-item"
           :class="{ 'is-active': String(category.id) === String(activeId) }" role="button" :aria-label="category.name"
-          hover-class="primary-item--pressed" @click="emit('select', category)">
+          hover-class="primary-item--pressed" @tap="emit('select', category)">
           <view class="primary-indicator" /><text>{{ category.name }}</text>
         </view>
       </view>
@@ -31,6 +31,7 @@ const emit = defineEmits(['select'])
 .primary-scroll { width:92px; height:100%; flex:0 0 92px; background: var(--surface-page, #F2F3F5); }
 .primary-list { padding:7px 0 35px; }
 .primary-item { position:relative; display:flex; min-height:54px; padding:7px 11px; align-items:center; justify-content:center; box-sizing:border-box; color:#696d75; font-size: var(--type-body-small-size, 13px); line-height:1.35; text-align:center; overflow-wrap:anywhere; }
+.primary-item { touch-action: manipulation; }
 .primary-item.is-active { color:#202228; font-weight: var(--font-weight-bold, 700); }
 .primary-indicator { position:absolute; top:50%; left:0; width:3px; height:18px; border-radius:0 3px 3px 0; background:transparent; transform:translateY(-50%); }
 .primary-item.is-active .primary-indicator { background:var(--color-brand,#d7192d); }

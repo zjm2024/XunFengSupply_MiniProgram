@@ -672,4 +672,9 @@ watch(
     transition-duration: 1ms;
   }
 }
+
+@supports not (gap: 1px) {
+.hv-fallback > * + * { margin-top: 12px; }
+.hv-thumbs-inner > .hv-thumb + .hv-thumb { margin-left: 8px; }
+}
 </style>

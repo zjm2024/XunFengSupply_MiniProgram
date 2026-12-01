@@ -757,3 +757,10 @@
   .sku-list > * + * { margin-top: 8px; }
   @media (max-width: 839px) { .cart-layout > * + * { margin-top: var(--module-gap, 12px); } }
 }
+
+/* 已核对本容器方向与子节点的Chrome58间距回退。 */
+@supports not (gap: 1px) {
+.sku-delete-action > * + * { margin-top: 4px; }
+.search-empty > * + * { margin-top: 14px; }
+.invalid-spu-header > * + * { margin-top: 5px; }
+}

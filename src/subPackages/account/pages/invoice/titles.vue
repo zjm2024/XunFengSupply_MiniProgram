@@ -205,7 +205,7 @@ async function selectTitle(item) {
 .default-tag { display:inline-block; margin-left:8px; padding:2px 6px; border-radius:6px; background:#FCEBEE; color:var(--primary-color,#D7192D); font-size:var(--type-caption-size,12px); line-height:18px; vertical-align:middle; }
 .card-actions :deep(.app-button) { margin:0; }
 .card-actions :deep(.action-row-control) { flex:1; }
-.card-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; padding:0 12px 8px; }
+.card-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; padding:0 12px 8px; }
 .title-form { padding-bottom:8px; }
 .field-label { display:block; margin:12px 0 8px; font-size:var(--type-body-size,14px); }
 .title-form input { min-height:44px; padding:0 12px; border-radius:var(--radius-control,10px); background:var(--bg-secondary,#f6f6f6); font-size:var(--type-body-size,14px); }

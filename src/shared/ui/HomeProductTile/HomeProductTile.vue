@@ -94,4 +94,10 @@ const priceText = computed(() => '¥' + Number(props.product.price || 0).toFixed
   .home-product-image::before { content: ''; display: block; padding-top: 100%; }
   .home-product-media { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 }
+
+/* 已核对本容器方向与子节点的Chrome58间距回退。 */
+@supports not (gap: 1px) {
+.home-product-copy > * + * { margin-top: 6px; }
+.home-product-copy > .home-product-price { margin-top: auto; padding-top: 6px; }
+}
 </style>

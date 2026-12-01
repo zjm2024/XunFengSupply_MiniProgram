@@ -39,4 +39,15 @@ defineProps({
 .is-compact .list-skeleton-line { max-width: 320px; }
 @keyframes list-skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .skeleton-pulse { animation: none; } }
+
+/* 已核对本容器方向与子节点的Chrome58间距回退。 */
+@supports not (gap: 1px) {
+.list-skeleton-copy { margin-left: 14px; }
+.list-skeleton-copy > .list-skeleton-line + .list-skeleton-line { margin-top: 10px; }
+.is-compact .list-skeleton-copy { margin-left: 10px; }
+.app-list-skeleton.is-compact > .list-skeleton-row + .list-skeleton-row { margin-top: 8px; }
+}
+
+.app-list-skeleton.is-compact { gap: 0; }
+.app-list-skeleton.is-compact > .list-skeleton-row + .list-skeleton-row { margin-top: 8px; }
 </style>

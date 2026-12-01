@@ -41,9 +41,9 @@ watch(() => props.entry, entry => {
 onBeforeUnmount(() => { clearInterval(expiryTimer); matrix.value = [] })
 </script>
 <style scoped>
-.qr-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.qr-title{flex:1;min-width:0;color:var(--text-primary);font-size:var(--font-size-md,16px);font-weight: var(--font-weight-semibold, 600);line-height: 24px;overflow-wrap:anywhere}.qr-expiry{display:block;margin:0 0 16px;color:var(--text-secondary);font-size:var(--font-size-caption,12px);line-height: 20px;text-align:center}.share-qr-inline{min-width:0}
+.qr-heading{display:flex;align-items:center;justify-content:space-between;gap:0}.qr-title{flex:1;min-width:0;color:var(--text-primary);font-size:var(--font-size-md,16px);font-weight: var(--font-weight-semibold, 600);line-height: 24px;overflow-wrap:anywhere}.qr-expiry{display:block;margin:0 0 16px;color:var(--text-secondary);font-size:var(--font-size-caption,12px);line-height: 20px;text-align:center}.share-qr-inline{min-width:0}
 
-.qr-dialog-body{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;min-width:0;box-sizing:border-box;padding:4px 0}
+.qr-dialog-body{display:flex;flex-direction:column;align-items:center;gap:0;width:100%;min-width:0;box-sizing:border-box;padding:4px 0}
 .qr-entry-title{display:block;max-width:100%;text-align:center;overflow-wrap:anywhere;font-size:14px;line-height:22px;color:var(--text-secondary,#62666f)}
 .qr-code-frame{display:flex;justify-content:center;align-items:center;flex-shrink:0;max-width:100%;background:#fff;border:1px solid var(--divider-color,#eef0f3);border-radius:12px;padding:6px;box-sizing:border-box}
 .qr-code-frame :deep(.app-qr){margin:0}
@@ -52,4 +52,9 @@ onBeforeUnmount(() => { clearInterval(expiryTimer); matrix.value = [] })
 .share-qr-modal-scope :deep(.popup-header){padding:0 28px;text-align:center;margin-bottom:14px}
 .share-qr-modal-scope :deep(.popup-content){flex:1 1 auto;margin-bottom:18px;min-width:0}
 .share-qr-modal-scope :deep(.popup-actions){flex-shrink:0}
+
+/* 相邻真实节点留白，标题/期限缺省时不产生首尾空隙。 */
+.qr-heading > * + * { margin-left: 12px; }
+.qr-dialog-body > * + .qr-code-frame,
+.qr-dialog-body > * + .qr-expiry { margin-top: 12px; }
 </style>

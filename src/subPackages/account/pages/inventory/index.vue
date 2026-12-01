@@ -196,4 +196,13 @@ function formatQty(value){return Number(value||0).toLocaleString('zh-CN')}
 @media (min-width:720px) { .spu-main { grid-template-columns: 76px minmax(0,1fr) minmax(100px,auto); padding: 24px; gap: 20px; } .spu-image { width:76px; height:84px; } .spu-bottom,.sku-panel { padding-inline:24px; } .variant-edit { justify-content:flex-end; } }
 @media (max-width:374px) { .spu-main { grid-template-columns:52px minmax(0,1fr); } .spu-image { width:52px; height:64px; } .spu-quantity { grid-column:2; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:4px 8px; text-align:left; } .spu-quantity > text:first-child { grid-column:1 / -1; } .spu-quantity > text:nth-child(2) { margin:0; } }
 
+
+/* 本容器采用原断点和子项尺寸，旧内核按行/列分别保留间距。 */
+@supports not (gap: 1px) {
+.spu-facts { margin-left: -16px; margin-bottom: -4px; }
+.spu-facts > text { margin-left: 16px; margin-bottom: 4px; }
+.expand-control > * + * { margin-left: 4px; }
+.variant-main > * + * { margin-left: 12px; }
+.variant-edit > * + * { margin-left: 12px; }
+}
 </style>

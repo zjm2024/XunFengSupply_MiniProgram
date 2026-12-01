@@ -857,4 +857,23 @@ button::after { border: 0; }
   -webkit-backdrop-filter: var(--glass-card-blur, blur(16px));
   backdrop-filter: var(--glass-card-blur, blur(16px));
 }
+
+/* 本容器采用原断点和子项尺寸，旧内核按行/列分别保留间距。 */
+@supports not (gap: 1px) {
+.item-spec { margin-left: -10px; margin-bottom: -2px; }
+.item-spec > * { margin-left: 10px; margin-bottom: 2px; }
+.sku-balance { margin-left: -8px; margin-bottom: -1px; }
+.sku-balance > * { margin-left: 8px; margin-bottom: 1px; }
+.transfer-controls { margin-left: -8px; margin-bottom: -8px; }
+.transfer-controls > * { margin-left: 8px; margin-bottom: 8px; }
+.address-tab-list > .address-tab + .address-tab { margin-left: 8px; }
+.address-tab > * + * { margin-left: 10px; }
+.items-heading > * + * { margin-left: 12px; }
+.product-head > * + * { margin-left: 10px; }
+.sku-search > * + * { margin-left: 8px; }
+.empty-address-card > * + * { margin-top: 8px; }
+.review-groups > * + * { margin-top: 14px; }
+.review-heading > * + * { margin-left: 10px; }
+.review-item > * + * { margin-left: 10px; }
+}
 </style>

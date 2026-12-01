@@ -72,4 +72,11 @@ defineEmits(['update:modelValue'])
   border: 5px solid var(--color-primary, #d7192d);
   background: #fff;
 }
+
+/* 已核对本容器方向与子节点的Chrome58间距回退。 */
+@supports not (gap: 1px) {
+.app-option > .app-option-indicator { margin-left: 12px; }
+.app-option-heading { margin-left: -8px; margin-bottom: -2px; }
+.app-option-heading > text { margin-left: 8px; margin-bottom: 2px; }
+}
 </style>

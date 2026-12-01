@@ -580,7 +580,7 @@ function localError(messageKey) {
 .group-heading-text { flex: 1 1 66px; }
 .group-selected { display: block; margin-top: 1px; color: var(--color-brand-700); font-size: 11px; line-height: 1.35; }
 .group-price { color: var(--color-text-primary); font-size: 14px; font-weight: 700; }
-.group-actions { display: flex; align-items: center; gap: 3px; }
+.group-actions { display: flex; align-items: center; }
 .collapse-btn { width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-small, 8px); color: var(--color-text-secondary); background: transparent; }
 .collapse-icon { transition: transform 160ms ease; }
 .collapse-icon.expanded { transform: rotate(90deg); }

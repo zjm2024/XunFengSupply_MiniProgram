@@ -725,4 +725,8 @@ onUnmounted(() => {
 
 /* 金额按实际可用宽度缩字，父布局允许收缩。 */
 .message-icon-anchor { position: relative; display: flex; width: 21px; height: 21px; align-items: center; justify-content: center; }
+
+@supports not (gap: 1px) {
+.nav-search > * + * { margin-left: 8px; }
+}
 </style>

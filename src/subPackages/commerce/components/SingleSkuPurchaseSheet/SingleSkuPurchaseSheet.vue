@@ -366,17 +366,17 @@ function formatMoney(value) {
 .sku-options {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 12px;
+  gap: 0;
+  margin: 12px 0 -10px -10px;
 }
 
 .sku-option {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 0;
   min-height: 40px;
-  margin: 0;
+  margin: 0 0 10px 10px;
   padding: 8px 14px;
   border: 1px solid transparent;
   border-radius: var(--radius-control, 10px);
@@ -395,6 +395,7 @@ function formatMoney(value) {
 }
 
 .color-option-name {
+  margin-left: 7px;
   line-height: 20px;
 }
 

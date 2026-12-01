@@ -28,7 +28,7 @@
               class="secondary-tab"
               :class="{ 'is-active': isSameId(category.id, activeSecondaryId) }"
               hover-class="control--pressed"
-              @click="selectSecondary(category)"
+              @tap="selectSecondary(category)"
             >
               <text>{{ category.name }}</text>
             </view>
@@ -38,17 +38,19 @@
         <scroll-view
           class="category-groups-scroll" :refresher-default-style="refreshIndicatorStyle" refresher-background="transparent" :refresher-threshold="48" :refresher-enabled="true" :refresher-triggered="refreshing" @refresherrefresh="refreshCategories"
           scroll-y
-          scroll-with-animation
+          :scroll-with-animation="false"
           :show-scrollbar="false"
           :scroll-top="contentScrollTop"
           @scroll="recordContentScroll"
+          :lower-threshold="240"
+          @scrolltolower="showNextSection"
         >
           <!-- #ifdef H5 -->
           <template #refresher><view class="compact-refresher"><view class="compact-refresher-icon" :class="{ 'is-refreshing': refreshing }"><AppIcon name="refresh" :size="20" color="#737A84" /></view></view></template>
           <!-- #endif -->
           <view class="category-groups">
             <view
-              v-for="section in categorySections"
+              v-for="section in visibleSections"
               :key="String(section.id)"
               class="category-group"
             >
@@ -88,6 +90,8 @@
               </view>
             </view>
 
+            <view v-if="hasMoreSections" class="category-load-sentinel" aria-hidden="true" />
+
             <!-- <view class="deep-category-hint">
               <AppIcon name="filter" :size="18" />
               <text>分类页展示前三层，更深层级请在商品列表筛选</text>
@@ -104,7 +108,7 @@ let refreshIndicatorStyle = 'black'
 // #ifdef H5
 refreshIndicatorStyle = 'none'
 // #endif
-import { computed, nextTick, ref, watch, onBeforeUnmount } from 'vue'
+import { computed, getCurrentInstance, nextTick, onMounted, ref, shallowRef, watch, onBeforeUnmount } from 'vue'
 import { t } from '@/shared/i18n/index.js'
 import AppPageState from '@/shared/ui/AppPageState/AppPageState.vue'
 import AppIcon from '@/shared/ui/AppIcon/AppIcon.vue'
@@ -116,6 +120,21 @@ import noSearchResultSvg from '@/shared/assets/illustrations/no-search-result.sv
 const props = defineProps({ categories: { type: Array, default: () => [] }, active: { type: Boolean, default: true }, loading: Boolean, failed: Boolean, refreshing: Boolean, emptyTitle: { type: String, default: '' }, showPrice: { type: Boolean, default: true }, loadProducts: { type: Function, required: true } })
 const emit = defineEmits(['product', 'category', 'refresh'])
 let generation = 0
+let selectionVersion = 0
+let scrollResetVersion = 0
+const instance = getCurrentInstance()
+let mounted = false
+let displayVersion = 0
+let displayFrame = null
+let nativeFrame = false
+let sectionObserver = null
+let observerVersion = 0
+// 选中高亮先绘制；右栏保持原快照，到后续绘制帧才重建首个分组。
+const displayedSections = shallowRef([])
+const renderedSectionCount = ref(1)
+const visibleSections = computed(() => displayedSections.value.slice(0, renderedSectionCount.value))
+const hasMoreSections = computed(() => renderedSectionCount.value < displayedSections.value.length)
+const previewBusy = computed(() => visibleSections.value.some(section => isSectionLoading(section)))
 const previewRequests = new Map()
 /** 重新读取分类由所属入口授权，展示层不调用业务API。 */
 function refreshCategories() { emit('refresh') }
@@ -175,30 +194,121 @@ function setActiveRoot(category) {
 /** 切换一级分类，复用当前分类数据。 */
 function selectPrimary(category) {
   if (isSameId(category.id, activeRootId.value)) return
+  selectionVersion++
   setActiveRoot(category)
 }
 
 /** 切换二级标签并更新三级分组。 */
 function selectSecondary(category) {
   if (isSameId(category.id, activeSecondaryId.value)) return
+  selectionVersion++
   activeSecondaryId.value = category.id
   resetContentScroll()
 }
 
 /** 分类切换复位内容滚动。 */
 async function resetContentScroll() {
+  const reset = ++scrollResetVersion
   lastContentScrollTop = 0
   contentScrollTop.value = 1
   await nextTick()
-  contentScrollTop.value = 0
+  if (reset === scrollResetVersion) contentScrollTop.value = 0
 }
 
-/** 每批最多三个分组加载预览，分类变更后停止旧批次。 */
+/** 撤销尚未呈现的旧选择；已经进入原生队列的回调仍由代际拦截。 */
+function cancelSectionDisplay() {
+  displayVersion++
+  if (displayFrame !== null) {
+    if (nativeFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(displayFrame)
+    else clearTimeout(displayFrame)
+    displayFrame = null
+  }
+}
+
+function requestDisplayFrame(callback) {
+  nativeFrame = typeof requestAnimationFrame === 'function'
+  return nativeFrame ? requestAnimationFrame(callback) : setTimeout(callback, 16)
+}
+
+/** 两帧分开高亮与右栏重建；不等待接口，不套用分页最短反馈。 */
+function scheduleSectionDisplay(sections) {
+  cancelSectionDisplay()
+  disconnectSectionObserver()
+  const version = displayVersion
+  if (!props.active) return
+  if (displayedSections.value === sections) { observeNextSection(); return }
+  void nextTick(() => {
+    if (version !== displayVersion || !props.active) return
+    displayFrame = requestDisplayFrame(() => {
+      if (version !== displayVersion || !props.active) return
+      displayFrame = requestDisplayFrame(() => {
+        displayFrame = null
+        if (version !== displayVersion || !props.active) return
+        renderedSectionCount.value = 1
+        displayedSections.value = sections
+      })
+    })
+  })
+}
+
+function disconnectSectionObserver() {
+  observerVersion++
+  sectionObserver?.disconnect()
+  sectionObserver = null
+}
+
+/** 首屏不足时继续补齐，滚动接近底部每次只展开一个分组。 */
+function showNextSection() {
+  if (!props.active || displayedSections.value !== categorySections.value || previewBusy.value || !hasMoreSections.value) return
+  disconnectSectionObserver()
+  const section = displayedSections.value[renderedSectionCount.value]
+  renderedSectionCount.value++
+  void loadProductPreviews([section])
+}
+
+/** 不支持观察器时用实际容器尺寸补齐短内容，滚动事件继续作为后备入口。 */
+function measureNextSection(version) {
+  if (typeof uni === 'undefined' || typeof uni.createSelectorQuery !== 'function' || !instance?.proxy) return
+  const query = uni.createSelectorQuery().in(instance.proxy)
+  query.select('.category-groups-scroll').boundingClientRect()
+  query.select('.category-groups').boundingClientRect()
+  query.exec(rects => {
+    if (version !== observerVersion || !props.active) return
+    const [viewport, content] = rects || []
+    if (viewport?.height > 0 && content && content.height <= viewport.height + 240) showNextSection()
+  })
+}
+
+/** 每个浏览器只持有一个分组观察器，不为屏外分组创建商品和图片观察器。 */
+async function observeNextSection() {
+  disconnectSectionObserver()
+  const version = observerVersion
+  if (!mounted || !props.active || displayedSections.value !== categorySections.value || previewBusy.value || !hasMoreSections.value) return
+  await nextTick()
+  if (version !== observerVersion || !props.active) return
+  try {
+    if (typeof uni === 'undefined' || typeof uni.createIntersectionObserver !== 'function' || !instance?.proxy) {
+      measureNextSection(version)
+      return
+    }
+    sectionObserver = uni.createIntersectionObserver(instance.proxy, { thresholds: [0] })
+    sectionObserver.relativeTo('.category-groups-scroll', { bottom: 240 }).observe('.category-load-sentinel', result => {
+      if (version === observerVersion && Number(result.intersectionRatio) > 0) showNextSection()
+    })
+  } catch {
+    sectionObserver?.disconnect()
+    sectionObserver = null
+    measureNextSection(version)
+  }
+}
+
+/** 刷新仅重读已展开分组；分类变更后停止旧批次。 */
 async function loadProductPreviews(sections) {
   const version = generation
+  const selection = selectionVersion
   const pendingSections = sections.filter(section => !loadedCategoryIds.value[categoryKey(section)])
   for (let index = 0; index < pendingSections.length; index += 3) {
-    if (version !== generation || !props.active) return
+    if (version !== generation || selection !== selectionVersion || !props.active) return
     await Promise.all(pendingSections.slice(index, index + 3).map(loadSectionProducts))
   }
 }
@@ -239,7 +349,7 @@ function refreshPreviews(force = true) {
     loadingByCategory.value = {}
     loadedCategoryIds.value = {}
   }
-  return loadProductPreviews(categorySections.value)
+  return loadProductPreviews(categorySections.value.slice(0, displayedSections.value === categorySections.value ? renderedSectionCount.value : 1))
 }
 defineExpose({ refreshPreviews })
 
@@ -262,19 +372,23 @@ function getGroupSubtitle(section) {
 
 /** 通知业务入口打开商品详情。 */
 function openProduct(product) {
-  if (!product?.productId) return
+  if (!product?.productId || displayedSections.value !== categorySections.value) return
   emit('product', product.productId)
 }
 
 /** 通知业务入口打开分类查询列表。 */
 function openCategoryProducts(category) {
-  if (category?.id === null || category?.id === undefined || category?.id === '') return
+  if (displayedSections.value !== categorySections.value || category?.id === null || category?.id === undefined || category?.id === '') return
   emit('category', category.id)
 }
 
 /** 分类树更换时使旧授权预览失效，仍存在的选中分类保留。 */
 watch(() => props.categories, () => {
   generation++
+  cancelSectionDisplay()
+  disconnectSectionObserver()
+  displayedSections.value = []
+  renderedSectionCount.value = 1
   previewRequests.clear()
   productsByCategory.value = {}; loadingByCategory.value = {}; loadedCategoryIds.value = {}
   const root = props.categories.find(item => isSameId(item.id, activeRootId.value))
@@ -283,11 +397,12 @@ watch(() => props.categories, () => {
     activeSecondaryId.value = secondaryCategories.value[0]?.id ?? root.id
     resetContentScroll()
   }
-  if (props.active) loadProductPreviews(categorySections.value)
+  if (props.active) loadProductPreviews(categorySections.value.slice(0, 1))
 }, { immediate: true })
 /** 隐藏暂停后续批次；已受理请求可以完成，重新激活复用成功结果。 */
 watch(() => props.active, async active => {
-  if (!active) return
+  if (!active) { cancelSectionDisplay(); disconnectSectionObserver(); return }
+  scheduleSectionDisplay(categorySections.value)
   const version = generation
   const target = lastContentScrollTop
   restoringContentScroll = true
@@ -295,10 +410,19 @@ watch(() => props.active, async active => {
   await nextTick()
   if (props.active && version === generation) contentScrollTop.value = target
   restoringContentScroll = false
-  if (props.active) loadProductPreviews(categorySections.value)
+  if (props.active) loadProductPreviews(categorySections.value.slice(0, displayedSections.value === categorySections.value ? renderedSectionCount.value : 1))
 })
-watch(categorySections, sections => { if (props.active) loadProductPreviews(sections) }, { flush: 'post' })
-onBeforeUnmount(() => { generation++ })
+watch(categorySections, sections => {
+  scheduleSectionDisplay(sections)
+  if (props.active) loadProductPreviews(sections.slice(0, 1))
+}, { immediate: true, flush: 'pre' })
+watch([visibleSections, previewBusy], observeNextSection, { flush: 'post' })
+onMounted(() => { mounted = true; observeNextSection() })
+onBeforeUnmount(() => {
+  generation++; selectionVersion++; scrollResetVersion++
+  cancelSectionDisplay()
+  disconnectSectionObserver()
+})
 </script>
 <style lang="scss" scoped>
 .tab-page {
@@ -367,6 +491,8 @@ onBeforeUnmount(() => { generation++ })
 .category-groups {
   padding-bottom: 18px;
 }
+
+.category-load-sentinel { height: 1px; }
 
 .category-group {
   margin-bottom: 10px;
@@ -637,5 +763,11 @@ onBeforeUnmount(() => { generation++ })
 
 @supports not (gap: 1px) {
 .state-box > * + * { margin-top: 8px; }
+}
+
+.secondary-tab { touch-action: manipulation; }
+@supports not (gap: 1px) {
+  .secondary-tab-list > .secondary-tab + .secondary-tab { margin-left: 8px; }
+  @media (min-width: 821px) { .secondary-tab-list > .secondary-tab + .secondary-tab { margin-left: 10px; } }
 }
 </style>

@@ -31,7 +31,7 @@ function select(event) {
 .finance-filter {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 0;
   box-sizing: border-box;
   min-height: 44px;
   padding: 8px 12px;
@@ -42,4 +42,6 @@ function select(event) {
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+
+.finance-filter > * + * { margin-left: 7px; }
 </style>

@@ -368,3 +368,11 @@
   -webkit-backdrop-filter: var(--glass-card-blur, blur(16px));
   backdrop-filter: var(--glass-card-blur, blur(16px));
 }
+
+/* 本容器采用原断点和子项尺寸，旧内核按行/列分别保留间距。 */
+@supports not (gap: 1px) {
+.item-shipment { margin-left: -10px; margin-bottom: -6px; }
+.item-shipment > * { margin-left: 10px; margin-bottom: 6px; }
+.item-shipment-quantities { margin-left: -12px; margin-bottom: -5px; }
+.item-shipment-quantities > * { margin-left: 12px; margin-bottom: 5px; }
+}

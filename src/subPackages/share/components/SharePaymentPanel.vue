@@ -47,4 +47,10 @@ const nativeMatrix = computed(() => props.payment.codeUrl ? createQrMatrix(props
 .native-pay { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 12px; text-align: center; }
 .native-pay, .method-tip { color: var(--type-secondary-color); font-size: var(--type-caption-size, 12px); line-height: 1.5; }
 .method-tip { display: block; margin-top: 8px; }
+
+/* 已核对本容器方向与子节点的Chrome58间距回退。 */
+@supports not (gap: 1px) {
+.payment-status > * + * { margin-left: 8px; }
+.native-pay > * + * { margin-top: 8px; }
+}
 </style>

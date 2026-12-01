@@ -53,4 +53,8 @@ defineProps({
 }
 
 .app-list-group.compact { border-radius: var(--radius-control, 10px); }
+
+@supports not (gap: 1px) {
+.section-heading > * + * { margin-left: 12px; }
+}
 </style>

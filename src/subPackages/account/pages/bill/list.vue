@@ -337,4 +337,17 @@ function statusType(status) { return ({ 0: 'warning', 1: 'success', 2: 'info' })
   -webkit-backdrop-filter: var(--glass-card-blur, blur(16px));
   backdrop-filter: var(--glass-card-blur, blur(16px));
 }
+
+/* 本容器采用原断点和子项尺寸，旧内核按行/列分别保留间距。 */
+@supports not (gap: 1px) {
+.overview-period { margin-left: -12px; margin-bottom: -4px; }
+.overview-period > * { margin-left: 12px; margin-bottom: 4px; }
+.bill-card-head { margin-left: -12px; margin-bottom: -8px; }
+.bill-card-head > * { margin-left: 12px; margin-bottom: 8px; }
+.bill-foot { margin-left: -12px; margin-bottom: -10px; }
+.bill-foot > * { margin-left: 12px; margin-bottom: 10px; }
+.month-trigger > * + * { margin-left: 8px; }
+.overview-metrics > view > * + *, .bill-amount-row > view > * + * { margin-top: 6px; }
+@media (min-width: 760px) { .overview-metrics > view > * + * { margin-top: 10px; } }
+}
 </style>

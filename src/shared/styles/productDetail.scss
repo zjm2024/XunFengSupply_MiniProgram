@@ -416,3 +416,21 @@
 @supports not (aspect-ratio: 1 / 1) {
   @media (min-width: 960px) { .image-swiper { height: 360px; } }
 }
+
+/* 已核对本容器方向与子节点的Chrome58间距回退。 */
+@supports not (gap: 1px) {
+.promotion-heading > * + *, .promotion-item-heading > * + * { margin-left: 12px; }
+.promotion-title-row > * + * { margin-left: 7px; }
+.promotion-rule-line > * + * { margin-left: 8px; }
+.promotion-gift > * + * { margin-left: 9px; }
+.price-variant > * + * { margin-left: 5px; }
+.param-row { grid-column-gap: 12px; }
+}
+
+/* 本容器采用原断点和子项尺寸，旧内核按行/列分别保留间距。 */
+@supports not (gap: 1px) {
+.sku-options { margin-left: -10px; margin-bottom: -10px; }
+.sku-options > .sku-chip { margin-left: 10px; margin-bottom: 10px; }
+.facts { margin-left: -8px; margin-bottom: -8px; }
+.facts > * { margin-left: 8px; margin-bottom: 8px; }
+}

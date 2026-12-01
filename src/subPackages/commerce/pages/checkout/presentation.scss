@@ -890,3 +890,15 @@
   .product-list > * + * { margin-top: 8px; }
   @media (min-width: 800px) { .checkout-main > * + *, .checkout-side > * + * { margin-top: 16px; } }
 }
+
+/* 已核对本容器方向与子节点的Chrome58间距回退。 */
+@supports not (gap: 1px) {
+.heading-copy > * + * { margin-top: 3px; }
+.checkout-section-title::before { margin-right: 8px; }
+.address-entry > * + * { margin-left: 12px; }
+.address-action > * + * { margin-left: 2px; }
+.empty-address-copy > * + * { margin-top: 3px; }
+.carrier-selector-copy > * + * { margin-top: 2px; }
+.choice-copy > * + * { margin-top: 2px; }
+.amount-list > * + * { margin-top: 11px; }
+}

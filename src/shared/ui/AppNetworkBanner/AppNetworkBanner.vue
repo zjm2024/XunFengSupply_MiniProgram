@@ -208,4 +208,8 @@ function handleClose() {
     }
   }
 }
+
+@supports not (gap: 1px) {
+.network-banner .banner-content > * + * { margin-left: 8px; }
+}
 </style>

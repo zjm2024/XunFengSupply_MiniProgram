@@ -16,3 +16,11 @@
 .flow-meta, .balance-line { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; }
 .balance-line .amount-text, .flow-meta .amount-text { min-width: 0; font-size: inherit; }
 
+
+/* 本容器采用原断点和子项尺寸，旧内核按行/列分别保留间距。 */
+@supports not (gap: 1px) {
+.flow-meta { margin-left: -12px; margin-bottom: -6px; }
+.flow-meta > * { margin-left: 12px; margin-bottom: 6px; }
+.balance-line { margin-left: -12px; margin-bottom: -6px; }
+.balance-line > * { margin-left: 12px; margin-bottom: 6px; }
+}

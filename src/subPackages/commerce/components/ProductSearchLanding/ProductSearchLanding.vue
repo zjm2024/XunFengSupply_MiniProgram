@@ -99,11 +99,12 @@ defineEmits(['search', 'clear-history'])
 .history-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 10px;
+  gap: 0;
+  margin: 10px 0 -10px -10px;
 }
 
 .history-chip {
+  margin: 0 0 10px 10px;
   max-width: 220px;
   min-height: 36px;
   display: flex;
@@ -135,11 +136,13 @@ defineEmits(['search', 'clear-history'])
   min-height: 54px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0;
   border-bottom: 1px solid rgba(42, 44, 51, .07);
   color: #30333a;
   font-size: var(--type-body-size, 14px);
 }
+
+.recommendation-item > text { margin-left: 12px; }
 
 .recommendation-item :deep(.app-icon) {
   flex-shrink: 0;

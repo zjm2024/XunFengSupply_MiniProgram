@@ -140,4 +140,8 @@ function handleTap(event) {
   .item-icon, .item-arrow { margin-top: 2px; }
   .item-value { max-width: 42%; padding-top: 2px; }
 }
+
+@supports not (gap: 1px) {
+.app-list-item > * + * { margin-left: var(--module-gap, 12px); }
+}
 </style>

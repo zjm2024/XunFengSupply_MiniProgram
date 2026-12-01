@@ -351,4 +351,15 @@ const functionEntries = computed(() => [
   .function-grid { gap: 10px; }
   .function-item { min-height: 74px; font-size: 13px; }
 }
+
+/* 已核对本容器方向与子节点的Chrome58间距回退。 */
+@supports not (gap: 1px) {
+.name-row > * + * { margin-left: 5px; }
+.account-notice > * + * { margin-left: 7px; }
+.heading-link > * + * { margin-left: 2px; }
+.order-status > * + * { margin-top: 8px; }
+.function-item > * + * { margin-top: 4px; }
+.identity-row { margin-left: -6px; margin-bottom: -6px; }
+.identity-row > text { margin-left: 6px; margin-bottom: 6px; }
+}
 </style>
