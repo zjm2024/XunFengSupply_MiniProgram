@@ -882,3 +882,11 @@
 .payable-row, .amount-row { gap: 10px; }
 .amount-row > text, .footer-label { flex: none; }
 .product-meta .amount-text { font-size: inherit; }
+
+/* Chrome 58 不支持 gap；仅为本页纵向卡片补充相邻间距。 */
+@supports not (gap: 1px) {
+  .checkout-main > * + *, .checkout-side > * + * { margin-top: var(--module-gap, 12px); }
+  .checkout-spu-list > * + * { margin-top: 10px; }
+  .product-list > * + * { margin-top: 8px; }
+  @media (min-width: 800px) { .checkout-main > * + *, .checkout-side > * + * { margin-top: 16px; } }
+}

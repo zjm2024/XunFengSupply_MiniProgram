@@ -115,4 +115,9 @@ const panelClass = computed(() => ({
 .progress-step.current .progress-label { color: #fff; font-weight: var(--font-weight-bold, 700); }
 @media (min-width: 720px) { .order-status-panel { padding: 19px 20px 20px; } .status-title { font-size: var(--type-heading-size, 24px); } }
 @media (max-width: 340px) { .order-status-panel { padding-right: 13px; padding-left: 13px; } .status-title { font-size: var(--type-page-title-size, 20px); } .progress-label { font-size: var(--type-caption-size, 12px); } }
+
+/* 显式相邻间距不依赖Flex gap，旧内核与现代布局保持同一节奏。 */
+.status-overview, .progress-step { gap: 0; }
+.status-overview > * + * { margin-left: 12px; }
+.progress-step > * + * { margin-top: 6px; }
 </style>

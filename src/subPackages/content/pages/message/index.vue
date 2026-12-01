@@ -104,7 +104,8 @@ async function handleMarkAllRead() {
 .hero-desc { display:block; margin-top:10px; max-width:220px; color:#68636c; font-size:13px; line-height:1.7; }
 .hero-accent { width:24px; height:3px; margin-top:14px; border-radius:3px; background:#d7192d; }
 .hero-art { position:absolute; width:138px; height:144px; right:-7px; bottom:0; }
-.category-list { display:flex; flex-direction:column; gap:12px; }
+.category-list { display:flex; flex-direction:column; }
+.category-list > .category-row + .category-row { margin-top:12px; }
 .category-row { display:flex; align-items:center; gap:13px; width:100%; min-height:92px; padding:16px; margin:0; border:0; border-radius:18px; background:#fff; text-align:left; line-height:1.5; box-shadow:0 5px 20px rgba(42,52,78,.035); transition:background .15s; }
 .category-row::after,.mark-all-read-icon::after { border:0; }
 .category-art { width:54px; height:54px; flex:none; }

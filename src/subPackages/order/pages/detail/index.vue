@@ -773,4 +773,11 @@ function splitItemQuantityText(split, item) {
   -webkit-backdrop-filter: var(--glass-card-blur, blur(16px));
   backdrop-filter: var(--glass-card-blur, blur(16px));
 }
+
+/* Chrome 58 不支持 gap；仅为本页纵向卡片补充相邻间距。 */
+@supports not (gap: 1px) {
+  .detail-main-column > * + *, .detail-side-column > * + * { margin-top: var(--module-gap, 12px); }
+  @media (max-width: 719px) { .detail-columns > * + * { margin-top: var(--module-gap, 12px); } }
+  @media (min-width: 720px) { .detail-main-column > * + *, .detail-side-column > * + * { margin-top: 10px; } }
+}
 </style>

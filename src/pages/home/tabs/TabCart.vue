@@ -134,4 +134,8 @@ async function openProductList() { await navigator.navigateTo(routes.commerce.pr
   -webkit-backdrop-filter: var(--glass-card-blur, blur(16px));
   backdrop-filter: var(--glass-card-blur, blur(16px));
 }
+
+@supports not (gap: 1px) {
+.state-box > * + *, .empty-cart > * + * { margin-top: 10px; }
+}
 </style>

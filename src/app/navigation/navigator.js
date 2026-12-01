@@ -353,7 +353,7 @@ export const navigator = {
     _isHandlingAuth = true
     try {
       const userStore = useUserStore()
-      await userStore.logout()
+      await userStore.logout({ revokeDevice: false })
       return doUniNavigate('reLaunch', APP_SURFACE.mode === 'share-h5' ? APP_SURFACE.entry : routes.auth.login())
     } catch (e) {
       console.error('[Navigator] handleAuthError 失败:', e)

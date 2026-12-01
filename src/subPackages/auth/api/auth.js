@@ -31,6 +31,7 @@ export function login(username, password, verification = {}) {
     username,
     password,
     captchaToken: verification.captchaToken || null,
+    deviceProof: verification.deviceProof || null,
   }, { anonymous: true })
 }
 

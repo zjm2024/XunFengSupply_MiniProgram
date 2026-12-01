@@ -1,6 +1,9 @@
 import { defineConfig, loadEnv } from 'vite'
 import uni from '@dcloudio/vite-plugin-uni'
 import path from 'path'
+import legacyGridGap from './scripts/postcssLegacyGridGap.js'
+import legacyLayout from './scripts/postcssLegacyLayout.js'
+import legacyMath from './scripts/postcssLegacyMath.js'
 import { createReadStream, existsSync } from 'node:fs'
 import { SHARE_PUBLIC_ROUTES } from './src/app/config/sharePublicRoutes.js'
 
@@ -51,6 +54,7 @@ export default defineConfig(({ mode }) => {
         return result
       },
     }],
+    css: { postcss: { plugins: [legacyGridGap(), legacyLayout(), legacyMath()] } },
     resolve: {
       alias: { '@': path.resolve(__dirname, 'src') },
     },

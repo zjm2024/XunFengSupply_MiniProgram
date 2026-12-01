@@ -406,3 +406,13 @@
   -webkit-backdrop-filter: var(--glass-card-blur, blur(16px));
   backdrop-filter: var(--glass-card-blur, blur(16px));
 }
+
+/* Chrome 58 不支持 gap；仅为本页纵向卡片补充相邻间距。 */
+@supports not (gap: 1px) {
+  .detail-main > * + * { margin-top: 12px; }
+  @media (min-width: 960px) { .detail-main > * + * { margin-top: 14px; } }
+}
+
+@supports not (aspect-ratio: 1 / 1) {
+  @media (min-width: 960px) { .image-swiper { height: 360px; } }
+}

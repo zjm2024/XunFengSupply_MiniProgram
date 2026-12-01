@@ -22,7 +22,8 @@ defineProps({
 })
 </script>
 <style scoped>
-.app-list-skeleton { display: flex; flex-direction: column; gap: 12px; width: 100%; box-sizing: border-box; }
+.app-list-skeleton { display: flex; flex-direction: column; width: 100%; box-sizing: border-box; }
+.app-list-skeleton > .list-skeleton-row + .list-skeleton-row { margin-top: 12px; }
 .list-skeleton-row { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 14px; background: #fff; box-sizing: border-box; }
 .list-skeleton-media { flex-shrink: 0; width: 64px; height: 64px; border-radius: 10px; background: #eef0f3; }
 .list-skeleton-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }

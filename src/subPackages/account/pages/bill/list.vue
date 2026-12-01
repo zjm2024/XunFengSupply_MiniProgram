@@ -84,7 +84,6 @@
 
                   <view class="bill-foot">
                     <text>{{ t('account.billing.generated', { date: formatDate(bill.generatedAt) }) }}</text>
-                    <view><text>{{ t('account.billing.details') }}</text><AppIcon name="chevron-right" :size="16" /></view>
                   </view>
                 </view>
               </view>
@@ -307,10 +306,9 @@ function statusType(status) { return ({ 0: 'warning', 1: 'success', 2: 'info' })
 .bill-page :deep(.bill-status) { font-size: var(--type-micro-size, 11px); }
 .bill-amount-row { margin-top: 14px; padding: 14px 0; border-top: 1px solid #ECEEF1; border-bottom: 1px solid #ECEEF1; }
 .bill-amount { display: block; color: #1F2329; font-size: var(--type-bill-amount-size, 22px); font-weight: var(--font-weight-bold, 700); font-variant-numeric: tabular-nums; }
-.bill-foot, .bill-foot > view { display: flex; align-items: center; }
+.bill-foot { display: flex; align-items: center; }
 .bill-foot { flex-wrap: wrap; justify-content: space-between; gap: 10px 12px; padding-top: 12px; color: #757A83; font-size: var(--type-caption-size, 12px); line-height: 1.5; }
 .bill-foot > text { min-width: 0; overflow-wrap: anywhere; }
-.bill-foot > view { flex: 0 0 auto; min-height: 32px; gap: 2px; color: #454B54; }
 .filter-empty { display: flex; flex-direction: column; align-items: center; padding: 20px 0 34px; color: #62666F; font-size: var(--type-caption-size, 12px); text-align: center; }
 .filter-empty-illustration { width: 128px; height: 128px; }
 @media screen and (min-width: 720px) {

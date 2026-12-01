@@ -105,3 +105,13 @@
 
 .checkout-status-copy.is-retry { min-height: 44px; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .checkout-status-copy.is-retry:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+
+@supports not (display: contents) {
+  @media (max-width: 480px) {
+    .checkout-member-copy { display: flex; flex-direction: column; grid-column: 1; min-width: 0; }
+  }
+}
+
+@supports not (gap: 1px) {
+  .checkout-status > :not(text):not(uni-text) { flex: 0 0 auto; white-space: nowrap; }
+}

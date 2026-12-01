@@ -228,4 +228,9 @@ function goBack() { navigator.back() }
   .manual-title { font-size: var(--type-section-title-size, 20px); line-height: 1.45; }
 }
 @media (prefers-reduced-motion: reduce) { .article-body-spinner { animation: none; } }
+
+@supports not (gap: 1px) {
+.state-box > * + * { margin-top: 9px; }
+.article-body-state > * + * { margin-left: 10px; }
+}
 </style>

@@ -42,7 +42,7 @@ const spacerStyle = computed(() => {
 
   // H5 没有原生状态栏，只保留浏览器安全区和调用方要求的额外间距。
   // #ifdef H5
-  height = `calc(${extra}px + env(safe-area-inset-top))`
+  height = `calc(${extra}px + var(--page-safe-area-top, 0px))`
   // #endif
 
   return { height }

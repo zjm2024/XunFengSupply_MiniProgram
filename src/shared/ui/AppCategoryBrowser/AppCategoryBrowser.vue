@@ -634,4 +634,8 @@ onBeforeUnmount(() => { generation++ })
   -webkit-backdrop-filter: var(--glass-card-blur, blur(16px));
   backdrop-filter: var(--glass-card-blur, blur(16px));
 }
+
+@supports not (gap: 1px) {
+.state-box > * + * { margin-top: 8px; }
+}
 </style>

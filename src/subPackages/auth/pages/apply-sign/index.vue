@@ -1199,4 +1199,8 @@ function displayError(value) {
   -webkit-backdrop-filter: var(--glass-card-blur, blur(16px));
   backdrop-filter: var(--glass-card-blur, blur(16px));
 }
+
+@supports not (gap: 1px) {
+.status-actions > * + * { margin-top: 10px; }
+}
 </style>

@@ -378,4 +378,13 @@ const stockText = computed(() => {
 .app-product-card.app-product-card--row.app-product-card--pressed {
   box-shadow: none;
 }
+
+@supports not (aspect-ratio: 1 / 1) {
+  .app-product-card--tile .app-product-card__image-wrap,
+  .app-product-card--row .app-product-card__image-wrap { position: relative; }
+  .app-product-card--tile .app-product-card__image-wrap::before,
+  .app-product-card--row .app-product-card__image-wrap::before { content: ''; display: block; padding-top: 100%; }
+  .app-product-card--tile .app-product-card__image,
+  .app-product-card--row .app-product-card__image { position: absolute; top: 8px; left: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }
+}
 </style>

@@ -131,7 +131,7 @@ function getItemIcon(item) {
 .responsive-nav--bottom {
   position: relative;
   z-index: 100;
-  padding: var(--home-bottom-nav-padding, 6px) var(--page-padding-x, 16px) calc(var(--home-bottom-nav-padding, 6px) + env(safe-area-inset-bottom));
+  padding: var(--home-bottom-nav-padding, 6px) var(--page-padding-x, 16px) calc(var(--home-bottom-nav-padding, 6px) + var(--page-safe-area-bottom, 0px));
   background: var(--surface-card, #FFF);
   box-shadow: var(--shadow-bottom-bar);
 }

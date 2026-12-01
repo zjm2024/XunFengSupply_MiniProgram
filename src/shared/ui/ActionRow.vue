@@ -71,4 +71,10 @@ onBeforeUnmount(() => { alive = false; generation++; uni.offWindowResize?.(measu
 .action-measure { flex: none; font-size: var(--type-button-size, 15px); font-weight: var(--font-weight-semibold, 600); line-height: var(--type-button-line-height, 22px); white-space: nowrap; }
 .more-measure { flex: none; font-size: var(--type-body-small-size, 13px); line-height: 20px; white-space: nowrap; }
 button::after { border: 0; }
+
+/* 显式相邻间距不依赖Flex gap，旧内核与现代布局保持同一节奏。 */
+.action-row-control { gap: 0; }
+.action-row-control > button + button { margin-left: 8px; }
+.row-more { gap: 0; }
+.row-more > text { margin-left: 5px; }
 </style>

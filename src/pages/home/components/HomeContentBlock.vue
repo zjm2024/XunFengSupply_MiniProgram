@@ -224,5 +224,13 @@ onBeforeUnmount(()=>{disposed=true;observer?.disconnect()})
   }
   .home-quick-entry { font-size: 14px; }
 }
+
+@supports not (aspect-ratio: 1 / 1) {
+  .home-floor-placeholder-image::before { content: ""; display: block; padding-top: 100%; }
+}
+
+@supports not (gap: 1px) {
+.home-floor-state > * + * { margin-left: 8px; }
+}
 </style>
 

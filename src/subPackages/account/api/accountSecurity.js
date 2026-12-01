@@ -25,7 +25,10 @@ export function saveAccountPassword({ oldPassword, newPassword }) { return dispa
 /** 读取设备摘要，不保存设备免登编码。 */
 export async function getAccountDevices() {
   const list = await dispatch('MallDealer', 'Mini.DeviceController', 'GetDevices', {})
-  return (Array.isArray(list) ? list : []).map(item => ({ deviceId: item.deviceId ?? item.DeviceId, deviceName: item.deviceName ?? item.DeviceName ?? '', lastLoginTime: item.lastLoginTime ?? item.LastLoginTime, boundAt: item.boundAt ?? item.BoundAt }))
+  return (Array.isArray(list) ? list : []).map(item => ({ deviceId: item.deviceId ?? item.DeviceId, deviceName: item.deviceName ?? item.DeviceName ?? '', grantStatus: Number(item.grantStatus ?? item.GrantStatus ?? 0), rowVersion: String(item.rowVersion ?? item.RowVersion ?? '0'), serialNumber: item.serialNumber ?? item.SerialNumber ?? '', lastLoginTime: item.lastLoginTime ?? item.LastLoginTime, boundAt: item.boundAt ?? item.BoundAt }))
 }
 /** 服务端校验归属后解除免登授权。 */
-export function removeAccountDevice(deviceId) { return dispatch('MallDealer', 'Mini.DeviceController', 'UnbindDevice', { DeviceId: deviceId }) }
+export function removeAccountDevice(deviceId, expectedRowVersion) { return dispatch('MallDealer', 'Mini.DeviceController', 'UnbindDevice', { DeviceId: deviceId, ExpectedRowVersion: expectedRowVersion }) }
+
+/** 重新验证当前密码后退出本账号所有会话，验证码仍按原服务端策略执行。 */
+export function logoutAllDevices(currentPassword, captchaToken) { return dispatch('MallDealer', 'Mini.LoginController', 'LogoutAll', { CurrentPassword: currentPassword, CaptchaToken: captchaToken || null }) }

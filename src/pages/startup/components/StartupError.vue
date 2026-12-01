@@ -201,4 +201,8 @@ const displayDesc = computed(() => {
     }
   }
 }
+
+/* 显式相邻间距不依赖Flex gap，旧内核与现代布局保持同一节奏。 */
+.error-actions { gap: 0; }
+.error-actions > button + button { margin-top: 24rpx; }
 </style>

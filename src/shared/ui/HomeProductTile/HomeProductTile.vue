@@ -87,4 +87,11 @@ const priceText = computed(() => '¥' + Number(props.product.price || 0).toFixed
   .home-product-tile { transition: none; }
   .home-product-tile--pressed { transform: none; }
 }
+
+/* 旧基座不支持 aspect-ratio 时仍为图片保留正方形空间。 */
+@supports not (aspect-ratio: 1 / 1) {
+  .home-product-image { position: relative; flex-shrink: 0; }
+  .home-product-image::before { content: ''; display: block; padding-top: 100%; }
+  .home-product-media { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+}
 </style>

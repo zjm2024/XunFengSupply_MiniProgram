@@ -27,7 +27,7 @@
                 <text class="field-label">{{ t('auth.login.account') }}</text>
                 <view class="field-control" :class="{ focused: focusedField === 'account' }">
                   <AppIcon name="user" :size="20" color="#5E626B" />
-                  <input :placeholder-style="$inputPlaceholderStyle"
+                  <input :placeholder-style="$inputPlaceholderStyle + ';color:#62666F'"
                     v-model="account"
                     class="field-input"
                     type="text"
@@ -45,7 +45,7 @@
                 <text class="field-label">{{ t('auth.login.password') }}</text>
                 <view class="field-control" :class="{ focused: focusedField === 'password' }">
                   <AppIcon name="lock" :size="20" color="#5E626B" />
-                  <input :placeholder-style="$inputPlaceholderStyle"
+                  <input :placeholder-style="$inputPlaceholderStyle + ';color:#62666F'"
                     v-model="password"
                     class="field-input"
                     :type="showPassword ? 'text' : 'password'"
@@ -99,6 +99,7 @@
                  {{ loginButtonText }}
               </button>
 
+
               <view class="auth-entries">
                 <button class="auth-entry" @click="goToApplySign"><AppIcon name="users" :size="20" color="#626977" /><text>{{ t('auth.login.applyEntry') }}</text><AppIcon name="chevron-right" :size="18" color="#8A919C" /></button>
                 <button class="auth-entry" @click="goToApplicationProgress"><AppIcon name="search" :size="20" color="#626977" /><text>{{ t('auth.login.progressEntry') }}</text><AppIcon name="chevron-right" :size="18" color="#8A919C" /></button>
@@ -147,6 +148,7 @@
 </template>
 
 <script setup>
+import { prepareDeviceActivation, rememberDeviceLogin, reconcileDeviceActivation } from '@/shared/session/device/deviceSession.js'
 import { computed, ref, watch } from 'vue'
 import { t } from '@/shared/i18n/index.js'
 import { AppError, ErrorKind } from '@/shared/api/appError.js'
@@ -379,14 +381,23 @@ async function handleLogin() {
     return
   }
 
+  const previousToken = userStore.token || ''
   logging.value = true
   formError.value = ''
 
   try {
-    const result = await login(username, password.value, {
-      captchaToken: captchaRequired.value ? captchaToken.value : '',
-    })
+    const deviceProof = await prepareDeviceActivation()
+    let result
+    try {
+      result = await login(username, password.value, { captchaToken: captchaRequired.value ? captchaToken.value : '', deviceProof })
+    } catch (error) {
+      if (deviceProof && ['network','timeout'].includes(error?.kind)) result = await reconcileDeviceActivation(username)
+      if (!result) throw error
+    }
 
+    if ((userStore.token || '') !== previousToken) { formError.value = { key: 'common.device.sessionChanged' }; return }
+    if (previousToken) await userStore.logout()
+    rememberDeviceLogin(result)
     userStore.setLoginData(result)
     uni.showToast({ title: t('auth.login.success'), icon: 'success', duration: 600 })
     const target = redirectTarget.value || routes.home()

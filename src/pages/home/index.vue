@@ -274,7 +274,7 @@ onUnmounted(() => {
 .tab-stage {
   width: 100%;
   min-height: 100%;
-  padding-bottom: calc(var(--home-bottom-nav-height) + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--home-bottom-nav-height) + var(--page-safe-area-bottom, 0px));
   box-sizing: border-box;
   display: flex;
   justify-content: center;

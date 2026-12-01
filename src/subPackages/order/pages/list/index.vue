@@ -96,7 +96,7 @@
                   <text>{{ t('order.list.payable') }}</text>
                   <AmountText :text="'¥' + (formatMoney(order.payableAmount))" />
                 </view>
-                <view class="action-row" @tap.stop>
+                <view v-if="getOrderActions(order).length" class="action-row" @tap.stop>
                   <ActionRow compact :actions="getOrderActions(order)" :more-text="t('order.list.more')" @select="selectOrderAction($event, order)" @overflow="openActionMenu($event, order)" />
                 </view>
               </view>
@@ -374,7 +374,9 @@ function formatMoney(value) {
 }
 /** 订单列表只展示服务端允许的动作，并把本地再来一单置于首屏。 */
 function getOrderActions(order) {
+  // 点击卡片已进入同一详情，列表不重复提供仅跳详情的物流动作。
   const actions = getOrderActionButtons(order?.allowedActions, userStore.hasPermission('ORDER_CREATE'), afterSaleEnabled.value)
+    .filter(action => action.key !== 'viewLogistics')
   if (userStore.hasPermission('ORDER_CREATE') && order?.salesScene !== 1 && Number(order?.itemCount || 0) > 0) {
     actions.push({
       key: 'reorder',
@@ -384,7 +386,7 @@ function getOrderActions(order) {
     })
   }
 
-  const priority = { reorder: 0, pay: 1, cancel: 2, confirmReceipt: 3, viewLogistics: 4 }
+  const priority = { reorder: 0, pay: 1, cancel: 2, confirmReceipt: 3 }
   return actions.sort((left, right) => (priority[left.key] ?? 99) - (priority[right.key] ?? 99))
 }
 /** 一个页面只展开一个订单菜单，持有订单标识而非过期对象。 */
@@ -431,9 +433,6 @@ async function handleAction(key, order) {
       break
     case 'cancel':
       navigator.navigateTo(routes.order.cancelOrder(order.orderId, { orderNo: order.orderNo || '' }))
-      break
-    case 'viewLogistics':
-      navigator.navigateTo(routes.order.detail(order.orderId))
       break
     case 'confirmReceipt':
       if (!await openAppDialog({
@@ -535,5 +534,10 @@ async function handleAction(key, order) {
   box-shadow: var(--glass-card-shadow, 0 10px 28px rgba(55,65,80,.07));
   -webkit-backdrop-filter: var(--glass-card-blur, blur(16px));
   backdrop-filter: var(--glass-card-blur, blur(16px));
+}
+
+@supports not (gap: 1px) {
+  .action-list { margin-left: -7px; margin-bottom: -7px; }
+  .action-list > button { margin-left: 7px; margin-bottom: 7px; }
 }
 </style>

@@ -168,4 +168,8 @@ function copySourceUrl() {
   .content { margin-block: 24rpx; padding: 42rpx 7vw 72rpx; }
   .article-cover { height: 420rpx; }
 }
+
+@supports not (gap: 1px) {
+.article-body-state > * + * { margin-left: 10px; }
+}
 </style>

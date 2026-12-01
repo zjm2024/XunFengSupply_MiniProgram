@@ -14,7 +14,8 @@
         "test:watch": "vitest",
         "audit:routes": "node scripts/auditRoutes.js",
         "audit:size": "node scripts/analyzeMpPackage.js",
-        "audit:all": "npm run audit:routes && npm run audit:size"
+        "audit:all": "npm run audit:routes && npm run audit:size",
+        "audit:compat": "node scripts/auditLegacyCompatibility.js"
     },
     "dependencies": {
         "@dcloudio/uni-app": "3.0.0-5030420261029002",
@@ -23,6 +24,7 @@
         "@dcloudio/uni-h5": "3.0.0-5030420261029002",
         "@dcloudio/uni-mp-weixin": "3.0.0-5030420261029002",
         "@dcloudio/uni-ui": "^1.5.6",
+        "core-js": "^3.49.0",
         "pdfjs-dist": "^4.10.38",
         "pinia": "2.1.7",
         "vue": "3.4.21"

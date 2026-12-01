@@ -162,4 +162,9 @@ function getPoint(touch) {
   .status-tab-item { padding-right: 10px; padding-left: 10px; font-size: var(--type-caption-size, 12px); }
 }
 @media (prefers-reduced-motion: reduce) { .status-tab-item { transition: none; } }
+
+/* 显式相邻间距不依赖Flex gap，旧内核与现代布局保持同一节奏。 */
+.status-tab-track { column-gap: 0; gap: 0; }
+.status-tab-item + .status-tab-item { margin-left: 8px; }
+@media (max-width: 380px) { .status-tab-item + .status-tab-item { margin-left: 6px; } }
 </style>

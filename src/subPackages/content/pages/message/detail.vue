@@ -315,4 +315,8 @@ function openRelatedBusiness() {
   .message-detail-actions { padding-inline: 32px; }
 }
 @media (prefers-reduced-motion: reduce) { .detail-spinner { animation: none; } }
+
+@supports not (gap: 1px) {
+.detail-state > * + * { margin-left: 8px; }
+}
 </style>

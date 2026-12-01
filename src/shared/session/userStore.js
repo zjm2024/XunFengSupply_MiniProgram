@@ -106,10 +106,11 @@ export const useUserStore = defineStore('user', {
       const info = data.userInfo || data
       const token = data.token || this.token
       this.token = token
-      this.refreshToken = data.refreshToken || this.refreshToken || ''
+      this.refreshToken = ''
+      storage.remove('refreshToken')
       const expiresAt = Number(data.expiresAt || 0)
       this.tokenExpiresIn = Number(data.expiresIn
-        || (expiresAt > 0 ? Math.max(0, expiresAt - Math.floor(Date.now() / 1000)) : 0)
+        || (expiresAt > 0 ? Math.max(0, expiresAt - Number(data.serverTime || Math.floor(Date.now() / 1000))) : 0)
         || this.tokenExpiresIn
         || 0)
       this.isLoggedIn = Boolean(token)

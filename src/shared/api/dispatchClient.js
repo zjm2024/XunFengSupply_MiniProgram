@@ -9,7 +9,7 @@
  * 3. 401 single-flight：并发401只处理一次
  * 4. Loading 引用计数：避免并发请求提前关闭
  * 5. 统一 Token 注入、请求头、错误分类
- * 6. 401 登录态统一清理（当前 Mini 后端未提供 RefreshToken 端点）
+ * 6. 401 登录态统一清理（设备模式通过签名挑战换发，普通密码会话仍有限期）
  * 7. authStrategy 支持：auto（默认）| passive
  *
  * ⚠️ 这是唯一的请求实现。utils/request.js 已废弃，请勿使用。
@@ -62,38 +62,25 @@ function _hideLoading() {
 /** 并发 401 只执行一次登出清理。 */
 let _unauthorizedPromise = null
 
-/**
- * 处理 401 未授权（auto 模式）
- *
- * 处理流程：
- * 当前 XunFeng.Api.Mini 没有 RefreshToken 调度端点。收到 401 后清理
- * 本地登录态，并通过 routeGuard 跳转到登录页，禁止请求不存在的
- * Mini.AuthController.RefreshToken。
- *
- * @returns {Promise<boolean>} 固定返回 false（当前不支持无感续期）
- */
-async function handleUnauthorized() {
+/** 合并401恢复：获准设备持钥换发；终态拒绝才清账号会话，网络故障保留身份。 */
+async function handleUnauthorized(error) {
   if (_unauthorizedPromise) return _unauthorizedPromise
-
+  const failedToken = getToken()
   _unauthorizedPromise = (async () => {
-    try {
-      // 调用 navigator 的 handleAuthError，会清理登录态并跳转登录页
-      await navigator.handleAuthError()
-    } catch (e) {
-      console.error('[Request] 处理 401 失败:', e)
-      // 兜底：确保登录态被清理
-      try {
-        await useUserStore().logout()
-      } catch (logoutErr) {
-        console.error('[Request] 清理失效登录态失败:', logoutErr)
+    const { recoverManagedSession, isTerminalDeviceError, blockDeviceAutoLogin } = await import('../session/device/deviceSession.js')
+    if (!isTerminalDeviceError(error?.errorCode)) {
+      try { if (await recoverManagedSession({ force: true })) return true }
+      catch (renewalError) {
+        if (!isTerminalDeviceError(renewalError?.errorCode)) throw renewalError
       }
-    } finally {
-      _unauthorizedPromise = null
     }
+    if (getToken() !== failedToken) return false
+    blockDeviceAutoLogin()
+    await navigator.handleAuthError()
     return false
   })()
-
-  return _unauthorizedPromise
+  try { return await _unauthorizedPromise }
+  finally { _unauthorizedPromise = null }
 }
 
 // ==================== Token 获取 ====================
@@ -163,6 +150,21 @@ export function request(config) {
   }
 
   return new Promise((resolve, reject) => {
+    const failAuthorization = async error => {
+      if (authStrategy === 'passive' || anonymous || config.__authRetried || (token && token !== getToken())) { reject(error); return }
+      try {
+        const recovered = await handleUnauthorized(error)
+        if (!recovered) { reject(error); return }
+        // Only retry known read operations after authentication failed before dispatch.
+        // Writes retain their original result and require an explicit user retry.
+        if (/^(Get|Read|List|Query|Check|Preview)/.test(String(data.method || ''))
+          && !Object.keys(header).some(key => key.toLowerCase() === 'authorization')) {
+          resolve(await request({ ...config, __authRetried: true }))
+        } else {
+          reject(new AppError(t('common.device.retryOperation'), ErrorKind.BUSINESS, { errorCode: 'AUTH_RETRY_REQUIRED' }))
+        }
+      } catch (recoveryError) { reject(recoveryError) }
+    }
     uni.request({
       url: fullUrl,
       method,
@@ -188,20 +190,15 @@ export function request(config) {
 
           // 业务码 401
           if (result.code === 401) {
-            if (authStrategy === 'passive') {
-              // passive 模式：直接 reject，不做任何处理
-              reject(AppError.fromBusinessResponse(result))
-            } else {
-              // auto 模式：异步清理失效登录态
-              handleUnauthorized()
-              reject(AppError.fromBusinessResponse(result))
-            }
+            void failAuthorization(AppError.fromBusinessResponse(result))
             return
           }
 
           // 业务码 403 → 权限/冻结
           if (result.code === 403) {
-            reject(AppError.fromBusinessResponse(result))
+            const error = AppError.fromBusinessResponse(result)
+            if (['ACCOUNT_FROZEN', 'DEALER_FROZEN'].includes(error.errorCode)) void failAuthorization(error)
+            else reject(error)
             return
           }
 
@@ -212,20 +209,15 @@ export function request(config) {
 
         // HTTP 401
         if (statusCode === 401) {
-          if (authStrategy === 'passive') {
-            // passive 模式：直接 reject，不做任何处理
-            reject(AppError.fromHttpStatus(statusCode, responseData))
-          } else {
-            // auto 模式：异步清理失效登录态
-            handleUnauthorized()
-            reject(AppError.fromHttpStatus(statusCode, responseData))
-          }
+          void failAuthorization(AppError.fromHttpStatus(statusCode, responseData))
           return
         }
 
         // HTTP 403
         if (statusCode === 403) {
-          reject(AppError.fromHttpStatus(statusCode, responseData))
+          const error = AppError.fromHttpStatus(statusCode, responseData)
+          if (['ACCOUNT_FROZEN', 'DEALER_FROZEN'].includes(error.errorCode)) void failAuthorization(error)
+          else reject(error)
           return
         }
 

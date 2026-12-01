@@ -1,3 +1,5 @@
+import './app/bootstrap/runtimeCompatibility.js'
+import { installManagedDeviceLifecycle } from './shared/session/device/deviceSession.js'
 // #ifdef H5
 import './app/navigation/shareLandingBoot.js'
 // #endif
@@ -21,7 +23,7 @@ export function createApp() {
   Object.defineProperty(app.config.globalProperties, '$inputPlaceholderStyle', { get: getInputPlaceholderStyle })
   const pinia = createPinia()
   app.use(pinia)
-  if (APP_SURFACE.mode !== 'share-h5') installNotificationLifecycle(pinia)
+  if (APP_SURFACE.mode !== 'share-h5') { installManagedDeviceLifecycle(); installNotificationLifecycle(pinia) }
 
   return { app }
 }

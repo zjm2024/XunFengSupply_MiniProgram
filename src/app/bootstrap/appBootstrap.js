@@ -1,3 +1,4 @@
+import { recoverManagedSession, isTerminalDeviceError } from '../../shared/session/device/deviceSession.js'
 /**
  * appBootstrap - 冷启动初始化
  *
@@ -89,6 +90,14 @@ async function _performBootstrap(options = {}) {
 
   // 步骤 1: 恢复本地登录态
   userStore.restoreLoginState()
+  try { await recoverManagedSession() }
+  catch (error) {
+    if (isTerminalDeviceError(error?.errorCode)) {
+      await userStore.logout({ revokeDevice: false, preserveNotificationTarget: true })
+      return { status: 'ready', targetUrl: _getSafeLoginUrl(), reason: error.errorCode, restoredSession: false }
+    }
+    return _handleBootError(error)
+  }
 
   // 步骤 2: 规范化语言设置
   _normalizeLanguage()

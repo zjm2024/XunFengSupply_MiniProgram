@@ -365,7 +365,8 @@ async function loadPdf() {
 .title-entry :deep(.app-button) { gap:2px; color:var(--text-secondary,#737A84); font-weight:var(--font-weight-regular,400); }
 .record-panel { display:flex; flex:1; flex-direction:column; min-height:420px; overflow:hidden; }
 .tabs { margin-bottom: 10px; }
-.record-list { display:flex; flex:1; flex-direction:column; gap:12px; padding:16px; }
+.record-list { display:flex; flex:1; flex-direction:column; padding:16px; }
+.record-list > view + view { margin-top:12px; }
 .invoice-empty { display:flex; flex:1; flex-direction:column; }
 .invoice-empty :deep(.state-empty) { flex:1; min-height:300px; padding:40px 12px; justify-content:center; }
 .invoice-empty :deep(.illustration) { width:80px; height:80px; margin-bottom:20px; }
@@ -397,4 +398,9 @@ async function loadPdf() {
 .placeholder { color:var(--text-secondary,#737A84); }
 @media screen and (min-width:720px) { .summary-card { padding:24px 24px 12px; } .record-list { padding:20px; } }
 
+
+/* Chrome 58 不支持 gap；仅为本页纵向卡片补充相邻间距。 */
+@supports not (gap: 1px) {
+  .invoice-page > * + * { margin-top: 16px; }
+}
 </style>

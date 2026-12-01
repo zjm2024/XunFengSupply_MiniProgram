@@ -12,7 +12,7 @@ const STORAGE_PREFIX = 'xf_b2b_'
 /**
  * 登出时需要清理的完整 Key 清单
  */
-const AUTH_KEYS = ['token', 'refreshToken', 'tokenExpiresIn']
+const AUTH_KEYS = ['token', 'refreshToken', 'tokenExpiresIn', 'deviceSession']
 const USER_KEYS = [
   'userId', 'username', 'realName', 'nickname', 'avatarUrl',
   'isAdmin', 'roleIds', 'permissions', 'dealerInfo', 'creditScore',

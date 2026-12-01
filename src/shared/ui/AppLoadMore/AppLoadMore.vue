@@ -183,4 +183,12 @@ function handleRetry() {
   0% { opacity: 1; }
   100% { opacity: 0.16; }
 }
+
+/* 显式相邻间距不依赖Flex gap，旧内核与现代布局保持同一节奏。 */
+.app-load-more .load-more-loading { gap: 0; }
+.app-load-more .loading-spinner + .loading-text { margin-left: 8px; }
+.app-load-more .load-more-nomore { gap: 0; }
+.app-load-more .nomore-text { margin-left: 12px; margin-right: 12px; }
+.app-load-more .load-more-error { gap: 0; }
+.app-load-more .retry-icon { margin-left: 4px; }
 </style>

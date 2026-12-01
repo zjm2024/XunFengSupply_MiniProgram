@@ -1,4 +1,5 @@
 <script setup>
+import { managedDeviceAppShow } from './shared/session/device/deviceSession.js'
 import { getCurrentInstance } from 'vue'
 import { notificationAppShow, notificationAppHide } from './shared/services/notificationLifecycle.js'
 import { onLaunch, onShow, onHide } from '@dcloudio/uni-app'
@@ -41,6 +42,7 @@ onShow(() => {
   console.log('[App] Show')
   ensureSurfaceRoute()
   notificationAppShow()
+  if (APP_SURFACE.mode !== 'share-h5') void managedDeviceAppShow()
 })
 
 onHide(() => {

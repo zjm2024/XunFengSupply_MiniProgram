@@ -218,7 +218,11 @@ page,
   --page-content-max-width: #{tokens.$page-content-max-width};
   --page-container-max-width: 100%;
   --page-shell-max-width: 1366px;
-  --page-content-gutter: calc(var(--page-padding-base) + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
+  --page-content-gutter: var(--page-padding-base);
+  --page-safe-area-bottom: 0px;
+  --page-safe-area-top: 0px;
+  --page-safe-area-left: 0px;
+  --page-safe-area-right: 0px;
 
   /* 动画 */
   --transition-fast: #{tokens.$duration-fast};
@@ -235,6 +239,30 @@ page,
   --z-tooltip: 700;
   --z-toast: 800;
   --z-max: 9999;
+}
+
+// 老内核先保留基础边距，完整支持安全区表达式后才覆盖变量。
+@supports (padding-left: max(0px, 0px)) and (padding-left: calc(16px + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)))) {
+  page,
+  :root {
+    --page-content-gutter: calc(var(--page-padding-base) + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
+  }
+}
+
+// 底部安全区单独检测，避免不支持 max() 时连底部避让也失效。
+@supports (padding-top: env(safe-area-inset-top, 0px)) {
+  page, :root {
+    --page-safe-area-top: env(safe-area-inset-top, 0px);
+    --page-safe-area-left: env(safe-area-inset-left, 0px);
+    --page-safe-area-right: env(safe-area-inset-right, 0px);
+  }
+}
+
+@supports (padding-bottom: env(safe-area-inset-bottom, 0px)) {
+  page,
+  :root {
+    --page-safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  }
 }
 
 @media screen and (min-width: 600px) {

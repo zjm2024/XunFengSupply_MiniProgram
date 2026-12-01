@@ -306,7 +306,6 @@
   },
   "afterSaleDetail": {
     "title": "Request details",
-    "view": "View details",
     "refresh": "Refresh",
     "loadFailed": "Unable to load request details",
     "notFound": "This request is unavailable or you do not have access.",

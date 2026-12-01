@@ -356,4 +356,8 @@ onUnload(() => {
 .pdf-viewer { flex: 1; width: 100%; min-height: 0; }
 .state-box { display: flex; min-height: 100%; align-items: center; justify-content: center; flex-direction: column; gap: 10px; padding: 24px; box-sizing: border-box; color: #8b919b; font-size: var(--type-body-small-size, 13px); text-align: center; }
 .state-title { color: #25282e; font-size: var(--type-card-title-size, 16px); font-weight: var(--font-weight-bold, 700); }
+
+@supports not (gap: 1px) {
+.state-box > * + * { margin-top: 10px; }
+}
 </style>

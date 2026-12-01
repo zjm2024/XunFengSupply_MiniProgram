@@ -102,7 +102,7 @@ watch(() => props.refreshing, refreshing => { if (refreshing) load() })
 .credit-headline .finance-meta { color: #969AA3; font-size: 12px; }
 .credit-headline .finance-summary-amount { color: #1C1F25; font-size: 30px; line-height: 1.3; }
 .credit-gauge { position: relative; display: flex; flex: 0 0 64px; width: 64px; height: 64px; align-items: center; justify-content: center; }
-.gauge-track { position: absolute; inset: 0; border-radius: 50%; }
+.gauge-track { position: absolute; inset: 0; border-radius: 50%; background-color: #F0F1F4; }
 .gauge-copy { position: relative; display: flex; width: 54px; height: 54px; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 50%; background: var(--surface-card, #FFF); }
 .gauge-percent { color: var(--color-brand, #D7192D); font-size: 13px; font-weight: 600; line-height: 17px; }
 .gauge-label { color: #969AA3; font-size: 10px; line-height: 14px; }

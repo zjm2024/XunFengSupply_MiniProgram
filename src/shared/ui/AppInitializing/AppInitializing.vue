@@ -84,14 +84,18 @@ defineProps({
 .initializing-visual {
   position: relative;
   display: grid;
-  width: min(54vw, 232px);
-  height: min(54vw, 232px);
+  width: 54vw;
+  height: 54vw;
+  max-width: 232px;
+  max-height: 232px;
   place-items: center;
 }
 
 .is-compact .initializing-visual {
-  width: min(45vw, 180px);
-  height: min(45vw, 180px);
+  width: 45vw;
+  height: 45vw;
+  max-width: 180px;
+  max-height: 180px;
 }
 
 .visual-halo {
@@ -151,9 +155,10 @@ defineProps({
   display: flex;
   width: 20px;
   align-items: center;
-  gap: 3px;
   margin-left: 5px;
 }
+
+.loading-dot + .loading-dot { margin-left: 3px; }
 
 .loading-dot {
   width: 4px;
@@ -169,7 +174,8 @@ defineProps({
 .initializing-brand {
   position: absolute;
   right: 0;
-  bottom: max(22px, env(safe-area-inset-bottom));
+  bottom: 22px;
+
   left: 0;
   color: var(--type-muted-color, #969aa3);
   font-size: var(--type-micro-size, 11px);
@@ -216,5 +222,8 @@ defineProps({
     animation: none;
     opacity: 1;
   }
+}
+@supports (bottom: max(0px, 0px)) {
+  .initializing-brand { bottom: max(22px, var(--page-safe-area-bottom, 0px)); }
 }
 </style>

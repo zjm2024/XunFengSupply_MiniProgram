@@ -38,14 +38,15 @@ it.each(['list','detail'])('订单%s按后台开关显示售后申请，且不�
  const enabled={value:true};let permitted=true
  const fn=create({getOrderActionButtons,userStore:{hasPermission:()=>permitted},afterSaleEnabled:enabled,reorderingOrderId:{value:null},reordering:{value:false},detail:{value:order},primaryShipment:{value:{trackingNo:'tracking'}},t:key=>key})
  const keys=()=> (kind==='list'?fn(order):fn()).map(item=>item.key)
- expect(keys()).toEqual(expect.arrayContaining(['afterSale','viewLogistics','confirmReceipt']))
+ expect(keys()).toEqual(kind==='list'?['confirmReceipt','afterSale']:expect.arrayContaining(['afterSale','viewLogistics','confirmReceipt']))
+ expect(keys().includes('viewLogistics')).toBe(kind==='detail')
  enabled.value=false
  expect(keys()).not.toContain('afterSale')
- expect(keys()).toEqual(expect.arrayContaining(['viewLogistics','confirmReceipt']))
+ expect(keys()).toEqual(kind==='list'?['confirmReceipt']:expect.arrayContaining(['viewLogistics','confirmReceipt']))
  enabled.value=true
  expect(keys()).toContain('afterSale')
  permitted=false
- expect(keys()).not.toContain('afterSale');expect(keys()).toContain('viewLogistics')
+ expect(keys()).not.toContain('afterSale');expect(keys()).toEqual(kind==='list'?[]:['viewLogistics'])
  permitted=true;order.allowedActions=['viewLogistics','confirmReceipt']
  expect(keys()).not.toContain('afterSale')
 })

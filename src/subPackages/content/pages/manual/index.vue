@@ -192,4 +192,9 @@ async function preview(item) {
 }
 .card--pressed { opacity: .9; }
 
+
+@supports not (gap: 1px) {
+.state-box > * + * { margin-top: 9px; }
+.category-tabs-inner > * + * { margin-left: 8px; }
+}
 </style>

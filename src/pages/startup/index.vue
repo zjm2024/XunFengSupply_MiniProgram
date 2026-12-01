@@ -718,11 +718,8 @@ onBackPress(({ from }) => {
   position: absolute;
   inset: 0;
   z-index: 1;
-  padding:
-    env(safe-area-inset-top, 26px)
-    env(safe-area-inset-right, 24px)
-    env(safe-area-inset-bottom, 24px)
-    env(safe-area-inset-left, 24px);
+  padding: var(--page-safe-area-top, 26px) var(--page-safe-area-right, 24px) var(--page-safe-area-bottom, 24px) var(--page-safe-area-left, 24px);
+  box-sizing: border-box;
   display: grid;
   place-items: center;
 }

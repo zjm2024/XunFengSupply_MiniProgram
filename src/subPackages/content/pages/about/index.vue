@@ -5,7 +5,7 @@
       <AppContent width-mode="standard">
         <view class="about-app-content">
           <view class="app-brand">
-            <view class="app-brand-logo" aria-hidden="true" />
+            <view class="app-brand-logo-frame" aria-hidden="true"><view class="app-brand-logo" /></view>
             <text class="app-brand-name">{{ t('content.appAbout.brandName') }}</text>
             <text class="app-brand-slogan">{{ t('content.appAbout.slogan') }}</text>
           </view>
@@ -111,6 +111,20 @@ onUnload(() => { disposed = true; generation++; updater.dispose() })
   --icon-secondary: #000000;
   --icon-muted: #000000; display: grid; gap: 16px; padding: 8px 0 24px; }
 .app-brand { display: flex; align-items: center; flex-direction: column; padding: 24px 16px 28px; }
+.app-brand-logo-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 108px;
+  height: 108px;
+  border: 0;
+  border-radius: var(--radius-card, 16px);
+  background: rgba(255, 255, 255, .64);
+  box-shadow: 0 8px 24px rgba(55, 65, 80, .09);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
 .app-brand-logo { width: 80px; height: 80px; background: url("@/static/images/logo.png") center / contain no-repeat; }
 .app-brand-name { margin-top: 14px; color: var(--type-title-color, #1b1c20); font-size: var(--type-page-title-size, 20px); line-height: 1.5; font-weight: 600; }
 .app-brand-slogan { margin-top: 6px; color: var(--type-secondary-color, #62666f); font-size: var(--type-body-size, 14px); line-height: 1.6; }

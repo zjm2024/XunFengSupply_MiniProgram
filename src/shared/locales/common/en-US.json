@@ -123,5 +123,28 @@
     "previousMonth": "Previous month",
     "nextMonth": "Next month",
     "weekdays": "Su,Mo,Tu,We,Th,Fr,Sa"
+  },
+  "device": {
+    "failed": "Device registration failed. Please retry.",
+    "retryOperation": "Your session has been restored. Please submit this operation again.",
+    "keyLost": "The device login key is missing. Ask the administrator to register it again.",
+    "keyMismatch": "The device key has changed. Register the device again.",
+    "unsupported": "Hardware-protected login keys are unavailable on this device.",
+    "identityInvalid": "The device identity is invalid. Contact the administrator.",
+    "challengeInvalid": "The device challenge does not match the expected purpose or identity.",
+    "notEnrolled": "Register the device first.",
+    "platformUnsupported": "Device registration is unavailable on this platform.",
+    "sessionChanged": "Your sign-in state has changed. Please try again."
+  },
+  "captcha": {
+    "captchaImageLoading": "Loading verification images…",
+    "captchaVerifying": "Verifying…",
+    "captchaRelease": "Release when the piece fits the gap",
+    "captchaLoadError": "Unable to load verification",
+    "captchaImageError": "Unable to load the verification image. Please refresh.",
+    "captchaDrag": "Hold and drag the slider to the right",
+    "captchaGenerating": "Generating verification…",
+    "captchaRefresh": "Unable to load verification. Please refresh.",
+    "captchaPassed": "Verified"
   }
 }

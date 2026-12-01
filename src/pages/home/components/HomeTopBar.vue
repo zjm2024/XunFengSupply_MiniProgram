@@ -391,4 +391,9 @@ const currentTitle = computed(() => tabTitles[props.activeTab] ? t(tabTitles[pro
 .message-icon-anchor { position: relative; display: flex; width: 21px; height: 21px; align-items: center; justify-content: center; }
 @media screen and (max-width: 599px) { .home-search-placeholder, .category-search-text { font-size: var(--type-body-small-size, 13px); } }
 .home-search-placeholder, .category-search-text { font-size: var(--input-placeholder-size, 13px); font-weight: 400; color: var(--input-placeholder-color, #969AA3); }
+
+@supports not (gap: 1px) {
+.header-actions > * + * { margin-left: 8px; }
+@media (max-width: 374px) { .header-actions > * + * { margin-left: 6px; } }
+}
 </style>

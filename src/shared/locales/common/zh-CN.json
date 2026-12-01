@@ -123,5 +123,28 @@
     "previousMonth": "上个月",
     "nextMonth": "下个月",
     "weekdays": "日,一,二,三,四,五,六"
+  },
+  "device": {
+    "failed": "设备登记失败，请重试",
+    "retryOperation": "登录已恢复，请重新提交本次操作",
+    "keyLost": "设备登录密钥已丢失，请联系管理员重新登记",
+    "keyMismatch": "设备密钥已变化，请重新登记",
+    "unsupported": "当前设备未提供硬件保护的登录密钥",
+    "identityInvalid": "设备身份记录无效，请联系管理员",
+    "challengeInvalid": "设备验证用途或身份不匹配",
+    "notEnrolled": "请先登记设备",
+    "platformUnsupported": "当前平台不支持设备登记",
+    "sessionChanged": "登录状态已更新，请重新操作"
+  },
+  "captcha": {
+    "captchaImageLoading": "正在加载验证图片…",
+    "captchaVerifying": "正在验证…",
+    "captchaRelease": "移到缺口后松开",
+    "captchaLoadError": "验证码加载失败",
+    "captchaImageError": "验证码图片加载失败，请点击刷新",
+    "captchaDrag": "按住滑块向右拖动",
+    "captchaGenerating": "正在生成验证码…",
+    "captchaRefresh": "验证码加载失败，请点击刷新",
+    "captchaPassed": "验证通过"
   }
 }

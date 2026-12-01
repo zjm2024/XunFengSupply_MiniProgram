@@ -749,3 +749,11 @@
   color: var(--color-text-secondary, #737a84);
 }
 .invalid-price { margin-top: 6px; font-size: var(--type-money-size, 18px); }
+
+/* Chrome 58 不支持 gap；仅为本页纵向卡片补充相邻间距。 */
+@supports not (gap: 1px) {
+  .cart-list > * + * { margin-top: 10px; }
+  .spu-list > * + * { margin-top: 12px; }
+  .sku-list > * + * { margin-top: 8px; }
+  @media (max-width: 839px) { .cart-layout > * + * { margin-top: var(--module-gap, 12px); } }
+}

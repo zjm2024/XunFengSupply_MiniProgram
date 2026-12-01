@@ -71,9 +71,8 @@
                   <text>{{ t('order.afterSaleList.refundRequested') }}</text>
                   <text v-if="isClosedUnpricedAmount(item)" class="awaiting-price">—</text><text v-else-if="isAwaitingPrice(item)" class="awaiting-price">{{ t('order.afterSaleList.awaitingPrice') }}</text><AmountText v-else :text="'¥' + (formatMoney(item.refundAmount))" />
                 </view>
-                <view class="actions">
+                <view v-if="canCancel(item) || item.orderId > 0" class="actions">
                   <button v-if="canCancel(item)" class="action-btn secondary" :disabled="Boolean(actionLoading)" @tap.stop="confirmCancel(item)">{{ t('order.afterSaleList.cancel') }}</button>
-                  <button class="action-btn secondary" :disabled="Boolean(actionLoading)" @tap.stop="viewAfterSale(item)">{{ item.status === STATUS.PENDING_RETURN && item.afterSaleType === 2 ? t('order.afterSaleDetail.fillLogistics') : t('order.afterSaleDetail.view') }}</button>
                   <button v-if="item.orderId > 0" class="action-btn secondary" @tap.stop="viewOrder(item)">{{ t('order.afterSaleList.viewOrder') }}</button>
                 </view>
               </view>
@@ -355,5 +354,10 @@ async function confirmCancel(item) {
   box-shadow: var(--glass-card-shadow, 0 10px 28px rgba(55,65,80,.07));
   -webkit-backdrop-filter: var(--glass-card-blur, blur(16px));
   backdrop-filter: var(--glass-card-blur, blur(16px));
+}
+
+@supports not (gap: 1px) {
+  .actions { margin-left: -7px; margin-bottom: -7px; }
+  .actions > button { margin-left: 7px; margin-bottom: 7px; }
 }
 </style>

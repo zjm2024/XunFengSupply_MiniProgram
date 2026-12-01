@@ -50,12 +50,6 @@
                   </view>
                   <text class="message-title">{{ item.title }}</text>
                   <text v-if="hasDistinctPreview(item)" class="message-content">{{ messagePreview(item.content) }}</text>
-                  <view class="message-card-footer">
-                    <view class="message-detail-link">
-                      <text>{{ t('content.messages.viewDetail') }}</text>
-                      <AppIcon name="chevron-right" :size="14" aria-hidden="true" />
-                    </view>
-                  </view>
                 </view>
               </button>
             </view>
@@ -405,24 +399,6 @@ async function handleMarkAllRead() {
   line-height: var(--type-body-line-height);
 }
 
-.message-card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  margin-top: 12px;
-}
-.message-detail-link {
-  display: flex;
-  align-items: center;
-  margin-inline-start: auto;
-  gap: 4px;
-  flex: none;
-  color: var(--type-secondary-color);
-  font-size: var(--type-body-small-size);
-  line-height: var(--type-body-small-line-height);
-}
 
 
 
@@ -447,5 +423,10 @@ async function handleMarkAllRead() {
 
 @media (min-width: 768px) {
   .message-card-body { padding-inline: 24px; }
+}
+
+/* Chrome 58 不支持 gap；仅为本页纵向卡片补充相邻间距。 */
+@supports not (gap: 1px) {
+  .message-list > * + * { margin-top: 12px; }
 }
 </style>

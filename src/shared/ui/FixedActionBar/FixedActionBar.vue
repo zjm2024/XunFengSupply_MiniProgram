@@ -57,4 +57,9 @@ const contentStyle = computed(() => props.widthMode === 'standard' ? { maxWidth:
   overflow: visible;
 }
 .action-frame { display: flex; align-items: center; gap: var(--spacing-sm, 8px); }
+
+/* 显式相邻间距不依赖Flex gap，旧内核与现代布局保持同一节奏。 */
+.action-content, .action-frame { gap: 0; }
+.action-content > * + * { margin-left: var(--spacing-md, 12px); }
+.action-frame > * + * { margin-left: var(--spacing-sm, 8px); }
 </style>

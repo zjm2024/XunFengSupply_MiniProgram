@@ -308,4 +308,9 @@ button::after { border: 0; }
   .product-image { width: 56px; height: 56px; grid-row: span 2; }
   .product-amount { grid-column: 2; }
 }
+
+/* Chrome 58 不支持 gap；仅为本页纵向卡片补充相邻间距。 */
+@supports not (gap: 1px) {
+  .detail-body > * + * { margin-top: 12px; }
+}
 </style>

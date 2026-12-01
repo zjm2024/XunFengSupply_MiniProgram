@@ -535,4 +535,9 @@ async function toggleStatus(account) {
   -webkit-backdrop-filter: var(--glass-card-blur, blur(16px));
   backdrop-filter: var(--glass-card-blur, blur(16px));
 }
+
+@supports not (gap: 1px) {
+  .account-actions { margin-left: -8px; margin-bottom: -8px; }
+  .account-actions > button { margin-left: 8px; margin-bottom: 8px; }
+}
 </style>

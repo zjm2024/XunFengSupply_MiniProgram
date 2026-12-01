@@ -306,7 +306,6 @@
   },
   "afterSaleDetail": {
     "title": "售后详情",
-    "view": "查看详情",
     "refresh": "刷新进度",
     "loadFailed": "售后详情加载失败",
     "notFound": "售后单不存在或无权访问",

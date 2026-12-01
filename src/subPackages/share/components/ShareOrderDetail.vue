@@ -81,4 +81,12 @@ const statusDescription = computed(() => props.detail.order.orderStatus === 90 ?
 :deep(.checkout-spu-name) { font-size:15px; line-height:1.4; }
 :deep(.checkout-spu-meta) { color:var(--text-secondary,#737985); font-size:13px; }
 :deep(.checkout-spu-total) { font-variant-numeric:tabular-nums; }
+
+/* Chrome 58 不支持 gap；仅为本页纵向卡片补充相邻间距。 */
+@supports not (gap: 1px) {
+  .detail-main-column, .detail-side-column { display: flex; flex-direction: column; }
+  .detail-main-column > * + *, .detail-side-column > * + * { margin-top: var(--module-gap, 12px); }
+  @media (max-width: 719px) { .detail-columns > * + * { margin-top: var(--module-gap, 12px); } }
+  @media (min-width: 720px) { .detail-main-column > * + *, .detail-side-column > * + * { margin-top: 10px; } }
+}
 </style>

@@ -69,4 +69,8 @@ defineEmits(['tap'])
 }
 
 @keyframes pulse { to { opacity: 0.25; } }
+
+/* 显式相邻间距不依赖Flex gap，旧内核与现代布局保持同一节奏。 */
+.app-button { gap: 0; }
+.app-button > .loading-dot { margin-right: 14px; }
 </style>
