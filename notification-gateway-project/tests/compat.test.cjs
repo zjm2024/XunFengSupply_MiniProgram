@@ -31,8 +31,25 @@ test('.NET-signed business envelope verifies raw and Base64, mutation/expiry fai
 });
 
 test('production .NET sender still uses the exact inspected signature/header contract',()=>{
- const filename=process.env.NOTIFICATION_BACKEND_SOURCE || 'E:/MyWork/全部项目/供应链项目/SupplyChain.Backend/XunFeng.Module.MallDealer/Services/NotificationDeliveryService.cs';
+ const filename=process.env.NOTIFICATION_BACKEND_SOURCE || 'E:/MyWork/全部项目/供应链项目/SupplyChain.Backend/XunFeng.Module.MallDealer/Services/Messaging/NotificationDeliveryService.cs';
  const source=fs.readFileSync(filename,'utf8');
  for(const expression of ['SHA256.HashData(Encoding.UTF8.GetBytes(body))','HMACSHA256.HashData(Encoding.UTF8.GetBytes(_options.SigningSecret),Encoding.UTF8.GetBytes(timestamp+"\\n"+nonce+"\\n"+digest))','X-Notification-Time','X-Notification-Nonce','X-Notification-Signature','ToUnixTimeSeconds()','.ToLowerInvariant()'])
   assert.ok(source.includes(expression),'Production signature contract must be reviewed if it changes');
+});
+for (const [languageCode,title,content] of [['zh-CN','订单已发货','您的订单已发货，点击查看物流。'],['en-US','Order shipped','Your order has shipped.']])
+ test('.NET signs localized preview verified by production Node protocol: '+languageCode,()=>{
+  const event=signed({languageCode,notification:{title,content}},'c'.repeat(32));
+  event.headers['X-Notification-Signature']=dotnet(event.body).signature;
+  const checked=verify(event,secret,now);
+  assert.deepEqual(checked.data.notification,{title,content});
+  const changed=JSON.parse(event.body);changed.notification.content+='!';
+  assert.equal(verify({...event,body:JSON.stringify(changed)},secret,now),null);
+ });
+
+test('confirmed Alipay deployment entry matches the verified gateway source',()=>{
+ for(const name of ['index.js','protocol.js','provider.js']) {
+  const neutral=path.resolve(__dirname,'../cloudfunctions/notification-gateway',name);
+  const deployed=path.resolve(__dirname,'../../uniCloud-alipay/cloudfunctions/notification-gateway',name);
+  assert.equal(fs.readFileSync(deployed,'utf8'),fs.readFileSync(neutral,'utf8'));
+ }
 });

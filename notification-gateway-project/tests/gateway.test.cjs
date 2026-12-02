@@ -195,3 +195,78 @@ test('provider-neutral staging requires a choice and refuses to overwrite',t=>{
   assert.throws(()=>prepare(provider,dest));
  }
 });
+test('signed localized previews reach provider without changing click payload',async t=>{
+ for (const [languageCode,title,content] of [['zh-CN','订单已发货','您的采购订单已发货。'],['en-US','Order shipped','Your order has shipped.']]) {
+  let sent;const f=fixture(t,async message=>{sent=message;return {errCode:0};});
+  assert.equal(status(await deliver(signed({languageCode,notification:{title,content}}),f.options)),'accepted');
+  assert.equal(sent.title,title);assert.equal(sent.content,content);
+  assert.deepEqual(sent.payload,JSON.parse(signed().body).payload);
+ }
+});
+
+for (const [name,notification] of [
+ ['null',null],['array',[]],['partial',{title:'订单'}],['empty',{title:' ',content:'正文'}],
+ ['title too long',{title:'🏸'.repeat(41),content:'正文'}],['content too long',{title:'订单',content:'文'.repeat(121)}],
+ ['HTML',{title:'订单',content:'<b>正文</b>'}],['control',{title:'订单',content:'a\nb'}],
+ ['bidi',{title:'订单',content:'a\u202eb'}],['invalid surrogate',{title:'订单',content:'\ud800'}],
+ ['extra field',{title:'订单',content:'正文',amount:100}],['non-string',{title:1,content:'正文'}]
+]) test('invalid preview '+name+' is rejected before sending',async t=>{
+ const f=fixture(t);assert.equal((await deliver(signed({notification}),f.options)).statusCode,401);assert.equal(f.calls(),0);
+});
+
+test('preview boundary uses Unicode code points and is covered by the signature',async t=>{
+ const notification={title:'🏸'.repeat(40),content:'文'.repeat(120)};
+ const f=fixture(t);const event=signed({notification});assert.equal(status(await deliver(event,f.options)),'accepted');
+ assert.equal(verify({...event,body:event.body.replace('文','改')},secret,now),null);
+});
+
+test('preview changes conflict under both stable request and business/device identities',async t=>{
+ const notification={title:'订单已发货',content:'点击查看物流。'};
+ const f=fixture(t);await deliver(signed({notification}),f.options);
+ assert.equal(status(await deliver(signed({notification}),f.options)),'accepted');
+ const changed={...notification,content:'内容已改变。'};
+ assert.equal((await deliver(signed({notification:changed}),f.options)).statusCode,409);
+ assert.equal((await deliver(signed({requestId:'d'.repeat(32),notification:changed}),f.options)).statusCode,409);
+ assert.equal(f.calls(),1);
+});
+
+test('pre-upgrade legacy digest is recognized without resending',async t=>{
+ const f=fixture(t),data=JSON.parse(signed().body);
+ const id=sha256(JSON.stringify([data.payload.messageId,data.pushClientId]));
+ const digest=sha256(JSON.stringify({payload:data.payload,cid:data.pushClientId,languageCode:data.languageCode,expiresAt:data.expiresAt,sound:data.sound,vibration:data.vibration}));
+ await f.store.insert('deliveries',{_id:id,digest,status:'accepted',attempt:1});
+ assert.equal(status(await deliver(signed(),f.options)),'accepted');assert.equal(f.calls(),0);
+});
+
+test('SDK request caps long frozen previews below UniPush 20/50 limits',async t=>{
+ for(const [title,content]of [['长'.repeat(40),'文'.repeat(120)],['Long business notification title','An English business notification whose original content exceeds the provider limit.'],['🏸'.repeat(19),'🏸'.repeat(49)]]) {
+  let sent;const f=fixture(t,async message=>{sent=message;return {errCode:0};});
+  assert.equal(status(await deliver(signed({notification:{title,content}}),f.options)),'accepted');
+  assert.ok(sent.title.length<20);assert.ok(sent.content.length<50);
+  assert.ok(!/[\p{Cs}]/u.test(sent.title+sent.content));
+  assert.ok(sent.title.endsWith('…'));assert.ok(sent.content.endsWith('…'));
+ }
+});
+
+test('short and boundary text remains unchanged in the SDK request',()=>{
+ const notification={title:'标'.repeat(19),content:'文'.repeat(49)};
+ const data=JSON.parse(signed({notification}).body);
+ const message=buildMessage(data,now,{});
+ assert.equal(message.title,notification.title);assert.equal(message.content,notification.content);
+});
+
+test('both legacy fallback languages satisfy SDK notification length limits',()=>{
+ for(const languageCode of ['zh-CN','en-US']) {
+  const message=buildMessage(JSON.parse(signed({languageCode}).body),now,{});
+  assert.ok(message.title.length<20);assert.ok(message.content.length<50);
+ }
+});
+
+test('handled rejection is logged as rejected even when cloud function resolves normally',async t=>{
+ const logs=[];t.mock.method(console,'info',(...args)=>logs.push(args));
+ const result=await require('../cloudfunctions/notification-gateway').main({httpMethod:'GET',body:'private-body'});
+ assert.ok([405,503].includes(result.statusCode));
+ const logged=logs.find(row=>row[0]==='[notification-gateway] 投递结果');assert.ok(logged);
+ assert.equal(JSON.parse(logged[1]).status,'rejected');
+ assert.equal(JSON.stringify(logs).includes('private-body'),false);
+});

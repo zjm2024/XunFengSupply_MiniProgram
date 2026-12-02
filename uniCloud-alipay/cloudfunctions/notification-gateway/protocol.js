@@ -30,10 +30,19 @@ function validId(value) {
 }
 /** Allow only the existing business-message envelope; never accept a broadcast target. */
 function validate(data, now) {
-  const allowed = ['requestId','pushClientId','payload','languageCode','expiresAt','sound','vibration','messageType'];
+  const allowed = ['requestId','pushClientId','payload','notification','languageCode','expiresAt','sound','vibration','messageType'];
   if (!data || Array.isArray(data) || Object.keys(data).some(key => !allowed.includes(key))) return false;
   if (!/^[a-f0-9]{32}$/.test(data.requestId || '') || typeof data.pushClientId !== 'string'
     || !/^[A-Za-z0-9_-]{8,256}$/.test(data.pushClientId)) return false;
+  if (data.notification !== undefined) {
+    const preview = data.notification;
+    if (!preview || Array.isArray(preview) || Object.keys(preview).sort().join(',') !== 'content,title') return false;
+    for (const [key, limit] of [['title',40],['content',120]]) {
+      const text = preview[key];
+      if (typeof text !== 'string' || !text.trim() || Array.from(text).length > limit
+        || /[<>\p{Cc}\p{Cf}\p{Cs}]/u.test(text)) return false;
+    }
+  }
   const payload = data.payload;
   if (!payload || Object.keys(payload).sort().join(',') !== 'accountId,bindingVersion,messageId'
     || !validId(payload.messageId) || !validId(payload.accountId) || !/^[a-f0-9]{32}$/.test(payload.bindingVersion || '')) return false;

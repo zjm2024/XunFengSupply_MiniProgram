@@ -1,4 +1,6 @@
 'use strict';
+// Keep stdout reserved for the worker JSON result; diagnostics use stderr.
+console.info = (...args) => console.error(...args);
 const {openStore}=require('./durable-store.cjs');
 const {secret,now,signed,cloudForStore}=require('./fixture.cjs');
 const {deliver}=require('../cloudfunctions/notification-gateway');

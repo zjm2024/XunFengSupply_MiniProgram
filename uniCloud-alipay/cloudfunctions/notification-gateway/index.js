@@ -21,7 +21,9 @@ async function processVerified(checked, options, channels) {
   const identity = [data.payload.messageId,data.pushClientId];
   const id = sha256(JSON.stringify(identity));
   const semanticDigest = sha256(JSON.stringify({ payload:data.payload, cid:data.pushClientId,
-    languageCode:data.languageCode, expiresAt:data.expiresAt, sound:data.sound, vibration:data.vibration }));
+    languageCode:data.languageCode, expiresAt:data.expiresAt, sound:data.sound, vibration:data.vibration,
+    // Absent previews retain the exact legacy digest for already persisted deliveries.
+    ...(data.notification === undefined ? {} : { notification:data.notification }) }));
   let row = { _id:id, digest:semanticDigest, status:expired ? 'skipped' : 'processing', attempt:1, owner:sha256(nonce), createdAt:new Date(now) };
   const inserted = await store.insert('deliveries', row);
   if (!inserted) {
@@ -36,12 +38,17 @@ async function processVerified(checked, options, channels) {
     row = { ...row, status:'processing', attempt, owner };
   }
   if (inserted && expired) return response(200, 'skipped');
-  let status;
+  let status, providerCode;
   try {
     const manager = cloud.getPushManager({ appId });
     const result = await send(manager, buildMessage(data, now, channels), options.timeoutMs);
     status = classify(result, data.pushClientId);
-  } catch (error) { status = classify(error, data.pushClientId); }
+    providerCode = diagnosticCode(result?.errCode);
+  } catch (error) {
+    status = classify(error, data.pushClientId);
+    providerCode = diagnosticCode(error?.errCode);
+  }
+  console.info('[notification-gateway] 推送服务响应', JSON.stringify({ status, providerCode }));
   if (status === 'retry' && row.attempt >= 3) status = 'rejected';
   const patch = { status, updatedAt:new Date(now), retryAt:status === 'retry' ? now + 1000 * 2 ** (row.attempt-1) : 0 };
   if (!await store.cas('deliveries',id,{status:'processing',attempt:row.attempt,owner:row.owner},patch))
@@ -65,6 +72,18 @@ async function deliver(event, supplied = {}) {
     return await processVerified(checked, { ...supplied, now, cloud, appId, store }, channels);
   } catch { return response(503, 'unknown', 'GATEWAY_UNAVAILABLE'); }
 }
-exports.main = event => deliver(event);
+/** Log only bounded outcome codes; never log CID, secrets, body, title, or payload. */
+function diagnosticCode(value) {
+  const code = String(value ?? '');
+  return /^[A-Za-z0-9_-]{1,80}$/.test(code) ? code : 'UNAVAILABLE';
+}
+exports.main = async event => {
+  const result = await deliver(event);
+  const outcome = JSON.parse(result.body);
+  console.info('[notification-gateway] 投递结果', JSON.stringify({
+    httpStatus:result.statusCode, status:outcome.status, ...(outcome.error ? {error:outcome.error} : {}),
+  }));
+  return result;
+};
 exports.verify = verify;
 exports.deliver = deliver;
