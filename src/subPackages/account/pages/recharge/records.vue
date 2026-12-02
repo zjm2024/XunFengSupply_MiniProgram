@@ -42,7 +42,7 @@
                         <text class="finance-meta">{{ record.createdAt ? formatDateTime(record.createdAt, 'YYYY-MM-DD HH:mm') : '—' }}</text>
                       </view>
                       <view class="status-wrap">
-                        <StatusTag :type="statusType(record.status)" :text="statusText(record.status)" />
+                        <StatusTag variant="dot" :type="statusType(record.status)" :text="statusText(record.status)" />
                         <AppIcon :name="expandedId === record.rechargeId ? 'chevron-down' : 'chevron-right'" :size="15" color="#727983" />
                       </view>
                     </button>

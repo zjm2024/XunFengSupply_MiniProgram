@@ -410,7 +410,7 @@
     "productFallback": "售后商品",
     "goodsCount": "{count} 种商品 · {date}",
     "reasonFallback": "未填写补充原因",
-    "refundRequested": "申请退款",
+    "refundRequested": "退款金额",
     "cancel": "取消申请",
     "viewOrder": "查看订单",
     "emptyTitle": "暂无售后记录",

@@ -65,7 +65,7 @@
                     <text v-if="item.quote?.skuCode" class="product-code">SKU：{{ item.quote.skuCode }}</text>
                     <view class="price-line">
                       <AmountText v-if="item.quote" class="price" :text="'¥' + item.quote.unitPrice" />
-                      <StatusTag v-else type="warning" :text="t('commerce.cart.invalidHint')" />
+                      <StatusTag variant="dot" v-else type="warning" :text="t('commerce.cart.invalidHint')" />
                     </view>
                     <view class="quantity-row">
                       <QuantityStepper

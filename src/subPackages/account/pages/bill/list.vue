@@ -68,7 +68,7 @@
                         <text class="bill-no">{{ bill.billNo || t('account.billing.statementRef', { id: bill.billId }) }}</text>
                       </view>
                     </view>
-                    <StatusTag class="bill-status" :type="statusType(bill.status)" :text="statusText(bill.status)" />
+                    <StatusTag variant="dot" class="bill-status" :type="statusType(bill.status)" :text="statusText(bill.status)" />
                   </view>
 
                   <view class="bill-amount-row">
@@ -303,7 +303,6 @@ function statusType(status) { return ({ 0: 'warning', 1: 'success', 2: 'info' })
 .bill-period { color: #23272E; font-size: var(--type-body-size, 14px); line-height: 1.5; font-weight: var(--font-weight-semibold, 600); overflow-wrap: anywhere; }
 .bill-no { margin-top: 4px; overflow: hidden; color: #757A83; font-size: var(--type-micro-size, 11px); line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 .bill-status { flex: 0 0 auto; margin-top: 2px; }
-.bill-page :deep(.bill-status) { font-size: var(--type-micro-size, 11px); }
 .bill-amount-row { margin-top: 14px; padding: 14px 0; border-top: 1px solid #ECEEF1; border-bottom: 1px solid #ECEEF1; }
 .bill-amount { display: block; color: #1F2329; font-size: var(--type-bill-amount-size, 22px); font-weight: var(--font-weight-bold, 700); font-variant-numeric: tabular-nums; }
 .bill-foot { display: flex; align-items: center; }

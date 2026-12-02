@@ -62,7 +62,7 @@
                       <text class="account-name">{{ item.name || item.username }}</text>
                       <text class="account-role">{{ item.username }}</text>
                     </view>
-                    <StatusTag
+                    <StatusTag variant="dot"
                       :type="item.status === 'active' ? 'success' : 'default'"
                       :text="item.status === 'active' ? '正常' : '停用'"
                     />

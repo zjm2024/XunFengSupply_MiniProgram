@@ -56,7 +56,7 @@
                   <text class="finance-meta">{{ displayDate(item.createdAt) }}</text>
                 </view>
                 <view class="record-status">
-                  <StatusTag :type="statusType(item.status)" :text="statusLabel(item.status)" />
+                  <StatusTag variant="dot" :type="statusType(item.status)" :text="statusLabel(item.status)" />
                   <AppIcon :name="expandedId === item.withdrawalId ? 'chevron-down' : 'chevron-right'" :size="15" color="#727983" />
                 </view>
               </button>

@@ -41,12 +41,10 @@
                     <view class="message-type">
                       <view class="message-type-icon">
                         <image class="list-type-art" :src="messageIcon(item.type)" mode="aspectFit" alt="" aria-hidden="true" />
-                        <view v-if="!item.isRead" class="message-unread-dot" aria-hidden="true" />
                       </view>
-                      <text v-if="!item.isRead" class="message-unread-announcement">{{ t('content.messages.unread') }}</text>
                       <text>{{ getTypeMeta(item.type).label }}</text>
                     </view>
-                    <text class="message-time">{{ formatRelativeTime(item.createdAt, relativeTimeLabel) || t('content.messages.unknownTime') }}</text>
+                    <view class="message-status-time"><StatusTag variant="dot" :type="item.isRead ? 'default' : 'info'" :text="t(item.isRead ? 'content.messages.read' : 'content.messages.unread')" /><text class="message-time">{{ formatRelativeTime(item.createdAt, relativeTimeLabel) || t('content.messages.unknownTime') }}</text></view>
                   </view>
                   <text class="message-title">{{ item.title }}</text>
                   <text v-if="hasDistinctPreview(item)" class="message-content">{{ messagePreview(item.content) }}</text>
@@ -84,6 +82,7 @@ import AppPageState from '@/shared/ui/AppPageState/AppPageState.vue'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
 import AppContent from '@/shared/ui/AppContent/AppContent.vue'
+import StatusTag from '@/shared/ui/StatusTag/StatusTag.vue'
 import AppIcon from '@/shared/ui/AppIcon/AppIcon.vue'
 import AppLoadMore from '@/shared/ui/AppLoadMore/AppLoadMore.vue'
 import { navigator } from '@/app/navigation/navigator.js'
@@ -366,25 +365,6 @@ async function handleMarkAllRead() {
 }
 .message-type-icon { position: relative; flex: none; width: 28px; height: 28px; }
 .list-type-art { display: block; width: 100%; height: 100%; }
-.message-unread-dot {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--primary-color, #d7192d);
-  box-shadow: 0 0 0 2px var(--surface-card);
-  pointer-events: none;
-}
-.message-unread-announcement {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 .message-time { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 
 .message-content {
@@ -429,4 +409,6 @@ async function handleMarkAllRead() {
 @supports not (gap: 1px) {
   .message-list > * + * { margin-top: 12px; }
 }
+.message-status-time { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; margin-left: 12px; }
+.message-status-time .message-time { margin-left: 10px; }
 </style>

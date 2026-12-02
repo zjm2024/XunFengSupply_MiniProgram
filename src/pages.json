@@ -451,6 +451,10 @@
                     }
                 },
                 {
+                    "path": "pages/help/detail",
+                    "style": { "navigationStyle": "custom", "navigationBarTitleText": "" }
+                },
+                {
                     "path": "pages/help/index",
                     "style": {
                         "navigationStyle": "custom",

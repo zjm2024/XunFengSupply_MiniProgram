@@ -1,125 +1,45 @@
-﻿<template>
+<template>
   <AppPageShell>
-    <template #header>
-      <app-header :title="t('content.titles.help')" :show-back="true" />
-    </template>
-
+    <template #header><AppHeader :title="t('content.titles.help')" :show-back="true" /></template>
     <template #content>
-      <AppContent>
-        <view class="content">
-          <!-- 搜索框 -->
-          <view class="search-box">
-            <text class="search-icon">🔍</text>
-            <input :placeholder-style="$inputPlaceholderStyle"
-              class="search-input"
-              v-model="keyword"
-              :placeholder="t('content.help.search')"
-              placeholder-class="placeholder"
-              @confirm="handleSearch"
-            />
+      <AppContent width-mode="standard" padding="12px var(--page-padding-x, 16px) 28px" :refresher-enabled="true" :refresher-triggered="refreshing" @refresherrefresh="refresh" @scrolltolower="loadMore">
+        <view class="search-box">
+          <AppIcon name="search" :size="18" />
+          <input v-model="draftKeyword" class="search-input" :placeholder="t('content.help.search')" :placeholder-style="$inputPlaceholderStyle" maxlength="100" confirm-type="search" @confirm="search" />
+          <AppButton size="sm" variant="ghost" @tap="search">{{ t('content.help.searchButton') }}</AppButton>
+        </view>
+        <view v-if="categoryError" class="section-error" @tap="loadSupporting">{{ categoryError }} · {{ t('content.help.retry') }}</view>
+        <scroll-view scroll-x class="category-scroll">
+          <view class="category-options">
+            <view class="category-chip" :class="{ selected: categoryId === null }" @tap="selectCategory(null)">{{ t('content.help.all') }}</view>
+            <view v-for="category in categories" :key="category.categoryId" class="category-chip" :class="{ selected: categoryId === category.categoryId }" @tap="selectCategory(category.categoryId)">{{ category.name }}<text class="category-count">{{ category.articleCount }}</text></view>
           </view>
-
-          <!-- 常见问题分类 -->
-          <view class="category-section">
-            <text class="section-title">{{ t('content.help.faq') }}</text>
-
-            <view class="category-grid">
-              <view
-                v-for="cat in categories"
-                :key="cat.key"
-                class="category-item"
-                @click="openCategory(cat)"
-              >
-                <text class="cat-icon">{{ cat.icon }}</text>
-                <text class="cat-name">{{ cat.name }}</text>
-                <text class="cat-count">{{ t('content.help.articleCount', { count: cat.count }) }}</text>
-              </view>
+        </scroll-view>
+        <view class="kind-tabs">
+          <view :class="{ active: kind === null }" @tap="selectKind(null)">{{ t('content.help.all') }}</view>
+          <view :class="{ active: kind === 0 }" @tap="selectKind(0)">{{ t('content.help.questions') }}</view>
+          <view :class="{ active: kind === 1 }" @tap="selectKind(1)">{{ t('content.help.guideTab') }}</view>
+        </view>
+        <AppPageState v-if="loading && !items.length" state="loading" compact />
+        <AppPageState v-else-if="error && !items.length" state="error" :title="t('content.help.loadFailed')" :description="error" :action-text="t('common.retry')" compact @retry="reset" />
+        <template v-else-if="items.length">
+          <view class="article-list">
+            <view v-for="item in items" :key="item.articleId" class="article-card" @tap="openArticle(item)">
+              <view class="article-copy"><text class="article-title">{{ item.title }}</text><text v-if="item.summary" class="article-summary">{{ item.summary }}</text></view>
+              <AppIcon name="profile-chevron-right" :size="16" color="#989BA5" />
             </view>
           </view>
-
-          <!-- 热门问题 -->
-          <view class="hot-section">
-            <view class="section-header">
-              <text class="section-title">{{ t('content.help.popular') }}</text>
-              <button class="more-btn" @click="viewAll">{{ t('content.help.viewAll') }}</button>
-            </view>
-
-            <view class="question-list">
-              <view
-                v-for="(item, index) in hotQuestions"
-                :key="index"
-                class="question-item"
-                @click="viewQuestion(item)"
-              >
-                <view class="q-header">
-                  <text class="q-title">{{ item.title }}</text>
-                  <status-tag-new v-if="item.isHot" type="error" text="HOT" />
-                </view>
-                <text class="q-summary">{{ item.summary }}</text>
-                <view class="q-footer">
-                  <text class="q-views">{{ t('content.help.viewCount', { count: item.views }) }}</text>
-                  <text class="q-arrow">›</text>
-                </view>
-              </view>
-            </view>
+          <AppLoadMore :status="loadMoreStatus" @retry="loadMore" />
+        </template>
+        <AppPageState v-else state="empty" :title="keyword ? t('content.help.noResults') : t('content.help.empty')" :description="keyword ? t('content.help.noResultsHint') : ''" compact />
+        <view v-if="contactError" class="section-error" @tap="loadSupporting">{{ t('content.help.contactFailed') }} · {{ t('content.help.retry') }}</view>
+        <view v-if="contact && (contact.phone || contact.email)" class="contact-section">
+          <text class="section-title">{{ t('content.help.contact') }}</text>
+          <view class="contact-card">
+            <view v-if="contact.phone" class="contact-row" @tap="callService"><text>{{ t('content.help.phone') }}</text><text class="contact-value">{{ contact.phone }}</text></view>
+            <view v-if="contact.email" class="contact-row" @tap="copyEmail"><text>{{ t('content.help.email') }}</text><text class="contact-value">{{ contact.email }}</text></view>
+            <text v-if="serviceHours" class="service-hours">{{ serviceHours }}</text>
           </view>
-
-          <!-- 联系客服 -->
-          <view class="contact-section">
-            <text class="section-title">{{ t('content.help.contact') }}</text>
-
-            <view class="contact-card">
-              <view class="contact-item" @click="callService">
-                <text class="contact-icon">📞</text>
-                <view class="contact-info">
-                  <text class="contact-label">{{ t('content.help.phone') }}</text>
-                  <text class="contact-value">400-888-8888</text>
-                </view>
-                <text class="contact-arrow">›</text>
-              </view>
-
-              <view class="contact-item" @click="onlineService">
-                <text class="contact-icon">💬</text>
-                <view class="contact-info">
-                  <text class="contact-label">{{ t('content.help.online') }}</text>
-                  <text class="contact-value">{{ t('content.help.hours') }}</text>
-                </view>
-                <text class="contact-arrow">›</text>
-              </view>
-
-              <view class="contact-item" @click="sendEmail">
-                <text class="contact-icon">✉️</text>
-                <view class="contact-info">
-                  <text class="contact-label">{{ t('content.help.email') }}</text>
-                  <text class="contact-value">support@xunfeng.com</text>
-                </view>
-                <text class="contact-arrow">›</text>
-              </view>
-            </view>
-          </view>
-
-          <!-- 使用指南入口 -->
-          <view class="guide-section">
-            <text class="section-title">{{ t('content.help.guides') }}</text>
-
-            <view class="guide-list">
-              <view
-                v-for="guide in guides"
-                :key="guide.id"
-                class="guide-item"
-                @click="openGuide(guide)"
-              >
-                <AppImage class="guide-cover" width="60px" height="45px" :src="guide.cover" mode="aspectFill" />
-                <view class="guide-info">
-                  <text class="guide-name">{{ guide.name }}</text>
-                  <text class="guide-desc">{{ guide.desc }}</text>
-                </view>
-                <text class="guide-arrow">›</text>
-              </view>
-            </view>
-          </view>
-
-          <view class="bottom-spacer"></view>
         </view>
       </AppContent>
     </template>
@@ -127,404 +47,103 @@
 </template>
 
 <script setup>
-import { t } from '@/shared/i18n/index.js'
+import { computed, ref, watch } from 'vue'
+import { onShow, onHide, onUnload } from '@dcloudio/uni-app'
+import { t, getLocale } from '@/shared/i18n/index.js'
 import '@/subPackages/content/i18n/register.js'
-import { computed, ref } from 'vue'
-import appHeader from '@/shared/ui/AppHeader/AppHeader.vue'
-import statusTagNew from '@/shared/ui/StatusTag/StatusTag.vue'
-import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
-import AppContent from '@/shared/ui/AppContent/AppContent.vue'
-import AppImage from '@/shared/ui/AppImage/AppImage.vue'
+import { useUserStore } from '@/shared/session/userStore.js'
 import { navigator } from '@/app/navigation/navigator.js'
 import { routes } from '@/app/config/routes.js'
+import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
+import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
+import AppContent from '@/shared/ui/AppContent/AppContent.vue'
+import AppIcon from '@/shared/ui/AppIcon/AppIcon.vue'
+import AppButton from '@/shared/ui/AppButton/AppButton.vue'
+import AppPageState from '@/shared/ui/AppPageState/AppPageState.vue'
+import AppLoadMore from '@/shared/ui/AppLoadMore/AppLoadMore.vue'
+import { waitForPaginationResult, waitForRefreshAnimation } from '@/shared/utils/refreshAnimation.js'
+import { getHelpArticles, getHelpCategories, getHelpContact } from '../../api/help.js'
 
-const keyword = ref('')
+const user = useUserStore()
+const draftKeyword = ref(''), keyword = ref(''), categoryId = ref(null), kind = ref(null)
+const categories = ref([]), items = ref([]), contact = ref(null)
+const loading = ref(false), refreshing = ref(false), error = ref(''), categoryError = ref(''), contactError = ref('')
+const page = ref(1), total = ref(0), pageError = ref(false)
+let revision = 0, supportingRevision = 0, active = false, disposed = false
+const identity = computed(() => JSON.stringify([user.isLoggedIn, user.userId, user.dealerId, user.permissions, getLocale()]))
+const serviceHours = computed(() => getLocale() === 'en-US' ? contact.value?.serviceHoursEn || contact.value?.serviceHours : contact.value?.serviceHours)
+const loadMoreStatus = computed(() => loading.value ? 'loading' : pageError.value ? 'error' : items.value.length >= total.value ? 'no-more' : 'idle')
+const current = (generation, context) => !disposed && active && generation === revision && context === identity.value
 
-// 问题分类
-const categories = computed(() => [
-  { key: 'order', name: t('content.help.order'), icon: '📦', count: 12 },
-  { key: 'payment', name: t('content.help.payment'), icon: '💰', count: 8 },
-  { key: 'account', name: t('content.help.account'), icon: '👤', count: 6 },
-  { key: 'product', name: t('content.help.product'), icon: '🏸', count: 10 },
-  { key: 'other', name: t('content.help.other'), icon: '❓', count: 5 }
-])
-
-// 热门问题
-const hotQuestions = computed(() => [
-  {
-    id: '1',
-    title: t('content.help.orderQuestion'),
-    summary: t('content.help.orderSummary'),
-    views: 1520,
-    isHot: true
-  },
-  {
-    id: '2',
-    title: t('content.help.payQuestion'),
-    summary: t('content.help.paySummary'),
-    views: 1280,
-    isHot: true
-  },
-  {
-    id: '4',
-    title: t('content.help.invoiceQuestion'),
-    summary: t('content.help.invoiceSummary'),
-    views: 860,
-    isHot: false
-  }
-])
-
-// 使用指南
-const guides = computed(() => [
-  {
-    id: '1',
-    name: t('content.help.starter'),
-    desc: t('content.help.starterHint'),
-    cover: '/static/images/guide-1.png'
-  },
-  {
-    id: '2',
-    name: t('content.help.orderGuide'),
-    desc: t('content.help.orderGuideHint'),
-    cover: '/static/images/guide-2.png'
-  }
-])
-
-/** 保留搜索占位行为并按当前语言显示反馈。 */
-function handleSearch() {
-  if (!keyword.value.trim()) {
-    uni.showToast({ title: t('content.help.keywordRequired'), icon: 'none' })
-    return
-  }
-  uni.showToast({ title: t('content.help.searchFeedback', { keyword: keyword.value }), icon: 'none' })
+async function loadSupporting() {
+  const generation = ++supportingRevision, context = identity.value
+  const results = await Promise.allSettled([getHelpCategories(), getHelpContact()])
+  if (disposed || !active || generation !== supportingRevision || context !== identity.value) return
+  if (results[0].status === 'fulfilled') { categories.value = results[0].value || []; categoryError.value = '' }
+  else { categories.value = []; categoryError.value = results[0].reason?.message || t('content.help.loadFailed') }
+  if (results[1].status === 'fulfilled') { contact.value = results[1].value; contactError.value = '' }
+  else { contact.value = null; contactError.value = results[1].reason?.message || t('content.help.contactFailed') }
 }
-
-/** 保留分类占位行为和原分类标识。 */
-function openCategory(cat) {
-  uni.showToast({ title: t('content.help.openFeedback', { name: cat.name }), icon: 'none' })
+async function reset() {
+  const generation = ++revision
+  page.value = 1; items.value = []; total.value = 0; loading.value = false; error.value = ''; pageError.value = false
+  await loadPage(1, generation)
 }
-
-function viewQuestion(item) {
-  uni.showToast({ title: item.title, icon: 'none' })
+async function loadPage(nextPage, generation = revision) {
+  if (loading.value || !active || disposed) return
+  const context = identity.value
+  loading.value = true; pageError.value = false; error.value = ''
+  try {
+    const result = await waitForPaginationResult(getHelpArticles({ pageNum: nextPage, pageSize: 20, categoryId: categoryId.value, kind: kind.value, keyword: keyword.value }), nextPage > 1)
+    if (!current(generation, context)) return
+    items.value = nextPage === 1 ? result.items : [...items.value, ...result.items]
+    total.value = result.totalCount; page.value = nextPage
+  } catch (failure) {
+    if (!current(generation, context)) return
+    error.value = failure?.message || t('content.help.loadFailed'); pageError.value = nextPage > 1
+  } finally { if (current(generation, context)) loading.value = false }
 }
-
-/** 保留查看问题的占位反馈。 */
-function viewAll() {
-  uni.showToast({ title: t('content.help.allQuestions'), icon: 'none' })
+function loadMore() { if (!loading.value && items.value.length < total.value) return loadPage(page.value + 1) }
+function search() { keyword.value = draftKeyword.value.trim(); reset() }
+function selectCategory(value) { if (categoryId.value === value) return; categoryId.value = value; reset() }
+function selectKind(value) { if (kind.value === value) return; kind.value = value; reset() }
+function openArticle(item) { navigator.navigateTo(routes.content.helpDetail(item.articleId)) }
+async function refresh() {
+  if (refreshing.value) return
+  const started = Date.now(); refreshing.value = true
+  try { await Promise.all([reset(), loadSupporting()]) }
+  finally { await waitForRefreshAnimation(started); refreshing.value = false }
 }
-
-function callService() {
-  uni.makePhoneCall({ phoneNumber: '4008888888' })
-}
-
-/** 保留在线客服占位反馈。 */
-function onlineService() {
-  uni.showToast({ title: t('content.help.connecting'), icon: 'none' })
-}
-
-/** 保留邮件目标与跨端处理，仅翻译复制反馈。 */
-function sendEmail() {
-  // #ifdef H5
-  window.location.href = 'mailto:support@xunfeng.com'
-  // #endif
-  // #ifndef H5
-  uni.setClipboardData({
-    data: 'support@xunfeng.com',
-    success: () => {
-      uni.showToast({ title: t('content.help.emailCopied'), icon: 'success' })
-    }
-  })
-  // #endif
-}
-
-function openGuide(guide) {
-  navigator.navigateTo(routes.content.manualPreview(guide.id))
-}
+function callService() { if (contact.value?.phone) uni.makePhoneCall({ phoneNumber: contact.value.phone, fail: () => uni.showToast({ title: t('content.help.phoneFailed'), icon: 'none' }) }) }
+function copyEmail() { if (contact.value?.email) uni.setClipboardData({ data: contact.value.email, showToast: false, success: () => uni.showToast({ title: t('content.help.emailCopied'), icon: 'none' }), fail: () => uni.showToast({ title: t('content.help.copyFailed'), icon: 'none' }) }) }
+watch(identity, () => { revision++; supportingRevision++; items.value = []; contact.value = null; categories.value = []; if (active && user.isLoggedIn) { reset(); loadSupporting() } })
+onShow(() => { active = true; reset(); loadSupporting() })
+onHide(() => { active = false; revision++; supportingRevision++; loading.value = false; refreshing.value = false })
+onUnload(() => { disposed = true; active = false; revision++; supportingRevision++ })
 </script>
 
-<style lang="scss" scoped>
-.content {
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-/* 搜索框 */
-.search-box {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(255,255,255,.68);
-  border-radius: var(--radius-control, 10px);
-  padding: 10px 14px;
-  margin-bottom: 16px;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-}
-
-.search-icon {
-  font-size: var(--type-card-title-size, 16px);
-}
-
-.search-input {
-  flex: 1;
-  font-size: var(--type-body-size, 14px);
-  color: #111216;
-}
-
-.placeholder {
-  color: #989BA5;
-}
-
-/* 分类区域 */
-.category-section, .hot-section, .contact-section, .guide-section {
-  margin-bottom: 16px;
-}
-
-.section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-}
-
-.section-title {
-  font-size: var(--type-card-title-size, 16px); /* 稳定 px */
-  font-weight: 600;
-  color: #111216;
-  display: block;
-  margin-bottom: 10px;
-
-  .section-header & {
-    margin-bottom: 0;
-  }
-}
-
-.more-btn {
-  background: transparent;
-  border: none;
-  color: #D7192D;
-  font-size: var(--type-body-small-size, 13px);
-
-  &:active {
-    opacity: 0.7;
-  }
-}
-
-.category-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.category-item {
-  background: rgba(255,255,255,.68);
-  border-radius: 9px;
-  padding: 14px 8px;
-  text-align: center;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-
-  &:active {
-    border-color: #D7192D;
-  }
-}
-
-.cat-icon {
-  font-size: var(--type-heading-size, 24px);
-  display: block;
-  margin-bottom: 6px;
-}
-
-.cat-name {
-  font-size: var(--type-body-small-size, 13px);
-  color: #111216;
-  display: block;
-  margin-bottom: 2px;
-}
-
-.cat-count {
-  font-size: var(--type-caption-size, 12px);
-  color: #989BA5;
-  display: block;
-}
-
-/* 热门问题 */
-.question-list {
-  background: var(--glass-card-background, rgba(255,255,255,.74));
-  border-radius: var(--radius-card, 14px);
-  overflow: hidden;
-  box-shadow: var(--glass-card-shadow, 0 10px 28px rgba(55,65,80,.07));
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-}
-
-.question-item {
-  padding: 14px;
-  border-bottom: 1px solid #F5F5F6;
-
-  &:last-child {
-    border-bottom: none;
-  }
-
-  &:active {
-    background: rgba(0, 0, 0, 0.02);
-  }
-}
-
-.q-header {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 5px;
-}
-
-.q-title {
-  font-size: var(--type-card-title-size, 16px);
-  font-weight: var(--font-weight-medium, 500);
-  color: #111216;
-  flex: 1;
-}
-
-.q-summary {
-  font-size: var(--type-body-small-size, 13px);
-  color: #5E626B;
-  line-height: 1.5;
-  display: block;
-  margin-bottom: 6px;
-}
-
-.q-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.q-views {
-  font-size: var(--type-caption-size, 12px);
-  color: #989BA5;
-}
-
-.q-arrow {
-  font-size: var(--type-card-title-size, 16px);
-  color: #989BA5;
-}
-
-/* 联系客服 */
-.contact-card {
-  background: var(--glass-card-background, rgba(255,255,255,.74));
-  border-radius: var(--radius-card, 14px);
-  overflow: hidden;
-  box-shadow: var(--glass-card-shadow, 0 10px 28px rgba(55,65,80,.07));
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-}
-
-.contact-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 14px;
-  border-bottom: 1px solid #F5F5F6;
-
-  &:last-child {
-    border-bottom: none;
-  }
-
-  &:active {
-    background: rgba(0, 0, 0, 0.02);
-  }
-}
-
-.contact-icon {
-  font-size: var(--type-page-title-size, 20px);
-}
-
-.contact-info {
-  flex: 1;
-}
-
-.contact-label {
-  font-size: var(--type-body-size, 14px);
-  color: #111216;
-  display: block;
-}
-
-.contact-value {
-  font-size: var(--type-caption-size, 12px);
-  color: #5E626B;
-  display: block;
-  margin-top: 2px;
-}
-
-.contact-arrow {
-  font-size: var(--type-card-title-size, 16px);
-  color: #989BA5;
-}
-
-/* 使用指南 */
-.guide-list {
-  display: grid;
-  gap: 8px;
-}
-
-.guide-item {
-  display: grid;
-  grid-template-columns: 60px minmax(0, 1fr) 16px;
-  align-items: center;
-  gap: 10px;
-  background: rgba(255,255,255,.68);
-  border-radius: 9px;
-  padding: 10px;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-
-  &:active {
-    border-color: #D7192D;
-  }
-}
-
-.guide-cover {
-  min-width: 0;
-  width: 60px; /* 稳定 px */
-  height: 45px;
-  border-radius: var(--radius-xs, 6px);
-  object-fit: cover;
-  background: #F5F5F6;
-}
-
-.guide-info {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.guide-name {
-  font-size: var(--type-body-size, 14px);
-  font-weight: var(--font-weight-medium, 500);
-  color: #111216;
-  display: block;
-}
-
-.guide-desc {
-  font-size: var(--type-caption-size, 12px);
-  color: #5E626B;
-  display: block;
-  margin-top: 2px;
-}
-
-.guide-arrow {
-  font-size: var(--type-card-title-size, 16px);
-  color: #989BA5;
-}
-
-.bottom-spacer {
-  height: 24px;
-}
-
-/* 卡片表面统一：外轮廓无描边，状态继续由图标、文字和内容表达。 */
-.contact-card {
-  border: 0 !important;
-  background: var(--glass-card-background, rgba(255,255,255,.74)) !important;
-  box-shadow: var(--glass-card-shadow, 0 10px 28px rgba(55,65,80,.07));
-  -webkit-backdrop-filter: var(--glass-card-blur, blur(16px));
-  backdrop-filter: var(--glass-card-blur, blur(16px));
-}
+<style scoped>
+.search-box { display: flex; align-items: center; padding: 4px 4px 4px 14px; background: var(--glass-card-background, rgba(255,255,255,.78)); border-radius: 14px; }
+.search-input { min-width: 0; flex: 1; margin-left: 10px; font-size: 14px; height: 40px; }
+.category-scroll { width: 100%; margin-top: 16px; white-space: nowrap; }
+.category-options { display: inline-flex; padding-bottom: 4px; }
+.category-chip { display: inline-flex; align-items: center; padding: 9px 13px; margin-right: 8px; font-size: 13px; border-radius: 10px; background: var(--surface-muted, #ECEEF2); color: var(--text-secondary, #777F8D); }
+.category-chip.selected { background: var(--primary-color, #D7192D); color: #fff; }
+.category-count { margin-left: 6px; font-size: 11px; opacity: .8; }
+.kind-tabs { display: flex; margin: 18px 0 14px; color: var(--text-secondary, #777F8D); font-size: 14px; }
+.kind-tabs > view { padding: 8px 0; margin-right: 22px; border-bottom: 2px solid transparent; }
+.kind-tabs > .active { color: var(--text-primary, #22262C); font-weight: 600; border-color: var(--primary-color, #D7192D); }
+.article-card { display: flex; align-items: center; padding: 19px 16px; margin-bottom: 12px; border-radius: 16px; background: var(--glass-card-background, rgba(255,255,255,.78)); box-shadow: var(--glass-card-shadow, 0 4px 18px rgba(55,65,80,.04)); }
+.article-copy { flex: 1; min-width: 0; margin-right: 14px; }
+.article-title { display: block; color: var(--text-primary, #22262C); font-size: 15px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
+.article-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 6px; color: var(--text-secondary, #777F8D); font-size: 13px; line-height: 1.6; }
+.article-card:active { background: var(--surface-card, #fff); }
+.contact-section { margin-top: 20px; }
+.section-title { display: block; font-size: 16px; font-weight: 600; margin-bottom: 12px; }
+.contact-card { padding: 4px 16px; border-radius: 16px; background: var(--glass-card-background, rgba(255,255,255,.78)); }
+.contact-row { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; font-size: 14px; }
+.contact-row + .contact-row { border-top: 1px solid var(--divider-color, #ECEEF2); }
+.contact-value { max-width: 68%; text-align: right; color: var(--primary-color, #D7192D); overflow-wrap: anywhere; margin-left: 12px; }
+.service-hours { display: block; padding-bottom: 14px; color: var(--text-secondary, #777F8D); font-size: 12px; }
+.section-error { padding: 14px 0; font-size: 13px; color: var(--primary-color, #D7192D); }
 </style>

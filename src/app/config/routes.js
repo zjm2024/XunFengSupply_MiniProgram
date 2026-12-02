@@ -97,6 +97,7 @@ export const MESSAGE = '/subPackages/content/pages/message/index'
 export const MESSAGE_LIST = '/subPackages/content/pages/message/list'
 export const MESSAGE_DETAIL = '/subPackages/content/pages/message/detail'
 export const HELP = '/subPackages/content/pages/help/index'
+export const HELP_DETAIL = '/subPackages/content/pages/help/detail'
 export const COMPANY = '/subPackages/content/pages/company/index'
 export const ABOUT = '/subPackages/content/pages/about/index'
 
@@ -120,7 +121,7 @@ export const REGISTERED_ROUTES = Object.freeze([
   ACCOUNT_CENTER, ACCOUNT_PROFILE, ADDRESS, ADDRESS_FORM, SUB_ACCOUNT, SUB_ACCOUNT_FORM,
   DEALER_INVENTORY, DEALER_INVENTORY_DETAIL, DEALER_INVENTORY_OVERVIEW, DEALER_INVENTORY_LEDGER, SECURITY,
   FUND_CENTER, RECHARGE, RECHARGE_RECORDS, FUND_FLOW, CREDIT_FLOW, BILL_LIST, BILL_DETAIL, INVOICE, INVOICE_TITLES, WITHDRAWAL, WITHDRAWAL_BANK_CARDS, VOUCHER, LANGUAGE, SETTINGS, NOTIFICATION_SETTINGS,
-  NEWS, NEWS_DETAIL, MANUAL, MANUAL_PREVIEW, MANUAL_PDF_PREVIEW, MESSAGE, MESSAGE_LIST, MESSAGE_DETAIL, HELP, ABOUT, COMPANY,
+  NEWS, NEWS_DETAIL, MANUAL, MANUAL_PREVIEW, MANUAL_PDF_PREVIEW, MESSAGE, MESSAGE_LIST, MESSAGE_DETAIL, HELP, HELP_DETAIL, ABOUT, COMPANY,
 ])
 
 // ==================== 内部集合（用于高效查询）====================
@@ -524,6 +525,7 @@ export const ROUTE_META = Object.freeze({
     allowFrozen: false,
     owner: null,
   },
+  [HELP_DETAIL]: { title: '帮助详情', requireAuth: true, requireSign: false, allowFrozen: true, owner: null },
   [HELP]: {
     title: '帮助中心',
     requireAuth: true,
@@ -871,6 +873,7 @@ export const routes = {
       return withQuery(MESSAGE_DETAIL, { messageId: id })
     },
     help: () => HELP,
+    helpDetail: articleId => withQuery(HELP_DETAIL, { articleId: assertValidId(articleId, 'content.helpDetail') }),
     about: () => ABOUT,
     company: () => COMPANY,
   },

@@ -45,7 +45,7 @@
                     <text>{{ formatDateTime(item.createdAt) }}</text>
                     <AmountText :text="t('account.fundFlow.recordBalance', { amount: formatMoney(item.balanceAfter) })" />
                   </view>
-                  <StatusTag v-if="item.businessType === 'freeze' || item.businessType === 'unfreeze'"
+                  <StatusTag variant="dot" v-if="item.businessType === 'freeze' || item.businessType === 'unfreeze'"
                     class="flow-status" :type="item.businessType === 'freeze' ? 'warning' : 'success'" :text="businessDescription(item.businessType)" />
                   <text v-if="item.businessNo" class="flow-no">{{ t('account.fundFlow.businessNo', { number: item.businessNo }) }}</text>
                   <text v-if="item.remark" class="flow-desc">{{ item.remark }}</text>

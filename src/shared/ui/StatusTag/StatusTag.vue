@@ -1,5 +1,6 @@
 <template>
-  <view class="status-tag" :class="tagClass">
+  <view class="status-tag" :class="[tagClass, { 'status-tag--dot': variant === 'dot' }]">
+    <view v-if="variant === 'dot'" class="tag-dot" aria-hidden="true" />
     <text class="tag-text">{{ text }}</text>
   </view>
 </template>
@@ -8,6 +9,7 @@
 import { computed } from 'vue'
 
 const props = defineProps({
+  variant: { type: String, default: 'badge', validator: value => ['badge', 'dot'].includes(value) },
   // 标签类型: success | warning | error | info | default
   type: {
     type: String,
@@ -71,4 +73,7 @@ const tagClass = computed(() => `tag-${props.type}`)
   color: var(--info-color, #246BCE);
   background: var(--info-light, #EAF2FF);
 }
+.status-tag.status-tag--dot { min-height: 20px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: var(--type-caption-size, 12px); font-weight: 400; line-height: 20px; }
+.tag-dot { flex: 0 0 6px; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: currentColor; }
+.status-tag--dot .tag-text { min-width: 0; }
 </style>

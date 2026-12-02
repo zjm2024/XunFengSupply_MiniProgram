@@ -83,7 +83,7 @@
                           :text="t('order.detail.discount') + ' ¥' + (item.strategyDiscount + item.promotionDiscount).toFixed(2)" />
                       </view>
                       <view class="item-shipment" :class="'is-' + item.shipment.tone">
-                        <StatusTag :text="item.shipment.text" />
+                        <StatusTag variant="dot" :text="item.shipment.text" />
                         <view v-if="item.shipment.known" class="item-shipment-quantities">
                           <text>{{ t('order.detail.skuShipped', { quantity: item.shipment.sent }) }} {{ item.unit }}</text>
                           <text>{{ t('order.detail.skuUnshipped', { quantity: item.shipment.remaining }) }} {{ item.unit }}</text>

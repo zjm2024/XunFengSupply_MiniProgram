@@ -40,12 +40,12 @@
                   class="use-btn"
                   @click="useVoucher(item)"
                 >{{ t('account.voucher.use') }}</button>
-                <status-tag-new
+                <status-tag-new variant="dot"
                   v-else-if="item.status === 'used'"
                   type="default"
                   text="已使用"
                 />
-                <status-tag-new
+                <status-tag-new variant="dot"
                   v-else-if="item.status === 'expired'"
                   type="default"
                   text="已过期"

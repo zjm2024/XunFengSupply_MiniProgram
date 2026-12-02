@@ -31,7 +31,7 @@
                 <view v-for="split in existingSplits" :key="splitIdOf(split)" class="split-card readonly-card">
                   <view class="card-head">
                     <view><text class="card-title">{{ valueOf(split, 'splitName', 'SplitName', '') || t('order.split.deliveryFallback') }}</text><text class="card-subtitle">{{ valueOf(split, 'splitNo', 'SplitNo', '') }}</text></view>
-                    <StatusTag type="info" :text="customerStatusText(split)" />
+                    <StatusTag variant="dot" type="info" :text="customerStatusText(split)" />
                   </view>
                   <view class="readonly-address"><text class="address-person">{{ valueOf(split, 'receiverName', 'ReceiverName', '') }} {{ valueOf(split, 'receiverPhone', 'ReceiverPhone', '') }}</text><text class="address-detail">{{ valueOf(split, 'fullAddress', 'FullAddress', '') }}</text></view>
                   <view v-for="item in itemsOf(split)" :key="splitIdOf(split) + '-' + itemIdOf(item)" class="readonly-item">

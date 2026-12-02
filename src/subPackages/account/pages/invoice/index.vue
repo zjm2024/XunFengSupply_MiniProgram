@@ -32,7 +32,7 @@
                 <template #actions><AppButton size="sm" variant="secondary" @tap="openApply">{{ t('account.invoice.applyEmpty') }}</AppButton></template>
               </AppPageState>
               <view v-for="record in records" :key="record.invoiceId" class="record-item">
-                <view class="record-heading"><view class="record-money"><text class="record-currency">¥</text><AmountText class="record-amount" :text="record.amount.toFixed(2)" /></view><StatusTag :type="statusType(record.status)" :text="statusText(record.status)" /></view>
+                <view class="record-heading"><view class="record-money"><text class="record-currency">¥</text><AmountText class="record-amount" :text="record.amount.toFixed(2)" /></view><StatusTag variant="dot" :type="statusType(record.status)" :text="statusText(record.status)" /></view>
                 <view class="record-info"><text class="record-title">{{ record.title }}</text><text v-if="invoiceTypeText(record.invoiceType)" class="record-type">{{ invoiceTypeText(record.invoiceType) }}</text></view>
                 <text v-if="record.invoiceNo" class="record-meta">{{ record.invoiceNo }}</text>
                 <text v-if="record.auditRemark" class="record-remark">{{ record.auditRemark }}</text>

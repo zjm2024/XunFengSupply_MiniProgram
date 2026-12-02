@@ -78,7 +78,7 @@
                   <text class="order-time">{{ formatDateTime(order.createdAt || order.createdTime) }}</text>
                 </view>
                 <view class="order-status">
-                  <StatusTag :type="getOrderCustomerDisplay(order).type" :text="getOrderCustomerDisplay(order).text" />
+                  <StatusTag variant="dot" :type="getOrderCustomerDisplay(order).type" :text="getOrderCustomerDisplay(order).text" />
                 </view>
               </view>
 
