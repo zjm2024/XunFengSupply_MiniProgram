@@ -25,6 +25,29 @@ async function help(detail = false, overrides = {}) {
   }); pages.push(page); if (detail) hooks.load({ articleId: '1' }); hooks.show(); await flushPromises(); return { b: page.bindings, hooks, api, locale, user, navigateTo }
 }
 describe('帮助中心正式接口与页面行为', () => {
+  it('首页推荐只使用后台标记且最多五条，剩余文章不重复不丢失', async () => {
+    const rows = Array.from({length:8},(_,i)=>({articleId:i+1,title:'文章'+i,recommended:i<6,kind:i%2}))
+    const f=await help(false,{getHelpArticles:vi.fn().mockResolvedValue({items:rows,totalCount:8})})
+    expect(f.b.recommendedItems.value.map(item=>item.articleId)).toEqual([1,2,3,4,5])
+    expect(f.b.browseItems.value.map(item=>item.articleId)).toEqual([6,7,8])
+    expect([...f.b.recommendedItems.value,...f.b.browseItems.value]).toHaveLength(8)
+  })
+  it('分类与搜索结果不再拆推荐，清除条件恢复首页并重新读取', async () => {
+    const api=vi.fn().mockResolvedValue({items:[{articleId:1,recommended:true}],totalCount:1})
+    const f=await help(false,{getHelpArticles:api,getHelpCategories:vi.fn().mockResolvedValue([{categoryId:7,name:'真实分类'}])})
+    f.b.selectCategory(7);await flushPromises()
+    expect(f.b.hasFilter.value).toBe(true);expect(f.b.activeCategoryName.value).toBe('真实分类')
+    expect(f.b.recommendedItems.value).toEqual([]);expect(f.b.browseItems.value).toHaveLength(1)
+    expect(api.mock.calls.at(-1)[0].categoryId).toBe(7)
+    f.b.draftKeyword.value='退款';f.b.search();await flushPromises();expect(api.mock.calls.at(-1)[0].keyword).toBe('退款')
+    f.b.clearFilters();await flushPromises();expect(f.b.hasFilter.value).toBe(false);expect(f.b.draftKeyword.value).toBe('');expect(f.b.recommendedItems.value).toHaveLength(1)
+  })
+  it('分页按原完整结果计数，推荐拆分不触发额外分页或丢失后续推荐', async () => {
+    const api=vi.fn().mockResolvedValueOnce({items:[{articleId:1,recommended:true}],totalCount:2}).mockResolvedValueOnce({items:[{articleId:2,recommended:false}],totalCount:2})
+    const f=await help(false,{getHelpArticles:api});await f.b.loadMore()
+    expect(f.b.items.value).toHaveLength(2);expect(f.b.recommendedItems.value).toHaveLength(1);expect(f.b.browseItems.value).toHaveLength(1)
+    expect(f.b.loadMoreStatus.value).toBe('no-more');expect(api).toHaveBeenCalledTimes(2)
+  })
   it('API适配保留分类、用途、分页和当前语言，不传身份参数', async () => {
     const dispatch = vi.fn().mockResolvedValue({ items: [], totalCount: 0 })
     vi.doMock('@/shared/api/dispatchClient.js', () => ({ dispatch })); vi.doMock('@/shared/i18n/index.js', () => ({ getLocale: () => 'en-US' }))
@@ -62,9 +85,9 @@ describe('帮助中心正式接口与页面行为', () => {
     const f = await help(true); expect(f.b.article.value.content).toBe('正文')
     f.api.getHelpDetail.mockRejectedValue(new Error('内容已下线')); await f.b.load(); expect(f.b.article.value).toBe(null); expect(f.b.error.value).toBe('内容已下线')
   })
-  it('未配置联系方式不拨号，正文按文本展示避免执行HTML', async () => {
+  it('未配置联系方式不拨号，正文使用独立安全图文字段且不执行v-html', async () => {
     const makePhoneCall = vi.fn(); vi.stubGlobal('uni', { makePhoneCall }); const f = await help(); f.b.callService(); expect(makePhoneCall).not.toHaveBeenCalled()
-    const source = readFileSync('src/subPackages/content/pages/help/detail.vue','utf8'); expect(source).toContain('{{ article.content }}'); expect(source).not.toContain('v-html')
+    const source = readFileSync('src/subPackages/content/pages/help/detail.vue','utf8'); expect(source).toContain(':html='+String.fromCharCode(34)+'article.contentHtml'); expect(source).toContain(':text='+String.fromCharCode(34)+'article.content'); expect(source).not.toContain('v-html')
   })
 })
 
@@ -97,5 +120,45 @@ describe('售后操作迁移', () => {
     b.actionMenu.value={keys:['cancel'],anchor:{left:0,top:0,bottom:20}}
     expect(b.overflowActions.value).toEqual([])
     b.selectDetailAction('cancel');await flushPromises();expect(cancel).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('帮助搜索独立结果与边界', () => {
+  it('confirm使用事件最新值，全局搜索清除分类与类型限制', async () => {
+    const f = await help()
+    f.b.categoryId.value = 3; f.b.kind.value = 1; f.b.draftKeyword.value = '旧输入'
+    f.b.search({ detail: { value: '  退款  ' } }); await flushPromises()
+    expect(f.b.searchMode.value).toBe(true)
+    expect(f.b.draftKeyword.value).toBe('退款')
+    expect(f.api.getHelpArticles.mock.calls.at(-1)[0]).toMatchObject({ keyword:'退款', categoryId:null, kind:null })
+  })
+  it('清空作废在途结果且不请求无条件列表，取消重新读取首页', async () => {
+    const pending = deferred()
+    const api = vi.fn().mockResolvedValueOnce({items:[],totalCount:0}).mockReturnValueOnce(pending.promise).mockResolvedValue({items:[{articleId:8}],totalCount:1})
+    const f = await help(false, {getHelpArticles:api})
+    f.b.search('退款'); f.b.clearSearch()
+    expect(f.b.searchMode.value).toBe(true); expect(api).toHaveBeenCalledTimes(2)
+    pending.resolve({items:[{articleId:4}],totalCount:1}); await flushPromises()
+    expect(f.b.items.value).toEqual([]); expect(f.b.loading.value).toBe(false)
+    f.b.cancelSearch(); await flushPromises()
+    expect(f.b.searchMode.value).toBe(false); expect(f.b.items.value[0].articleId).toBe(8)
+    expect(api.mock.calls.at(-1)[0].keyword).toBe('')
+  })
+  it('高亮以纯文本匹配多次及特殊字符，不解析HTML或正则', async () => {
+    const f = await help(); f.b.search('a+b'); await flushPromises()
+    expect(f.b.highlightText('A+B / a+b / <script>')).toEqual([
+      {text:'A+B',match:true},{text:' / ',match:false},{text:'a+b',match:true},{text:' / <script>',match:false}
+    ])
+    f.b.clearSearch(); expect(f.b.highlightText('退款')).toEqual([{text:'退款',match:false}])
+    const source=readFileSync('src/subPackages/content/pages/help/index.vue','utf8')
+    expect(source).not.toContain('v-html')
+    expect(source.match(/highlightText\(item.title\)/g)).toHaveLength(2)
+  })
+  it('新词无结果不复用旧结果，失败显示真实错误可重试', async () => {
+    const api=vi.fn().mockResolvedValueOnce({items:[{articleId:1}],totalCount:1}).mockResolvedValueOnce({items:[],totalCount:0}).mockRejectedValueOnce(new Error('搜索服务暂不可用')).mockResolvedValueOnce({items:[{articleId:2}],totalCount:1})
+    const f=await help(false,{getHelpArticles:api})
+    f.b.search('不存在');await flushPromises();expect(f.b.items.value).toEqual([]);expect(f.b.total.value).toBe(0)
+    f.b.search('退款');await flushPromises();expect(f.b.error.value).toBe('搜索服务暂不可用')
+    await f.b.reset();expect(f.b.items.value[0].articleId).toBe(2);expect(api.mock.calls.at(-1)[0].keyword).toBe('退款')
   })
 })

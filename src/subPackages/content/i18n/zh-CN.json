@@ -149,7 +149,20 @@
     "contactFailed": "联系方式加载失败",
     "retry": "重试",
     "copyFailed": "复制失败，请重试",
-    "phoneFailed": "无法拨打电话，请稍后重试"
+    "phoneFailed": "无法拨打电话，请稍后重试",
+    "searchTopics": "搜索问题 / 订单 / 支付 / 售后 / 发票",
+    "categories": "帮助分类",
+    "recommended": "推荐问题",
+    "browseArticles": "浏览全部文章",
+    "viewAllArticles": "全部文章",
+    "searchResults": "查询结果",
+    "categoryOrder": "进度 / 状态",
+    "categoryPayment": "余额 / 授信",
+    "categoryAfterSale": "申请 / 物流",
+    "categoryInvoice": "申请 / PDF",
+    "categoryAccount": "角色 / 功能",
+    "resultCount": "找到 {count} 条相关结果",
+    "searchPrompt": "输入关键词搜索帮助内容"
   },
   "about": {
     "loadFailed": "公司介绍加载失败，请重试",

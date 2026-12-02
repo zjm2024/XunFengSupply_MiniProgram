@@ -9,7 +9,7 @@
           <text class="article-title">{{ article.title }}</text>
           <text v-if="article.summary" class="article-summary">{{ article.summary }}</text>
           <text v-if="article.updatedAt || article.createdAt" class="article-time">{{ t('content.help.updated') }} {{ formatDate(article.updatedAt || article.createdAt) }}</text>
-          <text class="article-text" selectable>{{ article.content }}</text>
+          <HelpRichText class="article-text" :html="article.contentHtml || ''" :text="article.content" :active="bodyActive" />
         </view>
       </AppContent>
     </template>
@@ -24,11 +24,13 @@ import { useUserStore } from '@/shared/session/userStore.js'
 import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppContent from '@/shared/ui/AppContent/AppContent.vue'
+import HelpRichText from '../../components/HelpRichText.vue'
 import AppPageState from '@/shared/ui/AppPageState/AppPageState.vue'
 import { formatDate } from '@/shared/utils/format.js'
 import { waitForRefreshAnimation } from '@/shared/utils/refreshAnimation.js'
 import { getHelpDetail } from '../../api/help.js'
 const user = useUserStore(), id = ref(0), article = ref(null), loading = ref(false), refreshing = ref(false), error = ref('')
+const bodyActive = ref(false)
 const identity = computed(() => JSON.stringify([user.isLoggedIn, user.userId, user.dealerId, user.permissions, getLocale()]))
 let revision = 0, active = false, disposed = false
 async function load() {
@@ -41,9 +43,9 @@ async function load() {
 }
 async function refresh() { if (refreshing.value) return; refreshing.value = true; const started = Date.now(); try { await load() } finally { await waitForRefreshAnimation(started); refreshing.value = false } }
 onLoad(options => { const value = Number(options?.articleId); id.value = Number.isSafeInteger(value) && value > 0 ? value : 0 })
-onShow(() => { active = true; load() })
-onHide(() => { active = false; revision++; loading.value = false; refreshing.value = false })
-onUnload(() => { disposed = true; revision++ })
+onShow(() => { bodyActive.value = true; active = true; load() })
+onHide(() => { bodyActive.value = false; active = false; revision++; loading.value = false; refreshing.value = false })
+onUnload(() => { bodyActive.value = false; disposed = true; revision++ })
 watch(identity, () => { revision++; article.value = null; if (active && user.isLoggedIn) load() })
 </script>
 <style scoped>
@@ -51,5 +53,5 @@ watch(identity, () => { revision++; article.value = null; if (active && user.isL
 .article-title { display: block; font-size: 22px; font-weight: 700; line-height: 1.5; color: var(--text-primary, #22262C); overflow-wrap: anywhere; }
 .article-summary { display: block; margin-top: 12px; font-size: 14px; line-height: 1.7; color: var(--text-secondary, #777F8D); }
 .article-time { display: block; margin-top: 12px; font-size: 12px; color: var(--text-secondary, #87909F); }
-.article-text { display: block; margin-top: 24px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.95; font-size: 15px; color: var(--text-primary, #22262C); }
+.article-text { min-width: 0; }
 </style>

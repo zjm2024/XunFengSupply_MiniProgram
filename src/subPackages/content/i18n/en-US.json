@@ -149,7 +149,20 @@
     "contactFailed": "Unable to load contact details",
     "retry": "Retry",
     "copyFailed": "Unable to copy. Please try again.",
-    "phoneFailed": "Unable to call. Please try again later."
+    "phoneFailed": "Unable to call. Please try again later.",
+    "searchTopics": "Search orders, payments, returns or invoices",
+    "categories": "Help categories",
+    "recommended": "Recommended questions",
+    "browseArticles": "Browse all articles",
+    "viewAllArticles": "All articles",
+    "searchResults": "Search results",
+    "categoryOrder": "Progress / Status",
+    "categoryPayment": "Balance / Credit",
+    "categoryAfterSale": "Requests / Shipping",
+    "categoryInvoice": "Applications / PDF",
+    "categoryAccount": "Roles / Features",
+    "resultCount": "{count} matching results",
+    "searchPrompt": "Enter a keyword to search help"
   },
   "about": {
     "loadFailed": "Unable to load company information. Please retry.",
