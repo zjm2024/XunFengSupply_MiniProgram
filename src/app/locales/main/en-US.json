@@ -81,7 +81,7 @@
     "allOrders": "All orders",
     "expand": "Expand",
     "collapse": "Collapse",
-    "afterSales": "After-sales orders",
+    "afterSales": "After-sales",
     "afterSalesDescription": "Applications and progress",
     "processing": "{count} requests in progress",
     "help": "Help center",

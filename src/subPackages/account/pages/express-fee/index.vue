@@ -25,28 +25,17 @@
               <view v-for="fee in items" :key="fee.id" class="fee" :class="{ 'fee--interactive': canOpenOrder(fee) }"
                 :hover-class="canOpenOrder(fee) ? 'fee--pressed' : 'none'" @tap="openOrder(fee)">
                 <view class="fee-heading">
-                  <view class="fee-identify">
-                    <view v-if="relatedOrders(fee).length" class="fee-order-heading">
-                      <text class="order-label">{{ t('expressFee.orderNo') }}</text>
-                      <text class="order-number">{{ relatedOrders(fee).length === 1 ? relatedOrders(fee)[0].orderNo : t('expressFee.orderCount', { count: relatedOrders(fee).length }) }}</text>
-                      <AppIcon v-if="canOpenOrder(fee)" name="chevron-right" :size="16" class="order-chevron" />
-                    </view>
-                    <view class="fee-reference">
-                      <text class="fee-label">{{ t('expressFee.tracking') }}</text>
-                      <text class="tracking">{{ fee.trackingNo }}</text>
-                    </view>
-                    <text v-if="fee.paidAt" class="date">{{ t('expressFee.paidAt') }} {{ formatDate(fee.paidAt) }}</text>
+                  <view class="fee-reference">
+                    <text class="carrier-badge" :class="'carrier-badge--' + expressFeeCarrier(fee, t('expressFee.carrier')).tone">{{ expressFeeCarrier(fee, t('expressFee.carrier')).label }}</text>
+                    <text class="tracking">{{ fee.trackingNo }}</text>
                   </view>
-                  <StatusTag variant="dot" :type="fee.status === 2 ? 'success' : fee.status === 1 ? 'warning' : 'info'" :text="statusText(fee)" />
+                  <StatusTag variant="dot" class="fee-status" :type="fee.status === 2 ? 'success' : fee.status === 1 ? 'warning' : 'info'" :text="statusText(fee)" />
                 </view>
-                <view v-if="expandedFeeId === fee.id && canOpenOrder(fee)" class="related-orders" @tap.stop>
-                  <button v-for="order in relatedOrders(fee)" :key="order.orderId" class="order-option" @tap.stop="goToOrder(order)">
-                    <text>{{ order.orderNo }}</text>
-                    <AppIcon name="chevron-right" :size="16" />
-                  </button>
+                <view class="fee-dates">
+                  <text v-if="fee.paidAt" class="date">{{ t('expressFee.paidAt') }}: {{ formatDate(fee.paidAt) }}</text>
+                  <text v-if="fee.createdAt" class="date">{{ t('expressFee.createdAt') }}: {{ formatDate(fee.createdAt) }}</text>
                 </view>
                 <text v-if="fee.reason && getLocale() !== 'en-US'" class="date fee-reason">{{ fee.reason }}</text>
-                <text v-if="fee.createdAt" class="date fee-created">{{ t('expressFee.createdAt') }} {{ formatDate(fee.createdAt) }}</text>
                 <view class="fee-footer">
                   <view class="fee-amount">
                     <text class="fee-label">{{ t('expressFee.amount') }}</text>
@@ -55,6 +44,17 @@
                   <view v-if="fee.status === 1" class="fee-actions" @tap.stop>
                     <ActionRow compact :actions="paymentActions" :more-text="t('expressFee.more')" @select="pay(fee)" />
                   </view>
+                </view>
+                <view v-if="relatedOrders(fee).length" class="fee-order-heading">
+                  <text class="order-label">{{ t('expressFee.relatedOrderNo') }}</text>
+                  <text class="order-number">{{ relatedOrders(fee).length === 1 ? relatedOrders(fee)[0].orderNo : t('expressFee.orderCount', { count: relatedOrders(fee).length }) }}</text>
+                  <AppIcon v-if="canOpenOrder(fee)" name="chevron-right" :size="16" class="order-chevron" />
+                </view>
+                <view v-if="expandedFeeId === fee.id && canOpenOrder(fee)" class="related-orders" @tap.stop>
+                  <button v-for="order in relatedOrders(fee)" :key="order.orderId" class="order-option" @tap.stop="goToOrder(order)">
+                    <text>{{ order.orderNo }}</text>
+                    <AppIcon name="chevron-right" :size="16" />
+                  </button>
                 </view>
               </view>
             </view>
@@ -71,6 +71,7 @@ import { onShow, onHide } from '@dcloudio/uni-app'
 import '@/shared/i18n/expressFee.js'
 import { t, getLocale } from '@/shared/i18n/index.js'
 import { useUserStore } from '@/shared/session/userStore.js'
+import { expressFeeCarrier } from '../../model/expressFeeCarrier.js'
 import { queryExpressFees } from '@/shared/api/expressFee.js'
 import { waitForPaginationResult, waitForRefreshAnimation } from '@/shared/utils/refreshAnimation.js'
 import { formatDate } from '@/shared/utils/format.js'
@@ -220,35 +221,39 @@ onUnmounted(() => { disposed = true; invalidate() })
   padding: var(--spacing-base, 16px) var(--module-padding, 16px);
   border: 0;
   border-radius: var(--radius-card, 16px);
-  background: var(--glass-card-background);
+  background: var(--surface-card, #fff);
   box-shadow: var(--glass-card-shadow);
-  -webkit-backdrop-filter: var(--glass-card-blur);
-  backdrop-filter: var(--glass-card-blur);
+
 }
 .fee--interactive { cursor: pointer; }
 .fee--pressed { opacity: .75; }
-.fee-order-heading { display: flex; align-items: center; min-width: 0; margin-bottom: 8px; }
-.order-label { flex-shrink: 0; color: var(--text-secondary); font-size: var(--type-caption-size); margin-right: 6px; }
-.order-number { min-width: 0; color: var(--text-primary); font-size: var(--type-body-size); font-weight: 600; line-height: var(--type-body-line-height); overflow-wrap: anywhere; word-break: break-all; }
-.order-chevron { flex-shrink: 0; margin-left: 6px; color: var(--text-secondary); }
+.fee-order-heading { display: flex; align-items: center; min-width: 0; min-height: 44px; margin-top: 10px; padding: 8px 10px; box-sizing: border-box; border-radius: var(--radius-control, 8px); background: var(--surface-page, #F4F5F8); color: #8B93A3; }
+.order-chevron { flex-shrink: 0; margin-left: 8px; color: inherit; }
+.order-label { flex-shrink: 0; color: inherit; font-size: var(--type-caption-size); margin-right: 6px; }
+.order-number { flex: 1; min-width: 0; color: inherit; font-size: 11px; font-weight: 400; line-height: 20px; overflow-wrap: anywhere; word-break: break-all; }
 .related-orders { margin-top: 12px; border-radius: var(--radius-control, 10px); background: var(--surface-page); overflow: hidden; }
 .order-option { display: flex; min-height: 44px; align-items: center; justify-content: space-between; margin: 0; padding: 10px 12px; border: 0; background: transparent; color: var(--text-primary); font-size: var(--type-body-size); line-height: var(--type-body-line-height); text-align: left; }
 .order-option > text { min-width: 0; overflow-wrap: anywhere; word-break: break-all; }
 .order-option::after { border: 0; }
-.fee-created { margin-top: 12px; }
-.fee-heading { display: flex; align-items: flex-start; justify-content: space-between; }
+.fee-dates { display: flex; flex-wrap: wrap; margin-top: 6px; }
+.fee-dates > .date { margin-right: 12px; }
+.fee-heading { display: flex; align-items: flex-start; justify-content: space-between; min-height: 24px; margin-bottom: 8px; }
+.fee-status { margin-left: auto; max-width: 34%; }
 .fee-heading > * + * { flex-shrink: 0; margin-left: 12px; }
-.fee-identify { min-width: 0; }
-.fee-reference { display: flex; align-items: baseline; min-width: 0; }
-.fee-reference > .fee-label { flex-shrink: 0; margin-right: 4px; }
-.tracking { min-width: 0; color: var(--text-primary); font-size: var(--type-body-small-size); line-height: var(--type-body-small-line-height); overflow-wrap: anywhere; word-break: break-all; }
+
+.fee-reference { display: flex; align-items: baseline; min-width: 0; flex: 1; }
+.carrier-badge { flex-shrink: 0; max-width: 8em; margin-right: 6px; padding: 1px 4px; border-radius: 3px; font-size: 11px; line-height: 16px; font-weight: 600; color: #fff; background: #626974; overflow-wrap: anywhere; }
+.carrier-badge--sf { background: #246BCE; }
+.carrier-badge--zto { background: #A65C00; }
+.tracking { min-width: 0; color: var(--text-primary, #1b1c20); font-weight: 700; font-size: var(--type-body-small-size); line-height: var(--type-body-small-line-height); overflow-wrap: anywhere; word-break: break-all; }
 .fee-label, .date { color: var(--text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-line-height); }
-.date { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.date { display: block; margin-top: 2px; overflow-wrap: anywhere; }
 .fee-reason { margin-top: 12px; }
-.fee-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
+.fee-footer { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 16px; padding-top: 10px;  }
 .fee-amount { display: flex; flex: 1; min-width: 0; align-items: baseline; }
-.fee-amount > * + * { margin-left: 8px; }
-.fee-actions { flex: 0 0 112px; max-width: 45%; min-width: 0; margin-left: 12px; }
+.fee-amount > * + * { margin-left: 4px; }
+.fee-actions { flex: 0 0 96px; max-width: 45%; min-width: 0; margin-left: 12px; }
+.fee-actions { --list-action-radius: 999px; --list-action-font-size: 13px; }
 .amount { min-width: 0; color: var(--color-brand); font-size: var(--type-section-title-size); font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (min-width: 720px) {
   .filter-frame { padding-top: 9px; padding-bottom: 14px; }
