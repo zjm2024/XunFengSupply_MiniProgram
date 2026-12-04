@@ -22,8 +22,7 @@
             :action-text="pageState === PageStatus.ERROR ? t('common.retry') : ''"
             icon-type="order" @retry="reload" @action="reload">
             <view class="fee-list">
-              <view v-for="fee in items" :key="fee.id" class="fee" :class="{ 'fee--interactive': canOpenOrder(fee) }"
-                :hover-class="canOpenOrder(fee) ? 'fee--pressed' : 'none'" @tap="openOrder(fee)">
+              <view v-for="fee in items" :key="fee.id" class="fee">
                 <view class="fee-heading">
                   <view class="fee-reference">
                     <text class="carrier-badge" :class="'carrier-badge--' + expressFeeCarrier(fee, t('expressFee.carrier')).tone">{{ expressFeeCarrier(fee, t('expressFee.carrier')).label }}</text>
@@ -45,7 +44,8 @@
                     <ActionRow compact :actions="paymentActions" :more-text="t('expressFee.more')" @select="pay(fee)" />
                   </view>
                 </view>
-                <view v-if="relatedOrders(fee).length" class="fee-order-heading">
+                <view v-if="relatedOrders(fee).length" class="fee-order-heading" :class="{ 'fee-order-heading--interactive': canOpenOrder(fee) }"
+                  :hover-class="canOpenOrder(fee) ? 'fee-order-heading--pressed' : 'none'" @tap.stop="openOrder(fee)">
                   <text class="order-label">{{ t('expressFee.relatedOrderNo') }}</text>
                   <text class="order-number">{{ relatedOrders(fee).length === 1 ? relatedOrders(fee)[0].orderNo : t('expressFee.orderCount', { count: relatedOrders(fee).length }) }}</text>
                   <AppIcon v-if="canOpenOrder(fee)" name="chevron-right" :size="16" class="order-chevron" />
@@ -225,8 +225,8 @@ onUnmounted(() => { disposed = true; invalidate() })
   box-shadow: var(--glass-card-shadow);
 
 }
-.fee--interactive { cursor: pointer; }
-.fee--pressed { opacity: .75; }
+.fee-order-heading--interactive { cursor: pointer; }
+.fee-order-heading--pressed { opacity: .75; }
 .fee-order-heading { display: flex; align-items: center; min-width: 0; min-height: 44px; margin-top: 10px; padding: 8px 10px; box-sizing: border-box; border-radius: var(--radius-control, 8px); background: var(--surface-page, #F4F5F8); color: #8B93A3; }
 .order-chevron { flex-shrink: 0; margin-left: 8px; color: inherit; }
 .order-label { flex-shrink: 0; color: inherit; font-size: var(--type-caption-size); margin-right: 6px; }
