@@ -49,6 +49,7 @@ export const CHECKOUT = '/subPackages/commerce/pages/checkout/index'
 
 export const ORDER_LIST = '/subPackages/order/pages/list/index'
 export const ORDER_DETAIL = '/subPackages/order/pages/detail/index'
+export const ORDER_LOGISTICS = '/subPackages/order/pages/logistics/index'
 export const PAY_PAGE = '/subPackages/order/pages/pay/index'
 export const FULFILLMENT_SPLIT = '/subPackages/order/pages/split/index'
 export const APPLY_AFTER_SALE = '/subPackages/order/pages/after-sale/apply'
@@ -74,6 +75,8 @@ export const RECHARGE = '/subPackages/account/pages/recharge/index'
 export const RECHARGE_RECORDS = '/subPackages/account/pages/recharge/records'
 export const FUND_FLOW = '/subPackages/account/pages/fund-flow/index'
 export const CREDIT_FLOW = '/subPackages/account/pages/credit-flow/index'
+export const EXPRESS_FEE_PAY = '/subPackages/account/pages/express-fee/pay'
+export const EXPRESS_FEES = '/subPackages/account/pages/express-fee/index'
 export const BILL_LIST = '/subPackages/account/pages/bill/list'
 export const BILL_DETAIL = '/subPackages/account/pages/bill/detail'
 export const INVOICE_TITLES = '/subPackages/account/pages/invoice/titles'
@@ -117,10 +120,10 @@ export const REGISTERED_ROUTES = Object.freeze([
   STARTUP, HOME, PUBLIC_STOCK, PUBLIC_STOCK_SEARCH, SHARE_RETAIL_SEARCH, PUBLIC_STOCK_DETAIL, DEALER_SHARE, DEALER_SHARE_GENERATE, DEALER_SHARE_RECORDS, SHARE_RETAIL,
   LOGIN, APPLY_SIGN, APPLICATION_PROGRESS, AGREEMENT, ACCOUNT_STATUS,
   HOME_SECTION, ANNOUNCEMENTS, ANNOUNCEMENT_DETAIL, PRODUCT_LIST, PRODUCT_DETAIL, PRODUCT_VARIANTS, CART, CHECKOUT,
-  ORDER_LIST, ORDER_DETAIL, PAY_PAGE, FULFILLMENT_SPLIT, APPLY_AFTER_SALE, APPLY_INVENTORY_AFTER_SALE, AFTER_SALE_LIST, AFTER_SALE_DETAIL, CANCEL_ORDER,
+  ORDER_LIST, ORDER_DETAIL, ORDER_LOGISTICS, PAY_PAGE, FULFILLMENT_SPLIT, APPLY_AFTER_SALE, APPLY_INVENTORY_AFTER_SALE, AFTER_SALE_LIST, AFTER_SALE_DETAIL, CANCEL_ORDER,
   ACCOUNT_CENTER, ACCOUNT_PROFILE, ADDRESS, ADDRESS_FORM, SUB_ACCOUNT, SUB_ACCOUNT_FORM,
   DEALER_INVENTORY, DEALER_INVENTORY_DETAIL, DEALER_INVENTORY_OVERVIEW, DEALER_INVENTORY_LEDGER, SECURITY,
-  FUND_CENTER, RECHARGE, RECHARGE_RECORDS, FUND_FLOW, CREDIT_FLOW, BILL_LIST, BILL_DETAIL, INVOICE, INVOICE_TITLES, WITHDRAWAL, WITHDRAWAL_BANK_CARDS, VOUCHER, LANGUAGE, SETTINGS, NOTIFICATION_SETTINGS,
+  FUND_CENTER, RECHARGE, RECHARGE_RECORDS, FUND_FLOW, CREDIT_FLOW, EXPRESS_FEES, EXPRESS_FEE_PAY, BILL_LIST, BILL_DETAIL, INVOICE, INVOICE_TITLES, WITHDRAWAL, WITHDRAWAL_BANK_CARDS, VOUCHER, LANGUAGE, SETTINGS, NOTIFICATION_SETTINGS,
   NEWS, NEWS_DETAIL, MANUAL, MANUAL_PREVIEW, MANUAL_PDF_PREVIEW, MESSAGE, MESSAGE_LIST, MESSAGE_DETAIL, HELP, HELP_DETAIL, ABOUT, COMPANY,
 ])
 
@@ -249,6 +252,10 @@ export const ROUTE_META = Object.freeze({
     allowFrozen: false,
     requiredPermission: 'ORDER_VIEW',
     owner: null,
+  },
+  [ORDER_LOGISTICS]: {
+    title: '物流详情', requireAuth: true, requireSign: true,
+    allowFrozen: false, requiredPermission: 'ORDER_VIEW', owner: null,
   },
   [ORDER_DETAIL]: {
     title: '订单详情',
@@ -380,6 +387,8 @@ export const ROUTE_META = Object.freeze({
     requiredPermission: 'BALANCE_VIEW',
     owner: null,
   },
+  [EXPRESS_FEES]: { title: '快递费用', requireAuth: true, requireSign: true, requiredPermission: 'BALANCE_VIEW' },
+  [EXPRESS_FEE_PAY]: { title: '快递费用支付', requireAuth: true, requireSign: true, requiredPermission: 'BALANCE_VIEW' },
   [BILL_LIST]: {
     title: '账单列表',
     requireAuth: true,
@@ -754,6 +763,7 @@ export const routes = {
   },
 
   order: {
+    logistics: (orderId) => withQuery(ORDER_LOGISTICS, { orderId: assertValidId(orderId, 'order.logistics') }),
     list: ({ status, reviewStatus, selectMode } = {}) =>
       withQuery(ORDER_LIST, { status, reviewStatus, selectMode }),
     detail: (orderId) => {
@@ -813,6 +823,8 @@ export const routes = {
     rechargeRecords: () => RECHARGE_RECORDS,
     fundFlow: () => FUND_FLOW,
     creditFlow: () => CREDIT_FLOW,
+    expressFees: () => EXPRESS_FEES,
+    expressFeePay: feeId => withQuery(EXPRESS_FEE_PAY, { feeId: assertValidId(feeId, 'account.expressFeePay') }),
     billList: ({ year, month } = {}) =>
       withQuery(BILL_LIST, { year, month }),
     billDetail: (billId) => {

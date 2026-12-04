@@ -1,4 +1,22 @@
 {
+  "logistics": {
+    "title": "Shipment tracking",
+    "package": "Package {number}",
+    "carrier": "Shipment",
+    "queriedAt": "Checked at",
+    "querying": "Checking shipment",
+    "failed": "Unable to load tracking",
+    "noPackages": "No shipment available",
+    "invalidOrder": "Invalid order",
+    "states": {
+      "Ready": "Tracking events",
+      "Empty": "No tracking available",
+      "Unsupported": "Carrier not supported",
+      "NotConfigured": "Tracking is not configured",
+      "Failed": "Tracking request failed",
+      "PhoneMismatch": "Sender or recipient phone verification failed"
+    }
+  },
   "actions": {
     "pay": "Pay now",
     "cancel": "Cancel order",

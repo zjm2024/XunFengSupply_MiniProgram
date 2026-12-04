@@ -614,6 +614,9 @@
     "retryHint": "Return to the statement list and try again."
   },
   "fundCenter": {
+    "billsSection": "Fees and statements",
+    "recordsSection": "Transaction records",
+    "accountsSection": "Receiving accounts",
     "title": "Funds center",
     "availableBalance": "Available balance",
     "creditLimit": "Credit limit",

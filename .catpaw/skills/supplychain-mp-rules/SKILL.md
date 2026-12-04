@@ -14,7 +14,7 @@ metadata:
 ## 当前仓库定位（强制）
 
 - **APP 唯一可编辑根目录**：`E:\MyWork\AppProject\SupplyChain.MiniProgram`
-- **订单模块**：`src/subPackages/order/`；页面依次位于 `pages/list`、`pages/detail`、`pages/pay`、`pages/cancel`、`pages/after-sale`，接口位于 `api/orderApi.js`。
+- **订单模块**：`src/subPackages/order/`；页面依次位于 `pages/list`、`pages/detail`、`pages/logistics`、`pages/pay`、`pages/cancel`、`pages/after-sale`，接口位于 `api/orderApi.js`。
 - **通用基础设施**：路由和运行配置在 `src/app/`，通用 API、会话、状态、组件和工具在 `src/shared/`。
 - `E:\MyWork\全部项目\供应链项目\SupplyChain.MiniProgram` 是历史副本，**禁止对其实施前端代码修改、构建或验收**。如用户未明确指定其他目录，所有 APP 修改、构建与测试均在本仓库执行。
 
@@ -81,6 +81,7 @@ npm run build:weixin
 | `MallProduct` | `Mini.CartController` | 购物车 |
 | `MallOrder` | `Mini.OrderController` | 订单操作 |
 | `MallOrder` | `Mini.AfterSaleController` | 售后申请 |
+| `ThirdParty` | `Mini.LogisticsController` | 采购订单及包裹物流轨迹，凭据只放后端 |
 | `Finance` | `Mini.InvoiceController` | 发票金额、申请、本人抬头列表及PDF查询 |
 | `MallDealer` | `Mini.ProfileController` | 个人资料 |
 | `MallDealer` | `Mini.SubAccountController` | 子账号管理 |
@@ -197,9 +198,9 @@ src/
 
 ### 组件命名
 
-- 页面组件：`PascalCase.vue`（如 `LoginPage.vue`）
-- 业务组件：`kebab-case.vue`（如 `status-tag.vue`）
-- 分包目录：`camelCase`（如 `authSub`, `orderSub`）
+- 页面按现有业务目录组织，入口使用 `index.vue`，同目录详情等沿现有语义命名；不恢复历史 `orderSub/authSub` 路径。
+- 公共组件沿 `shared/ui/` 的 PascalCase 文件或同名目录组织，业务组件复用所在模块约定。
+- 分包目录沿当前 `subPackages/order`、`commerce`、`account`、`auth`、`content`，以实际 pages.json 为准。
 
 ---
 
@@ -297,8 +298,8 @@ src/
 2. **用户会话位于 `shared/session/userStore.js`**，不要恢复旧 `store/modules/user.js` 导入。
 3. **路由常量与守卫分别位于 `app/config/routes.js`、`app/navigation/routeGuard.js`**。
 4. **标题栏与固定操作栏优先复用 `shared/ui/AppHeader/`、`shared/ui/FixedActionBar/`**，禁止页面自行拼接。
-5. **`checkAccountStatus()` 未实现** — 后端 Login 接口直接返回错误码表示账号异常。
-6. **设备免登未实现** — `autoLogin()` 返回 rejected Promise。
+5. **账号状态** — 以当前登录/会话接口返回和正式源码为准；旧 `checkAccountStatus()` 占位说明不作为当前能力依据。
+6. **设备免登** — 以本 Skill 后文的设备SN自动登记规则及唯一设备免登方案为准；旧 `autoLogin()` 占位说明不作为正式实现或验收状态。
 
 ---
 
@@ -309,7 +310,7 @@ src/
 2. 运行 npm run build:weixin
 3. 检查输出是否为 Build complete.
 4. 如有错误 → 根据错误类型对照上表修复 → 回到步骤 2
-5. 确认无误 → 提交修改
+5. 确认无误 → 核对精确SVN归属；仅按当前授权纳管，不默认commit
 ```
 
 ## 列表、按钮与资料选择（2026-11-05用户确认）
@@ -319,7 +320,7 @@ src/
 - 列表统一使用`AppContent`的下拉刷新，接入refresher-enabled、refresher-triggered、refresh/restore/abort事件，并在finally回收状态；复用`waitForRefreshAnimation`。分页使用scrolltolower和`AppLoadMore`，不另放“刷新”或“加载更多”按钮；失败态保留重试。
 - 常用资料有独立的本人列表和实际新增、编辑、删除能力，业务表单从该列表选择；资料归属由服务端登录态校验，历史单据保留提交时快照。发票抬头按经销商保存多条，禁止回退为每次重填或只覆盖一份资料。
 - 输入框与占位文字用14px正文token，金额占位不能继承展示金额的大字号。标题、按钮、弹框、图标、卡片直接复用公共组件及token。
-- 新页面同步注册pages.json、routes常量/工厂、REGISTERED_ROUTES和ROUTE_META；验证相关交互、路由审计、全量测试与三端构建，附真实页面多尺寸截图；明确区分浏览器验证与真机验收。
+- 新页面同步注册pages.json、routes常量/工厂、REGISTERED_ROUTES和ROUTE_META；按本轮实际影响验证相关交互、路由审计、定向测试与三端构建；继承仍有效证据，不机械重跑全量测试，附真实页面多尺寸截图；明确区分浏览器验证与真机验收。
 
 ### 财务汇总与记录布局
 
@@ -464,3 +465,13 @@ APP以实测MI5X的Chrome58为本轮兼容验证基线。居中/定位优先通�
 
 
 2026-12-02帮助中心参考图修订：帮助中心首页按用户参考采用搜索、双列分类卡片、推荐问题与连续文章面板；分类名称和文章内容来自正式接口，推荐仅按后端recommended标记且首屏最多5条，其余已加载文章在下方显示，不重复、不漏记录。筛选/搜索时合并展示实际结果并可清除条件；分页按原完整items/totalCount推进，隐藏/账号/语言等代际保持。分类图标与辅助短语仅是展示元数据，未知分类回退实际文章数，不硬编码分类ID或正文。联系资料仍只展示核实配置。 当前唯一规格和实际验证从[帮助中心主方案](<E:/MyWork/Codex/经销商下单系统/功能文档/帮助中心/最终方案/帮助中心_正式实施方案.md>)进入；该参考图轮次为历史APP展示调整，当前实现、迁移与验证以帮助中心唯一主方案为准。
+
+
+## 规范覆盖验收（2026-12-03）
+
+页面/API规范检查先按实际改动列覆盖表，逐条注明来源、适用文件、自动或人工方式、证据及通过/违反/不适用/未检查；待人工候选不计通过。Vue/JS/CSS用对应解析器，新增自动规则需真实正反例和边界例；编译或固定检查数不替代公共组件、视觉/交互、身份与异步语义的人工复核。仅本轮范围，不因检查Skill触发全仓或真实资源回归；未执行如实列明。共同方法执行工作区唯一Service规范12.1及全项目可读性规范，不把C#接口文件规则机械套到Vue组件。
+
+
+## 测试资产版本边界（2026-12-04）
+
+用户2026-12-04确认：三端测试模块、测试源码、辅助类、固定测试数据和测试专用配置只保留本地，不新增跟踪；已有测试资产退出跟踪并保留本地文件。后端沿现有SVN，管理端与APP沿各自现有Git，不转换仓库，不提交。退出跟踪不等于删除源码或免除回归；测试资源安全规则保持。正式业务源码、维护工具和说明文档继续按原规则纳管。

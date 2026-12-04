@@ -614,6 +614,9 @@
     "retryHint": "请返回账单列表后重试"
   },
   "fundCenter": {
+    "billsSection": "费用与账单",
+    "recordsSection": "资金记录",
+    "accountsSection": "收款管理",
     "title": "资金中心",
     "availableBalance": "可用余额",
     "creditLimit": "授信额度",

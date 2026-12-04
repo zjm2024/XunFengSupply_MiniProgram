@@ -151,6 +151,13 @@
                     }
                 },
                 {
+                    "path": "pages/logistics/index",
+                    "style": {
+                        "navigationStyle": "custom",
+                        "navigationBarTitleText": ""
+                    }
+                },
+                {
                     "path": "pages/detail/index",
                     "style": {
                         "navigationStyle": "custom",
@@ -390,6 +397,20 @@
                         "navigationStyle": "custom",
                         "navigationBarTitleText": ""
                     }
+                },
+                {
+                    "path": "pages/express-fee/index",
+                    "style": {
+                        "navigationStyle": "custom",
+                        "navigationBarTitleText": ""
+                    }
+                },
+                {
+                    "path": "pages/express-fee/pay",
+                    "style": {
+                        "navigationStyle": "custom",
+                        "navigationBarTitleText": ""
+                    }
                 }
             ]
         },
@@ -441,7 +462,10 @@
                 },
                 {
                     "path": "pages/message/list",
-                    "style": { "navigationStyle": "custom", "navigationBarTitleText": "" }
+                    "style": {
+                        "navigationStyle": "custom",
+                        "navigationBarTitleText": ""
+                    }
                 },
                 {
                     "path": "pages/message/detail",
@@ -452,7 +476,10 @@
                 },
                 {
                     "path": "pages/help/detail",
-                    "style": { "navigationStyle": "custom", "navigationBarTitleText": "" }
+                    "style": {
+                        "navigationStyle": "custom",
+                        "navigationBarTitleText": ""
+                    }
                 },
                 {
                     "path": "pages/help/index",
@@ -463,7 +490,9 @@
                 },
                 {
                     "path": "pages/company/index",
-                    "style": { "navigationBarTitleText": "" }
+                    "style": {
+                        "navigationBarTitleText": ""
+                    }
                 },
                 {
                     "path": "pages/about/index",

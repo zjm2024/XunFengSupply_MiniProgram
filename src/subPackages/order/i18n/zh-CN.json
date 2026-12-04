@@ -1,4 +1,22 @@
 {
+  "logistics": {
+    "title": "物流详情",
+    "package": "包裹 {number}",
+    "carrier": "物流信息",
+    "queriedAt": "查询时间",
+    "querying": "正在查询物流",
+    "failed": "物流查询失败",
+    "noPackages": "暂无发货运单",
+    "invalidOrder": "订单参数无效",
+    "states": {
+      "Ready": "物流轨迹",
+      "Empty": "暂无可查询轨迹",
+      "Unsupported": "暂不支持该快递",
+      "NotConfigured": "物流查询尚未配置",
+      "Failed": "物流查询失败",
+      "PhoneMismatch": "收寄件电话校验未通过"
+    }
+  },
   "actions": {
     "pay": "立即付款",
     "cancel": "取消订单",

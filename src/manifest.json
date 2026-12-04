@@ -103,7 +103,8 @@
     "vueVersion" : "3",
     "app-harmony" : {
         "distribute" : {
-            "bundleName" : "xunfeng.hm.huawei"
+            "bundleName" : "xunfeng.hm.huawei",
+            "deviceTypes" : [ "phone", "tablet" ]
         }
     },
     "fallbackLocale" : "zh-Hans"

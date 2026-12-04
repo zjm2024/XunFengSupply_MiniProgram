@@ -50,6 +50,7 @@
 </template>
 
 <script setup>
+import "@/shared/i18n/expressFee.js"
 import { t } from '@/shared/i18n/index.js'
 import '@/subPackages/content/i18n/register.js'
 import { messageIcon } from '../../model/messageCategories.js'
@@ -86,6 +87,7 @@ const typeMeta = computed(() => ({
 
 const relatedAction = computed(() => {
   if (!detail.value?.relatedId) return null
+  if (detail.value.relatedKind === 'expressFee') return { title: t('expressFee.title'), icon: 'receipt', kind: 'expressFee' }
   if (detail.value.relatedKind === 'afterSale') return { title: t('content.messages.viewAfterSale'), icon: 'order', kind: 'afterSale' }
   if (detail.value.relatedKind === 'invoice') return { title: t('content.messages.viewInvoice'), icon: 'invoice', kind: 'invoice' }
   if (detail.value.relatedKind === 'bill' || detail.value.type === 3) {
@@ -164,6 +166,7 @@ function getTypeMeta(type) {
 
 function openRelatedBusiness() {
   if (!relatedAction.value || !detail.value?.relatedId) return
+  if (relatedAction.value.kind === 'expressFee') { navigator.navigateTo(routes.account.expressFees()); return }
   if (relatedAction.value.kind === 'afterSale') { navigator.navigateTo(routes.order.afterSaleDetail(detail.value.relatedId)); return }
   if (relatedAction.value.kind === 'invoice') { navigator.navigateTo(routes.account.invoice()); return }
   if (relatedAction.value.kind === 'bill') {

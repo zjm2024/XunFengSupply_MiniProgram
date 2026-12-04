@@ -130,6 +130,11 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  /** 是否显示描述；关闭时也不回退默认小字。 */
+  showDescription: {
+    type: Boolean,
+    default: true,
+  },
   /** 主操作按钮文案 */
   actionText: {
     type: String,
@@ -171,8 +176,9 @@ const displayTitle = computed(() => props.title || (DEFAULT_MESSAGES[props.state
   ? t(DEFAULT_MESSAGES[props.state].titleKey) : ''))
 
 /** 显示描述 */
-const displayDescription = computed(() => props.description || (DEFAULT_MESSAGES[props.state]?.descriptionKey
-  ? t(DEFAULT_MESSAGES[props.state].descriptionKey) : ''))
+const displayDescription = computed(() => props.showDescription
+  ? props.description || (DEFAULT_MESSAGES[props.state]?.descriptionKey ? t(DEFAULT_MESSAGES[props.state].descriptionKey) : '')
+  : '')
 
 const EMPTY_ILLUSTRATIONS = Object.freeze({
   [EmptyType.CART]: 'empty-cart',

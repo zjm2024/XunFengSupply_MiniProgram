@@ -60,7 +60,7 @@
           >
             <view class="status-icon-wrap">
               <AppIcon :name="item.icon" :size="24" color="#000000" />
-              <!-- <text v-if="item.count > 0" class="status-badge">{{ formatCount(item.count) }}</text> -->
+              <text v-if="item.key !== 'completed' && item.count > 0" class="status-badge">{{ formatCount(item.count) }}</text>
             </view>
             <text>{{ item.label }}</text>
           </view>
@@ -151,19 +151,12 @@ const accountNoticeText = computed(() => (
 ))
 const showInitialLoading = computed(() => props.active && dashboardLoading.value && !dashboardInitialized.value)
 const metricEntries = computed(() => [
-  { key: 'credit', value: formatFinanceAmount(finance.value?.credit?.availableAmount), label: accountCopy.value.metrics.credit, action: goToCreditFlow },
-  { key: 'balance', value: finance.value?.canViewBalance ? formatFinanceAmount(finance.value.subjectAvailableBalance) : '••••••', label: accountCopy.value.metrics.balance, action: goToFundCenter },
-  { key: 'inventory', value: formatQuantity(inventoryOverview.value?.availableQuantity), unit: accountCopy.value.metrics.inventoryUnit, label: accountCopy.value.metrics.inventory, action: goToInventory },
+  { key: 'credit', value: formatFinanceAmount(finance.value?.credit?.availableAmount), label: accountCopy.value.metrics.credit, action: goToCreditFlow, permission: 'BALANCE_VIEW' },
+  { key: 'balance', value: finance.value?.canViewBalance ? formatFinanceAmount(finance.value.subjectAvailableBalance) : '••••••', label: accountCopy.value.metrics.balance, action: goToFundCenter, permission: 'BALANCE_VIEW' },
+  { key: 'inventory', value: formatQuantity(inventoryOverview.value?.availableQuantity), unit: accountCopy.value.metrics.inventoryUnit, label: accountCopy.value.metrics.inventory, action: goToInventory, permission: 'INVENTORY_VIEW' },
   { key: 'score', value: String(userStore.creditScore), unit: accountCopy.value.metrics.scoreUnit, label: accountCopy.value.metrics.score },
-])
+].filter(item => !item.permission || userStore.hasPermission(item.permission)))
 const serviceEntries = computed(() => [
-  {
-    key: 'after-sales',
-    label: accountCopy.value.services.afterSales,
-    description: accountCopy.value.services.afterSalesDescription,
-    icon: 'profile-after-sales',
-    action: goToAfterSales,
-  },
   ...(['PUBLIC_STOCK_SHARE', 'RETAIL_SHARE_CREATE', 'RETAIL_SHARE_VIEW', 'RETAIL_SHARE_REVOKE'].some(code => userStore.hasPermission(code)) ? [{ key: 'share', label: t('main.accountPanel.share'), description: t('main.accountPanel.shareDescription'), icon: 'profile-sharing', action: goToShare }] : []),
   { key: 'help', label: accountCopy.value.services.help, description: accountCopy.value.services.helpDescription, icon: 'profile-help', action: goToHelp },
 ])
@@ -228,8 +221,6 @@ function goToOrders(status) { return navigator.navigateTo(routes.order.list(type
 function goToShare() { return navigator.navigateTo(routes.share.home()) }
 function goToInventory() { return navigator.navigateTo(routes.account.inventoryOverview()) }
 function goToAfterSales() { return navigator.navigateTo(routes.order.afterSaleList()) }
-function goToInvoice() { return navigator.navigateTo(routes.account.invoice()) }
-function goToBill() { return navigator.navigateTo(routes.account.billList()) }
 function goToFundCenter() { return navigator.navigateTo(routes.account.fundCenter()) }
 function goToCreditFlow() { return navigator.navigateTo(routes.account.creditFlow()) }
 function goToAddress() { return navigator.navigateTo(routes.account.address()) }
@@ -238,19 +229,15 @@ function goToMessages() { return navigator.navigateTo(routes.content.messages())
 function goToHelp() { return navigator.navigateTo(routes.content.help()) }
 
 const orderShortcuts = computed(() => [
-  { key: 'all', label: t('main.accountPanel.all'), count: orderCounts.allCount, icon: 'profile-orders', action: () => goToOrders() },
   { key: 'pending-payment', label: t('main.accountPanel.orderFilters.pendingPayment'), count: orderCounts.pendingPaymentCount, icon: 'profile-order-payment', action: () => goToOrders(ORDER_STATUS.PENDING_PAYMENT) },
   { key: 'processing', label: t('main.accountPanel.orderFilters.processing'), count: orderCounts.processingCount, icon: 'profile-order-fulfilling', action: () => goToOrders(ORDER_STATUS.PROCESSING) },
   { key: 'completed', label: t('main.accountPanel.orderFilters.completed'), count: orderCounts.completedCount, icon: 'profile-order-completed', action: () => goToOrders(ORDER_STATUS.COMPLETED) },
+  { key: 'after-sales', label: t('main.accountPanel.afterSales'), icon: 'profile-after-sales', action: goToAfterSales },
 ])
 
 const functionEntries = computed(() => [
   ...(userStore.hasPermission('BALANCE_VIEW') ? [{ key: 'fund-center', label: t('main.accountPanel.fundCenter'), icon: 'profile-finance-center', action: goToFundCenter }] : []),
   ...(userStore.hasPermission('INVENTORY_VIEW') ? [{ key: 'inventory', label: t('main.accountPanel.inventoryManagement'), icon: 'profile-inventory', tone: 'primary', action: goToInventory }] : []),
-  ...(userStore.hasPermission('BALANCE_VIEW') ? [
-    { key: 'bill', label: t('main.accountPanel.bill'), icon: 'profile-bill', action: goToBill },
-  ] : []),
-  ...(userStore.isMainAccount ? [{ key: 'invoice', label: accountCopy.value.services.invoice, icon: 'profile-invoice', action: goToInvoice }] : []),
   { key: 'address', label: t('main.accountPanel.address'), icon: 'profile-address', action: goToAddress },
   ...(userStore.isMainAccount ? [{ key: 'sub-account', label: t('main.accountPanel.sub'), icon: 'profile-sub-account', action: goToSubAccount }] : []),
   ...serviceEntries.value,

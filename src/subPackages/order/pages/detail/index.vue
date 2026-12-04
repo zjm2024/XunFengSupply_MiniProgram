@@ -25,7 +25,7 @@
           />
 
           <!-- 物流信息 -->
-          <view class="logistics-card" v-if="detail.shipments && detail.shipments.length > 0" @tap="handleAction('viewLogistics')">
+          <view class="logistics-card" v-if="primaryShipment || logisticsEntryFailed" @tap="handleAction('viewLogistics')">
             <view class="logistics-info">
               <AppIcon name="shipping" :size="20" color="#67C23A" />
               <view class="logistics-text">
@@ -270,6 +270,7 @@ import { createLocaleReadCoordinator } from '@/shared/composables/localeReadCoor
 import { openAppDialog } from '@/shared/composables/useAppDialog.js'
 import '../../i18n/register.js'
 import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app'
+import { getLogisticsPackages } from '../../api/logisticsApi.js'
 import { getOrderDetail, confirmReceipt, generateClientRequestId } from '../../api/orderApi.js'
 import { ERP_REVIEW_STATUS, ORDER_STATUS, PAYMENT_MODE, PAYMENT_STATUS } from '@/app/config/constant.js'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
@@ -309,8 +310,8 @@ const orderRead = createLocaleReadCoordinator({
   onError: showOrderDetailReadError,
 })
 watch(locale, () => { actionMenu.value = null; orderRead.localeChanged() }, { flush: 'sync' })
-onHide(() => { actionMenu.value = null; orderRead.deactivate() })
-onUnload(() => orderRead.dispose())
+onHide(() => { logisticsEntryRevision += 1; actionMenu.value = null; orderRead.deactivate() })
+onUnload(() => { logisticsEntryRevision += 1; orderRead.dispose() })
 
 onLoad(async (options) => {
   if (options.orderId) {
@@ -333,6 +334,7 @@ async function loadOrderDetail() {
 /** 应用服务端只读详情；仅语种刷新时保留用户的商品/配送展开状态。 */
 function applyOrderDetailSnapshot(value, context) {
   detail.value = value
+  loadLogisticsEntry(orderId.value)
   if (!context.localeChanged) {
     collapsedProductGroups.value = {}
     expandedSplitItems.value = {}
@@ -432,7 +434,20 @@ const showFulfillmentCard = computed(() => canArrangeFulfillment.value)
 const fulfillmentSummary = computed(() => t('order.detail.arrangeHint'))
 
 /** 优先展示已有真实运单，未回传运单时不提供复制物流的空操作。 */
-const primaryShipment = computed(() => detail.value?.shipments?.find(item => item.trackingNo) || detail.value?.shipments?.[0] || null)
+const logisticsPackages = ref([])
+const logisticsEntryFailed = ref(false)
+let logisticsEntryRevision = 0
+const primaryShipment = computed(() => logisticsPackages.value[0] || detail.value?.shipments?.find(item => item.trackingNo) || detail.value?.shipments?.[0] || null)
+async function loadLogisticsEntry(id) {
+  const current = ++logisticsEntryRevision
+  logisticsPackages.value = []; logisticsEntryFailed.value = false
+  try {
+    const rows = await getLogisticsPackages(id)
+    if (current === logisticsEntryRevision && Number(id) === Number(orderId.value)) logisticsPackages.value = Array.isArray(rows) ? rows : []
+  } catch {
+    if (current === logisticsEntryRevision) logisticsEntryFailed.value = true
+  }
+}
 
 // 可用操作按钮由服务端 AllowedActions 决定，前端只做统一展示。
 const actionButtons = computed(() => {
@@ -546,12 +561,7 @@ async function handleAction(key) {
       }
       break
     case 'viewLogistics':
-      if (primaryShipment.value?.trackingNo) {
-        copyText(primaryShipment.value.trackingNo)
-        uni.showToast({ title: t('order.detail.copySuccess'), icon: 'none' })
-      } else {
-        uni.showToast({ title: t('order.detail.noLogistics'), icon: 'none' })
-      }
+      navigator.navigateTo(routes.order.logistics(orderId.value))
       break
     case 'afterSale':
       navigator.navigateTo(routes.order.afterSaleApply(orderId.value, detail.value?.orderNo))

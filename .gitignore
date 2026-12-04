@@ -31,3 +31,15 @@ dist/
 /.work/
 /tests/**/*.js
 /tests/**/*.cjs
+
+# Tests stay local; retain business source and formal maintenance tools.
+tests/
+test/
+__tests__/
+*.test.*
+*.spec.*
+*Test.js
+*Test.mjs
+*Test.cjs
+vitest.config.*
+playwright.config.*

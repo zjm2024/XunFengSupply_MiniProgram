@@ -44,8 +44,9 @@
                 <AppIcon v-if="quickActions.length === 1" name="profile-chevron-right" :size="20" color="#000000" />
               </button>
             </view>
-            <view class="finance-panel hub-links">
-              <button v-for="item in links" :key="item.label" class="hub-link" hover-class="tile-pressed" @tap="open(item.url)">
+            <view v-for="section in linkSections" :key="section.key" class="finance-panel hub-links">
+              <text class="hub-section-title">{{ section.title }}</text>
+              <button v-for="item in section.items" :key="item.label" class="hub-link" hover-class="tile-pressed" @tap="open(item.url)">
                 <AppIcon :name="item.icon" :size="24" color="#000000" />
                 <text>{{ item.label }}</text>
                 <AppIcon name="profile-chevron-right" :size="20" color="#000000" />
@@ -62,6 +63,7 @@
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import '@/subPackages/account/i18n/register.js'
+import '@/shared/i18n/expressFee.js'
 import { t } from '@/shared/i18n/index.js'
 import { routes } from '@/app/config/routes.js'
 import { navigator } from '@/app/navigation/navigator.js'
@@ -84,15 +86,24 @@ const loading = ref(false)
 const balanceVisible = ref(true)
 
 const quickActions = computed(() => [
-  ...(user.isMainAccount ? [{ label: t('account.withdrawal.apply'), icon: 'finance-withdraw-apply', url: routes.account.withdrawal({ mode: 'apply' }) }] : []),
   { label: t('account.titles.recharge'), icon: 'finance-recharge-center', url: routes.account.recharge() },
-  ...(user.isMainAccount ? [{ label: t('account.fundCenter.bankCards'), icon: 'finance-bank-card', url: routes.account.withdrawalBankCards() }] : []),
+  ...(user.isMainAccount ? [{ label: t('account.withdrawal.apply'), icon: 'finance-withdraw-apply', url: routes.account.withdrawal({ mode: 'apply' }) }] : []),
 ])
-const links = computed(() => [
-  { label: t('account.fundCenter.balanceDetails'), icon: 'finance-balance-details', url: routes.account.fundFlow() },
-  { label: t('account.fundCenter.creditDetails'), icon: 'finance-credit-details', url: routes.account.creditFlow() },
-  ...(user.isMainAccount ? [{ label: t('account.withdrawal.records'), icon: 'finance-withdrawal-records', url: routes.account.withdrawal() }] : []),
-  { label: t('account.titles.rechargeRecords'), icon: 'finance-recharge-records', url: routes.account.rechargeRecords() },
+const linkSections = computed(() => [
+  { key: 'bills', title: t('account.fundCenter.billsSection'), items: [
+    { label: t('expressFee.title'), icon: 'finance-express-fee', url: routes.account.expressFees() },
+    { label: t('account.titles.bills'), icon: 'profile-bill', url: routes.account.billList() },
+    ...(user.isMainAccount ? [{ label: t('account.titles.invoice'), icon: 'profile-invoice', url: routes.account.invoice() }] : []),
+  ] },
+  { key: 'records', title: t('account.fundCenter.recordsSection'), items: [
+    { label: t('account.fundCenter.balanceDetails'), icon: 'finance-balance-details', url: routes.account.fundFlow() },
+    { label: t('account.fundCenter.creditDetails'), icon: 'finance-credit-details', url: routes.account.creditFlow() },
+    { label: t('account.titles.rechargeRecords'), icon: 'finance-recharge-records', url: routes.account.rechargeRecords() },
+    ...(user.isMainAccount ? [{ label: t('account.withdrawal.records'), icon: 'finance-withdrawal-records', url: routes.account.withdrawal() }] : []),
+  ] },
+  ...(user.isMainAccount ? [{ key: 'accounts', title: t('account.fundCenter.accountsSection'), items: [
+    { label: t('account.fundCenter.bankCards'), icon: 'finance-bank-card', url: routes.account.withdrawalBankCards() },
+  ] }] : []),
 ])
 
 onShow(load)
@@ -148,7 +159,7 @@ function open(url) { return navigator.navigateTo(url) }
 .credit-pair, .quick-grid { display: grid; gap: 8px; min-width: 0; }
 .credit-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .quick-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   padding: 8px 10px;
   border-radius: var(--radius-card, 14px);
@@ -171,6 +182,7 @@ function open(url) { return navigator.navigateTo(url) }
   text-align: left;
 }
 .hub-links { padding: 0 14px; }
+.hub-section-title { display: block; padding: 14px 0 4px; font-size: 13px; font-weight: 600; color: var(--text-secondary, #666); }
 .hub-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 0; min-height: 48px; background: transparent; }
 .hub-link + .hub-link { border-top: 1px solid var(--border-color, #eceef1); }
 .tile-pressed { opacity: .76; }

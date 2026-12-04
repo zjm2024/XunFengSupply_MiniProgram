@@ -1,3 +1,4 @@
+import expressFeePersonalSvg from '../../assets/icon/personal-center/express_fee.svg?raw'
 import orderMessagesPageSvg from '../../assets/icon/personal-center/order_messages.svg?raw'
 import approvalMessagesPageSvg from '../../assets/icon/personal-center/approval_messages.svg?raw'
 import accountCreditMessagesPageSvg from '../../assets/icon/personal-center/account_credit_messages.svg?raw'
@@ -266,6 +267,7 @@ const accountPageIconPaths = Object.freeze({
   'finance-withdraw-apply': createPersonalCenterIcon(withdrawApplyPageSvg),
   'finance-recharge-center': createPersonalCenterIcon(rechargeCenterPageSvg),
   'finance-bank-card': createPersonalCenterIcon(bankCardPageSvg),
+  'finance-express-fee': createPersonalCenterIcon(expressFeePersonalSvg),
   'finance-balance-details': createPersonalCenterIcon(balanceDetailsPageSvg),
   'finance-credit-details': createPersonalCenterIcon(creditDetailsPageSvg),
   'finance-withdrawal-records': createPersonalCenterIcon(withdrawalRecordsPageSvg),

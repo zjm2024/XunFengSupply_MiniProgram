@@ -35,7 +35,7 @@
 
               </view>
             </view>
-            <text v-else class="order-no">{{ t('order.pay.orderNo') }} {{ orderNo }}</text>
+            <text v-else class="order-no">{{ t(feeId ? 'expressFee.tracking' : 'order.pay.orderNo') }} {{ orderNo }}</text>
             <view v-if="confirmationPending" class="deadline-panel">
               <view class="deadline-copy">
                 <text class="deadline-label">{{ t('order.pay.confirmationPending') }}</text>
@@ -236,10 +236,14 @@ import { openAppDialog } from '@/shared/composables/useAppDialog.js'
 import ConfirmPopup from '@/shared/ui/ConfirmPopup/ConfirmPopup.vue'
 import { createQrMatrix } from '@/shared/utils/qrMatrix.js'
 import { createNativeRecharge, getRechargeStatus } from '@/shared/api/dealerFinance.js'
+import '@/shared/i18n/expressFee.js'
+import { queryExpressFees, payExpressFee } from '@/shared/api/expressFee.js'
 import { createOrderQrPayment } from '../../model/orderQrPayment.js'
 
 const userStore = useUserStore()
 
+const feeId = ref(null)
+const feeVersion = ref(null)
 const orderId = ref(null)
 const orderNo = ref('')
 const checkoutBatchId = ref(null)
@@ -316,7 +320,7 @@ async function openOrderQr() {
   if (!qrPayment) {
     const token = userStore.token
     const owner = context.dealerId + ':' + account.accountCustomerId
-    const target = checkoutBatchId.value ? 'batch:' + checkoutBatchId.value : 'order:' + orderId.value
+    const target = feeId.value ? 'fee:' + feeId.value : checkoutBatchId.value ? 'batch:' + checkoutBatchId.value : 'order:' + orderId.value
     const key = 'order-native-payment:' + owner + ':' + target
     qrPayment = createOrderQrPayment({
       storage: { get: () => uni.getStorageSync(key) || null, set: value => uni.setStorageSync(key, value), remove: () => uni.removeStorageSync(key) },
@@ -325,6 +329,7 @@ async function openOrderQr() {
       onChange: value => { qrState.value = value },
       onPaid: result => handlePaid(result),
       confirmOrder: intent => submitPayment({
+        feeVersion: intent.businessVersion,
         orderId: orderId.value, clientRequestId: 'order-qr-confirm-' + intent.rechargeNo,
         paymentMode: PAYMENT_MODE.COMBINATION, fundAccountCode: intent.fundAccountCode,
         allocations: [{ payMethod: 'balance', accountCustomerId: intent.accountCustomerId, amount: Number(intent.amount) }],
@@ -333,7 +338,7 @@ async function openOrderQr() {
   }
   qrPollCount = 0
   nativeQrVisible.value = true
-  await qrPayment.open({ amount: Number(payAmount.value), fundAccountCode: account.fundAccountCode, accountCustomerId: account.accountCustomerId })
+  await qrPayment.open({ ...(feeId.value ? { businessVersion: feeVersion.value } : {}), amount: Number(payAmount.value), fundAccountCode: account.fundAccountCode, accountCustomerId: account.accountCustomerId })
 }
 /** 弹层重试仍保留错误提示，不制造未处理Promise。 */
 async function retryOrderQr() { try { await openOrderQr() } catch (error) { uni.showToast({ title: error?.message || t('order.pay.failed'), icon: 'none' }) } }
@@ -397,7 +402,7 @@ const allocationTotal = computed(() => selectedAccountIds.value.reduce(
 const availableCreditAmount = computed(() => Math.max(0, Number(finance.value.credit?.availableAmount || 0)))
 const paymentModeOptions = computed(() => [
   { value: PAYMENT_MODE.CASH, label: t('order.pay.cash'), description: t(cashPaymentAvailable.value ? 'order.pay.cashDescription' : 'order.pay.qrAccountUnavailable'), icon: 'pay-cash', disabled: !cashPaymentAvailable.value },
-  { value: PAYMENT_MODE.CREDIT, label: t('order.pay.credit'), description: t('order.pay.creditDescription'), icon: 'pay-credit', disabled: Number(finance.value.credit?.status) !== 1 },
+  { value: PAYMENT_MODE.CREDIT, label: t('order.pay.credit'), description: t('order.pay.creditDescription'), icon: 'pay-credit', disabled: Boolean(feeId.value) || Number(finance.value.credit?.status) !== 1 },
   { value: PAYMENT_MODE.COMBINATION, label: t('order.pay.balance'), description: t('order.pay.balanceDescription'), icon: 'pay-combine', disabled: availableAccounts.value.length === 0 },
 ])
 const cashPaymentMethods = computed(() => [
@@ -412,6 +417,8 @@ const confirmButtonText = computed(() => {
   return payMode.value === PAYMENT_MODE.CREDIT ? t('order.pay.confirmCredit') : t('order.pay.confirm')
 })
 onLoad(async (options) => {
+  feeId.value = Number(options.feeId) || null
+  if (feeId.value) { await loadFeeInfo(); await loadFinanceContext(); return }
   orderId.value = Number(options.orderId) || null
   checkoutBatchId.value = Number(options.checkoutBatchId) || null
   if (checkoutBatchId.value) {
@@ -432,6 +439,7 @@ onShow(() => {
   if (paidResult || qrState.value.phase === 'paid') { handlePaid(paidResult || qrState.value.paymentResult); return }
   if (nativeQrVisible.value && qrPayment) { qrPayment.check().then(syncQrPolling); return }
   if (checkoutBatchId.value && !paying.value) resumeCheckoutConfirmation()
+  else if (feeId.value && !paying.value) loadFeeInfo()
   else if (orderId.value && !paying.value) loadOrderInfo()
 
 })
@@ -526,6 +534,25 @@ function syncPaymentCountdown(order) {
 /**
  * 加载订单信息（获取支付金额和订单号）
  */
+async function loadFeeInfo() {
+  const token = userStore.token
+  try {
+    const rows = await queryExpressFees({ id: feeId.value })
+    if (checkoutDisposed || userStore.token !== token || paidResult) return
+    const fee = rows[0]
+    if (!fee) { orderPayable.value = false; return }
+    if (fee.status === 2) { handlePaid({}); return }
+    feeVersion.value = fee.version
+    orderNo.value = fee.trackingNo
+    payAmount.value = Number(fee.amount)
+    orderPayable.value = fee.status === 1 && payAmount.value > 0
+  } catch (error) {
+    if (!checkoutDisposed && userStore.token === token) {
+      orderPayable.value = false
+      uni.showToast({ title: error.message || t('order.pay.failed'), icon: 'none' })
+    }
+  }
+}
 async function loadOrderInfo() {
   try {
     const res = await getOrderDetail(orderId.value)
@@ -666,6 +693,7 @@ async function readCheckoutInfo(background) {
 
 /** 单订单仍走原入口，批次支付按同一资金来源和金额复用请求编号。 */
 function submitPayment(params) {
+  if (feeId.value) return payExpressFee({ ...params, feeId: feeId.value, version: params.feeVersion ?? feeVersion.value, amount: Number(payAmount.value) })
   if (!checkoutBatchId.value) return confirmDealerOrderPayment(params)
   const allocation = params.allocations[0]
   const signature = JSON.stringify([params.paymentMode, params.fundAccountCode || null, allocation])
@@ -701,11 +729,16 @@ async function selectPaymentMode(method) {
  * 授信与账户余额走内部确定性支付；现款支付等待外部支付渠道回调。
  */
 async function handleConfirmPay() {
+  if (feeId.value && !orderPayable.value) {
+    uni.showToast({ title: t('expressFee.changed'), icon: 'none' })
+    await loadFeeInfo()
+    return
+  }
   if (!orderPayable.value) {
     handlePaymentUnavailable()
     return
   }
-  if (paymentExpired.value || (!checkoutBatchId.value && !confirmationPending.value && remainTime.value <= 0)) {
+  if (paymentExpired.value || (!feeId.value && !checkoutBatchId.value && !confirmationPending.value && remainTime.value <= 0)) {
     handlePaymentExpired()
     return
   }
@@ -810,6 +843,12 @@ function handlePaid(result) {
   if (!checkoutVisible) return
   const members = paidResult.orders ?? paidResult.Orders ?? checkoutOrders.value
   const targetId = paidResult.orderId ?? paidResult.OrderId ?? members[0]?.orderId ?? members[0]?.OrderId ?? orderId.value
+  if (feeId.value) {
+    paidRedirected = true
+    uni.showToast({ title: t('order.pay.paid'), icon: 'success' })
+    navigator.redirectTo(routes.account.expressFees())
+    return
+  }
   if (!targetId) return
   paidRedirected = true
   uni.showToast({ title: t('order.pay.paid'), icon: 'success' })
