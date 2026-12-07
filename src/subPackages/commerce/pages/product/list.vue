@@ -249,7 +249,17 @@ async function refreshVisibleProducts(force = false) {
       try {
         const result = await getGoodsDetail(id)
         if (ticket !== freshnessGeneration || queryTicket !== productRequestId || !catalogVisible) return
-        if (!result || String(result.productId) !== id) continue
+        if (!result) {
+          const count = products.value.length
+          products.value = products.value.filter(item => String(item.productId) !== id)
+          if (products.value.length !== count) {
+            total.value = Math.max(0, total.value - (count - products.value.length))
+            hasMore.value = products.value.length < total.value
+          }
+          verifiedProducts.delete(id)
+          continue
+        }
+        if (String(result.productId) !== id) continue
         const index = products.value.findIndex(item => String(item.productId) === id)
         if (index >= 0) products.value[index] = result
         verifiedProducts.set(id, Date.now())

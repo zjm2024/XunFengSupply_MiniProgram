@@ -42,7 +42,7 @@
                       <view class="message-type-icon">
                         <image class="list-type-art" :src="messageIcon(item.type)" mode="aspectFit" alt="" aria-hidden="true" />
                       </view>
-                      <text>{{ getTypeMeta(item.type).label }}</text>
+                      <text>{{ item.relatedKind === 'order' ? t('content.messages.orderType') : getTypeMeta(item.type).label }}</text>
                     </view>
                     <view class="message-status-time"><StatusTag variant="dot" :type="item.isRead ? 'default' : 'info'" :text="t(item.isRead ? 'content.messages.read' : 'content.messages.unread')" /><text class="message-time">{{ formatRelativeTime(item.createdAt, relativeTimeLabel) || t('content.messages.unknownTime') }}</text></view>
                   </view>

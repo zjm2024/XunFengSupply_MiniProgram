@@ -24,7 +24,7 @@
                 <text class="detail-time">{{ formatDateTime(detail.createdAt) || t('content.messages.unknownTime') }}</text>
                 <view class="detail-type">
                   <image class="detail-type-art" alt="" aria-hidden="true" :src="messageIcon(detail.type)" mode="aspectFit" />
-                  <text>{{ getTypeMeta(detail.type).label }}</text>
+                  <text>{{ detail.relatedKind === 'order' ? t('content.messages.orderType') : getTypeMeta(detail.type).label }}</text>
                 </view>
                 <view class="read-status" aria-live="polite" :class="{ unread: !detail.isRead }">
                   <view class="read-status-dot" aria-hidden="true" />

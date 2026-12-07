@@ -360,7 +360,12 @@ async function loadProduct(silent = false) {
     try {
       const result = await getGoodsDetail(routeProductId())
       if (ticket !== productGeneration || detailDisposed) return
-      if (!result) throw localError('commerce.product.missing')
+      if (!result) {
+        product.value = null
+        selectedSkuId.value = null
+        purchaseSheetVisible.value = false
+        throw localError('commerce.product.missing')
+      }
       product.value = result
       productLoadedAt = Date.now()
       if (!silent) currentImage.value = 0
