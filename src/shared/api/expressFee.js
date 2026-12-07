@@ -8,12 +8,12 @@ export async function queryExpressFees(params = {}) {
   })
   return (rows || []).map(normalizeExpressFee)
 }
-export function payExpressFee(params) {
-  return dispatch('Finance', 'Mini.ExpressFeeController', 'Pay', {
-    FeeId: params.feeId, Version: params.version, Amount: params.amount,
-    ClientRequestId: params.clientRequestId, FundAccountCode: params.fundAccountCode,
-    Allocations: params.allocations.map(item => ({
-      PayMethod: item.payMethod, AccountCustomerId: item.accountCustomerId, Amount: item.amount,
-    })),
-  })
+export async function queryExpressFeeOnline(feeId) {
+  return normalizeExpressFee(await dispatch('Finance', 'Mini.ExpressFeeController', 'QueryOnline', { FeeId: feeId }))
+}
+export async function createExpressFeeOnline(feeId, version, channel) {
+  return normalizeExpressFee(await dispatch('Finance', 'Mini.ExpressFeeController', 'CreateOnline', { FeeId: feeId, Version: version, Channel: channel }))
+}
+export async function closeExpressFeeOnline(feeId) {
+  return normalizeExpressFee(await dispatch('Finance', 'Mini.ExpressFeeController', 'CloseOnline', { FeeId: feeId }))
 }

@@ -28,7 +28,7 @@
                     <text class="carrier-badge" :class="'carrier-badge--' + expressFeeCarrier(fee, t('expressFee.carrier')).tone">{{ expressFeeCarrier(fee, t('expressFee.carrier')).label }}</text>
                     <text class="tracking">{{ fee.trackingNo }}</text>
                   </view>
-                  <StatusTag variant="dot" class="fee-status" :type="fee.status === 2 ? 'success' : fee.status === 1 ? 'warning' : 'info'" :text="statusText(fee)" />
+                  <StatusTag variant="dot" class="fee-status" :type="fee.status === 2 ? 'success' : fee.status === 1 && !fee.cancelPending ? 'warning' : 'info'" :text="statusText(fee)" />
                 </view>
                 <view class="fee-dates">
                   <text v-if="fee.paidAt" class="date">{{ t('expressFee.paidAt') }}: {{ formatDate(fee.paidAt) }}</text>
@@ -40,7 +40,7 @@
                     <text class="fee-label">{{ t('expressFee.amount') }}</text>
                     <AmountText class="amount" :text="'¥' + Number(fee.amount).toFixed(2)" />
                   </view>
-                  <view v-if="fee.status === 1" class="fee-actions" @tap.stop>
+                  <view v-if="fee.status === 1 && !fee.cancelPending" class="fee-actions" @tap.stop>
                     <ActionRow compact :actions="paymentActions" :more-text="t('expressFee.more')" @select="pay(fee)" />
                   </view>
                 </view>
@@ -115,6 +115,7 @@ const paymentActions = computed(() => [{ key: 'pay', label: t('expressFee.pay'),
 const loadMoreStatus = computed(() => loadingMore.value ? 'loading' : loadMoreError.value ? 'error' : hasMore.value ? 'idle' : 'no-more')
 
 function statusText(fee) {
+  if (fee.cancelPending) return t('expressFee.cancelling')
   return (getLocale() === 'en-US' ? fee.statusLabelEn || fee.statusLabel : fee.statusLabel) || t('expressFee.statusUnavailable')
 }
 
@@ -189,7 +190,7 @@ function changeStatus(value) {
   return reload()
 }
 function pay(fee) {
-  if (fee.status !== 1 || loading.value) return
+  if (fee.cancelPending || fee.status !== 1 || loading.value) return
   return navigator.navigateTo(routes.account.expressFeePay(fee.id))
 }
 function invalidate() {

@@ -1,0 +1,211 @@
+<template>
+  <view class="online-fee" :class="{ 'is-paid': paid }">
+    <AppPageState :state="state" :description="error" :show-description="!!error"
+      :action-text="t('common.retry')" @retry="refresh" @action="refresh">
+      <template #skeleton><view class="payment-skeleton" role="status"><text>{{ t('common.loading') }}</text></view></template>
+      <AppCard v-if="payment" padding="md" class="payment-card" :class="{ 'success-card': paid }">
+        <template v-if="paid">
+          <view class="success-result" role="status" aria-live="polite">
+            <view class="success-icon" aria-hidden="true"><AppIcon name="check" :size="34" color="#FFFFFF" /></view>
+            <text class="success-title">{{ t('expressFee.paySuccess') }}</text>
+          </view>
+          <view class="success-total">
+            <text class="success-currency">¥</text>
+            <AmountText class="success-amount" :text="Number(payment.amount).toFixed(2)" />
+          </view>
+          <view class="success-details">
+            <text class="field-label">{{ t('expressFee.tracking') }}</text>
+            <text class="tracking">{{ payment.trackingNo }}</text>
+          </view>
+          <AppButton block @tap="navigator.back()">{{ t('expressFee.done') }}</AppButton>
+        </template>
+        <template v-else>
+          <view class="payment-summary">
+            <AmountText class="amount" :text="'¥' + Number(payment.amount).toFixed(2)" />
+            <view class="payment-reference">
+              <text class="field-label">{{ t('expressFee.tracking') }}</text>
+              <text class="tracking">{{ payment.trackingNo }}</text>
+            </view>
+          </view>
+        <StatusTag v-if="payment.feeStatus === 5" type="info" :text="t('expressFee.cancelled')" />
+        <view v-else-if="payment.cancelPending" role="status"><text>{{ t('expressFee.cancelling') }}</text></view>
+        <template v-else-if="payment.feeStatus === 1">
+          <view v-if="matrix.length" class="qr"><AppQrCode :matrix="matrix" :size="224" /></view>
+          <text v-if="pending" class="status" role="status">{{ t('expressFee.confirming') }}</text>
+          <text v-if="error" class="error" role="alert">{{ error }}</text>
+          <template v-if="!pending">
+            <AppButton v-for="channel in channels" :key="channel" block :disabled="busy" :loading="busy"
+              @tap="pay(channel)">{{ t(channel === 'wechat' ? 'expressFee.wechat' : 'expressFee.wechatScan') }}</AppButton>
+            <text v-if="!channels.length" class="error">{{ t('expressFee.noChannel') }}</text>
+          </template>
+          <AppButton v-else block variant="secondary" :disabled="busy" @tap="refresh">{{ t('expressFee.checkResult') }}</AppButton>
+          <AppButton v-if="pending" block variant="ghost" :disabled="busy" @tap="closePayment">{{ t('expressFee.closePayment') }}</AppButton>
+        </template>
+        <StatusTag v-else type="warning" :text="t('expressFee.statusUnavailable')" />
+        </template>
+      </AppCard>
+    </AppPageState>
+  </view>
+</template>
+<script setup>
+import { computed, ref, onBeforeUnmount, watch } from 'vue'
+import { onShow, onHide } from '@dcloudio/uni-app'
+import { useUserStore } from '@/shared/session/userStore.js'
+import { t, getLocale } from '@/shared/i18n/index.js'
+import '@/shared/i18n/expressFee.js'
+import { queryExpressFeeOnline, createExpressFeeOnline, closeExpressFeeOnline } from '@/shared/api/expressFee.js'
+import { createOnlineFeePayment } from '../model/onlineFeePayment.js'
+import { createQrMatrix } from '@/shared/utils/qrMatrix.js'
+import { PageStatus } from '@/shared/model/pageState.js'
+import AppCard from '@/shared/ui/AppCard/AppCard.vue'
+import AppButton from '@/shared/ui/AppButton/AppButton.vue'
+import AppPageState from '@/shared/ui/AppPageState/AppPageState.vue'
+import AppQrCode from '@/shared/ui/AppQrCode/AppQrCode.vue'
+import AmountText from '@/shared/ui/AmountText/AmountText.vue'
+import AppIcon from '@/shared/ui/AppIcon/AppIcon.vue'
+import { navigator } from '@/app/navigation/navigator.js'
+import StatusTag from '@/shared/ui/StatusTag/StatusTag.vue'
+const props = defineProps({ feeId: { type: Number, required: true } })
+const payment = ref(null)
+const state = ref(PageStatus.LOADING)
+const error = ref('')
+const busy = ref(false)
+const matrix = ref([])
+const user = useUserStore()
+let timer = null
+let visible = true
+let polls = 0
+let generation = 0
+let querying = false
+let lastCode = ''
+const paid = computed(() => payment.value?.feeStatus === 2)
+const pending = computed(() => !paid.value && !!payment.value?.paymentNo && [0, 1, 5].includes(payment.value?.paymentStatus))
+const channels = computed(() => (payment.value?.channels || []).filter(channel => {
+  if (channel === 'wechat_native') return true
+  return channel === 'wechat' && uni.getSystemInfoSync().uniPlatform === 'app'
+}))
+const model = createOnlineFeePayment({
+  read: () => queryExpressFeeOnline(props.feeId),
+  create: (version, channel) => createExpressFeeOnline(props.feeId, version, channel),
+  close: () => closeExpressFeeOnline(props.feeId),
+  apply(result) {
+    payment.value = result
+    const code = !paid.value && !result.cancelPending && result.feeStatus !== 5 && ![2, 3].includes(result.paymentStatus) ? result.codeUrl || '' : ''
+    if (code !== lastCode) { lastCode = code; matrix.value = code ? createQrMatrix(code) : [] }
+    state.value = PageStatus.CONTENT
+    schedule()
+  },
+})
+function schedule() {
+  clearTimeout(timer)
+  if (visible && (pending.value || payment.value?.cancelPending) && payment.value?.feeStatus !== 5 && polls < 60) timer = setTimeout(() => { polls++; refresh(true) }, 3000)
+}
+async function run(action, silent = false) {
+  if (querying || !visible) return
+  querying = true
+  if (!silent) { busy.value = true; error.value = '' }
+  const current = generation
+  try { return await action() }
+  catch (e) {
+    if (visible && generation === current) { error.value = e?.message || t('expressFee.loadFailed'); if (!payment.value) state.value = PageStatus.ERROR }
+  } finally { if (generation === current) { querying = false; busy.value = false; schedule() } }
+}
+function refresh(silent = false) { return run(() => model.query(), silent === true) }
+async function pay(channel) {
+  const current = generation
+  const result = await run(() => model.pay(payment.value.version, channel))
+  if (!visible || generation !== current || !result?.clientPayload || channel !== 'wechat') return
+  try {
+    uni.requestPayment({ provider: 'wxpay', orderInfo: JSON.parse(result.clientPayload), complete: () => { if (visible && generation === current) refresh() } })
+  } catch { error.value = t('expressFee.loadFailed') }
+}
+function closePayment() { return run(() => model.close()) }
+function suspend() { visible = false; generation++; clearTimeout(timer); model.suspend(); busy.value = false; querying = false }
+function resume() {
+  if (!user.token || props.feeId <= 0) {
+    error.value = t('expressFee.loadFailed'); state.value = PageStatus.ERROR
+    return
+  }
+  if (!visible) { visible = true; generation++; polls = 0; model.resume() }
+  if (!querying) refresh(!!payment.value)
+}
+function reset() {
+  generation++; clearTimeout(timer); model.suspend(); querying = false; busy.value = false
+  payment.value = null; matrix.value = []; lastCode = ''; polls = 0
+  state.value = PageStatus.LOADING
+  if (visible) { model.resume(); resume() }
+}
+watch(() => props.feeId, reset, { immediate: true })
+watch(() => JSON.stringify([!!user.token, user.userId, user.dealerId, user.permissions, getLocale()]), reset)
+onShow(resume)
+onHide(suspend)
+onBeforeUnmount(suspend)
+</script>
+<style scoped>
+.online-fee {
+  max-width: 480px;
+  box-sizing: border-box;
+  --payment-success-color: #07c160;
+  margin: 0 auto;
+  padding: 20px 16px;
+}
+.tracking {
+  display: block;
+  text-align: center;
+  font-size: var(--type-card-title-size, 16px);
+  font-weight: var(--font-weight-semibold, 600);
+  overflow-wrap: anywhere;
+}
+.amount {
+  display: block;
+  margin: 24px 0;
+  text-align: center;
+  font-size: var(--type-money-display-size, 28px);
+}
+.qr {
+  display: flex;
+  justify-content: center;
+  margin: 24px auto;
+  padding: 16px;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border-light, #eef0f3);
+  border-radius: var(--radius-card, 16px);
+  background: var(--surface-color, #fff);
+}
+.status,
+.error {
+  display: block;
+  margin: 12px 0;
+  font-size: var(--type-body-size, 14px);
+  line-height: var(--type-body-line-height, 22px);
+}
+.error {
+  color: var(--danger-color, #b42318);
+}
+.online-fee :deep(.app-button) {
+  margin-top: 12px;
+}
+.field-label { display: block; text-align: center; color: var(--text-secondary, #667085); margin: 8px 0; font-size: var(--type-body-size, 14px); }
+.success-result { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.success-icon { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 50%; background: var(--payment-success-color); }
+.success-title { font-size: var(--type-page-title-size, 22px); font-weight: var(--font-weight-semibold, 600); }
+.payment-skeleton { min-height: 240px; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: var(--surface-color, #fff); color: var(--text-secondary, #667085); }
+.status { text-align: center; }
+.online-fee.is-paid { max-width: 440px; padding-top: 28px; box-sizing: border-box; }
+.success-card { padding: 36px 24px 24px; box-sizing: border-box; border-radius: var(--radius-panel, 24px); }
+.success-title { line-height: 30px; color: var(--text-primary, #1b1c20); }
+.success-total { display: flex; align-items: baseline; justify-content: center; gap: 4px; margin: 32px 0 36px; color: var(--text-primary, #1b1c20); }
+.success-currency { flex-shrink: 0; font-size: var(--type-page-title-size, 22px); font-weight: var(--font-weight-semibold, 600); }
+.success-amount { --type-money-size: 44px; font-weight: var(--font-weight-bold, 700); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.success-details { border-top: 1px solid var(--border-light, #eef0f3); padding: 24px 0 32px; }
+.success-details .field-label { margin: 0 0 8px; font-size: var(--type-body-small-size, 12px); }
+.success-details .tracking { font-size: var(--type-body-size, 14px); line-height: 22px; font-weight: var(--font-weight-medium, 500); }
+.success-card :deep(.app-button) { margin-top: 0; }
+.payment-card:not(.success-card) { box-sizing: border-box; padding: 28px 24px 24px; border-radius: var(--radius-panel, 24px); }
+.payment-summary { padding: 4px 0 24px; border-bottom: 1px solid var(--border-light, #eef0f3); margin-bottom: 20px; }
+.payment-summary .amount { --type-money-size: 32px; font-weight: var(--font-weight-bold, 700); margin: 0 auto 20px; }
+.payment-reference .field-label { margin: 0 0 6px; font-size: var(--type-body-small-size, 12px); }
+.payment-reference .tracking { font-size: var(--type-body-size, 14px); line-height: 22px; font-weight: var(--font-weight-medium, 500); }
+</style>

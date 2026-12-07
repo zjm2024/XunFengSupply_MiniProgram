@@ -59,7 +59,7 @@ export function createOrderQrPayment({ storage, createIntent, readStatus, confir
       if (!active() || state.phase === 'paid') return
       let saved = state.phase === 'closed' ? null : storage.get()
       if (saved && (cents(saved.amount) !== cents(context.amount) || saved.accountCustomerId !== context.accountCustomerId
-        || saved.fundAccountCode !== context.fundAccountCode || saved.businessVersion !== context.businessVersion)) {
+        || saved.fundAccountCode !== context.fundAccountCode)) {
         publish({ phase: 'error', intent: saved, error: 'PAYMENT_CONTEXT_CHANGED' }); return
       }
       const intent = saved || { ...context, clientRequestId: 'order-qr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 12) }
