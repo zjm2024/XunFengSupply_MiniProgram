@@ -67,7 +67,7 @@
 </template>
 <script setup>
 import { ref, computed, onUnmounted, watch } from 'vue'
-import { onShow, onHide } from '@dcloudio/uni-app'
+import { onLoad, onShow, onHide } from '@dcloudio/uni-app'
 import '@/shared/i18n/expressFee.js'
 import { t, getLocale } from '@/shared/i18n/index.js'
 import { useUserStore } from '@/shared/session/userStore.js'
@@ -206,6 +206,7 @@ watch(() => user.token, () => {
   pageState.value = PageStatus.LOADING
 })
 watch(() => getLocale(), () => { if (visible) reload() })
+onLoad((options = {}) => { if (['1', '2'].includes(String(options.status))) status.value = Number(options.status) })
 onShow(() => { visible = true; return reload() })
 onHide(() => { visible = false; invalidate() })
 onUnmounted(() => { disposed = true; invalidate() })

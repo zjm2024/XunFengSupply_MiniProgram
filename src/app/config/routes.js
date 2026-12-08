@@ -823,10 +823,10 @@ export const routes = {
     rechargeRecords: () => RECHARGE_RECORDS,
     fundFlow: () => FUND_FLOW,
     creditFlow: () => CREDIT_FLOW,
-    expressFees: () => EXPRESS_FEES,
+    expressFees: ({ status } = {}) => withQuery(EXPRESS_FEES, { status }),
     expressFeePay: feeId => withQuery(EXPRESS_FEE_PAY, { feeId: assertValidId(feeId, 'account.expressFeePay') }),
-    billList: ({ year, month } = {}) =>
-      withQuery(BILL_LIST, { year, month }),
+    billList: ({ year, month, status, allPeriods } = {}) =>
+      withQuery(BILL_LIST, { year, month, status, allPeriods }),
     billDetail: (billId) => {
       const id = assertValidId(billId, 'account.billDetail')
       return withQuery(BILL_DETAIL, { billId: id })

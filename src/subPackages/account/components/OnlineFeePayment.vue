@@ -53,6 +53,7 @@ import { onShow, onHide } from '@dcloudio/uni-app'
 import { useUserStore } from '@/shared/session/userStore.js'
 import { t, getLocale } from '@/shared/i18n/index.js'
 import '@/shared/i18n/expressFee.js'
+import { invalidateFinanceTodos } from '@/shared/api/financeTodos.js'
 import { queryExpressFeeOnline, createExpressFeeOnline, closeExpressFeeOnline } from '@/shared/api/expressFee.js'
 import { createOnlineFeePayment } from '../model/onlineFeePayment.js'
 import { createQrMatrix } from '@/shared/utils/qrMatrix.js'
@@ -89,6 +90,9 @@ const model = createOnlineFeePayment({
   create: (version, channel) => createExpressFeeOnline(props.feeId, version, channel),
   close: () => closeExpressFeeOnline(props.feeId),
   apply(result) {
+    // 仅已确认的付款/取消事实改变待办；SDK回调和轮询本身不视为付款成功。
+    if ((result.feeStatus === 2 || result.feeStatus === 5 || result.cancelPending)
+      && (payment.value?.feeStatus !== result.feeStatus || payment.value?.cancelPending !== result.cancelPending)) invalidateFinanceTodos()
     payment.value = result
     const code = !paid.value && !result.cancelPending && result.feeStatus !== 5 && ![2, 3].includes(result.paymentStatus) ? result.codeUrl || '' : ''
     if (code !== lastCode) { lastCode = code; matrix.value = code ? createQrMatrix(code) : [] }

@@ -72,8 +72,8 @@
           <text class="card-title">{{ accountCopy.sections.functions }}</text>
         </view>
         <view class="function-grid">
-          <button v-for="item in functionEntries" :key="item.key" class="function-item" hover-class="item--pressed" @tap="item.action">
-            <view class="function-icon"><AppIcon :name="item.icon" :size="24" color="#000000" /></view>
+          <button v-for="item in functionEntries" :key="item.key" :aria-label="item.key === 'fund-center' && hasFinanceTodo ? item.label + '，' + t('financeTodos.totalPending', { count: financeTodoCount }) : item.label" class="function-item" hover-class="item--pressed" @tap="item.action">
+            <view class="function-icon"><AppIcon :name="item.icon" :size="24" color="#000000" /><text v-if="item.key === 'fund-center' && hasFinanceTodo" class="status-badge" aria-hidden="true">{{ formatCount(financeTodoCount) }}</text></view>
             <text>{{ item.label }}</text>
           </button>
         </view>
@@ -84,6 +84,8 @@
 </template>
 
 <script setup>
+import '@/shared/i18n/financeTodos.js'
+import { useFinanceTodos } from '@/shared/composables/useFinanceTodos.js'
 import { t } from '@/shared/i18n/index.js'
 import AmountText from '@/shared/ui/AmountText/AmountText.vue'
 import { computed, reactive, ref, watch } from 'vue'
@@ -102,6 +104,9 @@ import AppImage from '@/shared/ui/AppImage/AppImage.vue'
 
 const props = defineProps({ active: { type: Boolean, default: false } })
 const userStore = useUserStore()
+const { feeCount, billCount, refresh: refreshTodos, invalidate: invalidateTodos } = useFinanceTodos(() => props.active)
+const financeTodoCount = computed(() => (feeCount.value ?? 0) + (billCount.value ?? 0))
+const hasFinanceTodo = computed(() => financeTodoCount.value > 0)
 const finance = ref(userStore.financeContext)
 const inventoryOverview = ref(null)
 const dealerCode = ref(String(userStore.dealerInfo?.dealerCode || '').trim())
@@ -162,7 +167,8 @@ const serviceEntries = computed(() => [
 ])
 
 watch(() => props.active, active => {
-  if (active) loadDashboard()
+  if (active) loadDashboard().finally(() => { if (props.active) refreshTodos() })
+  else invalidateTodos()
 }, { immediate: true })
 
 defineExpose({ loadDashboard })
@@ -327,7 +333,7 @@ const functionEntries = computed(() => [
 }
 .function-item::after { border: 0; }
 .function-item:focus-visible { outline: 2px solid var(--color-brand, #D7192D); outline-offset: 1px; }
-.function-icon { width: 34px; height: 34px; color: #2E3137; }
+.function-icon { position: relative; width: 34px; height: 34px; color: #2E3137; }
 .level-tag { color: #A91024; background: #FBECEF; }
 .account-role { color: #5E626A; background: #F2F3F5; }
 .account-notice { color: #A91024; border-color: #F2D5DA; background: #FFF5F6; }

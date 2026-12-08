@@ -46,10 +46,13 @@
             </view>
             <view v-for="section in linkSections" :key="section.key" class="finance-panel hub-links">
               <text class="hub-section-title">{{ section.title }}</text>
-              <button v-for="item in section.items" :key="item.label" class="hub-link" hover-class="tile-pressed" @tap="open(item.url)">
+              <button v-for="item in section.items" :key="item.label" :aria-label="item.pending ? item.label + '，' + item.pendingText : item.label" class="hub-link" hover-class="tile-pressed" @tap="open(item.url)">
                 <AppIcon :name="item.icon" :size="24" color="#000000" />
-                <text>{{ item.label }}</text>
-                <AppIcon name="profile-chevron-right" :size="20" color="#000000" />
+                <text class="hub-link-label">{{ item.label }}</text>
+                <view class="hub-link-end">
+                  <text v-if="item.pending" class="hub-pending-info">{{ item.pendingText }}</text>
+                  <AppIcon name="profile-chevron-right" :size="20" color="#000000" />
+                </view>
               </button>
             </view>
           </view>
@@ -61,9 +64,11 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onShow, onHide } from '@dcloudio/uni-app'
 import '@/subPackages/account/i18n/register.js'
 import '@/shared/i18n/expressFee.js'
+import '@/shared/i18n/financeTodos.js'
+import { useFinanceTodos } from '@/shared/composables/useFinanceTodos.js'
 import { t } from '@/shared/i18n/index.js'
 import { routes } from '@/app/config/routes.js'
 import { navigator } from '@/app/navigation/navigator.js'
@@ -79,6 +84,9 @@ import AmountText from '@/shared/ui/AmountText/AmountText.vue'
 import { formatFinanceAmount as money } from '../../model/financeDisplay.js'
 
 const user = useUserStore()
+const visible = ref(true)
+const { feeCount, billCount, refresh: refreshTodos, invalidate: invalidateTodos } = useFinanceTodos(() => visible.value)
+
 const finance = ref(null)
 const error = ref('')
 const refreshing = ref(false)
@@ -91,8 +99,8 @@ const quickActions = computed(() => [
 ])
 const linkSections = computed(() => [
   { key: 'bills', title: t('account.fundCenter.billsSection'), items: [
-    { label: t('expressFee.title'), icon: 'finance-express-fee', url: routes.account.expressFees() },
-    { label: t('account.titles.bills'), icon: 'profile-bill', url: routes.account.billList() },
+    { label: t('expressFee.title'), icon: 'finance-express-fee', pending: feeCount.value > 0, pendingText: t('financeTodos.unpaid', { count: feeCount.value }), url: routes.account.expressFees(feeCount.value > 0 ? { status: 1 } : {}) },
+    { label: t('account.titles.bills'), icon: 'profile-bill', pending: billCount.value > 0, pendingText: t('financeTodos.open', { count: billCount.value }), url: routes.account.billList() },
     ...(user.isMainAccount ? [{ label: t('account.titles.invoice'), icon: 'profile-invoice', url: routes.account.invoice() }] : []),
   ] },
   { key: 'records', title: t('account.fundCenter.recordsSection'), items: [
@@ -106,7 +114,8 @@ const linkSections = computed(() => [
   ] }] : []),
 ])
 
-onShow(load)
+onShow(() => { visible.value = true; load().finally(() => { if (visible.value) refreshTodos() }) })
+onHide(() => { visible.value = false; invalidateTodos() })
 
 async function load() {
   if (loading.value) return
@@ -125,7 +134,7 @@ async function refresh() {
   if (refreshing.value) return
   const startedAt = Date.now()
   refreshing.value = true
-  try { await load() }
+  try { await load(); await refreshTodos({ force: true }) }
   finally { await waitForRefreshAnimation(startedAt); refreshing.value = false }
 }
 
@@ -184,6 +193,9 @@ function open(url) { return navigator.navigateTo(url) }
 .hub-links { padding: 0 14px; }
 .hub-section-title { display: block; padding: 14px 0 4px; font-size: 13px; font-weight: 600; color: var(--text-secondary, #666); }
 .hub-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 0; min-height: 48px; background: transparent; }
+.hub-link-label { min-width: 0; overflow-wrap: anywhere; }
+.hub-link-end { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.hub-pending-info { max-width: 12em; padding: 3px 8px; border-radius: var(--radius-control, 10px); background: var(--color-primary-light, #FCEBED); color: var(--color-brand, #D7192D); font-size: var(--type-caption-size, 12px); line-height: 18px; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .hub-link + .hub-link { border-top: 1px solid var(--border-color, #eceef1); }
 .tile-pressed { opacity: .76; }
 .hub-error { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

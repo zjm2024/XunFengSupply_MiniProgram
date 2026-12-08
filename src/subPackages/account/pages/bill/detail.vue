@@ -35,18 +35,9 @@
                 </view>
               </view>
 
-              <view v-if="canRepay && bill.outstandingAmount > 0 && bill.status === 0" class="settlement-notice">
-                <AppIcon name="info" :size="18" color="#735D35" />
-                <view>
-                  <text class="notice-title">{{ t('account.billing.noticeTitle') }}</text>
-                  <text class="notice-desc">{{ t('account.billing.noticeHint') }}</text>
-                </view>
-              </view>
-
               <view class="content-grid">
                 <view class="info-card">
                   <text class="card-title">{{ t('account.billing.info') }}</text>
-                  <view class="info-row"><text>{{ t('account.billing.period') }}</text><text>{{ formatMonthDisplay(String(bill.billPeriod).slice(0, 7), monthDisplayLabel) }}</text></view>
                   <view class="info-row"><text>{{ t('account.billing.generatedAt') }}</text><text>{{ formatDateTime(bill.generatedAt) }}</text></view>
                   <view v-if="bill.settledAt" class="info-row"><text>{{ t('account.billing.settledAt') }}</text><text>{{ formatDateTime(bill.settledAt) }}</text></view>
                   <view v-if="bill.closedAt" class="info-row"><text>{{ t('account.billing.closedAt') }}</text><text>{{ formatDateTime(bill.closedAt) }}</text></view>
@@ -93,15 +84,6 @@
       </AppContent>
     </template>
 
-    <template #overlay>
-      <ConfirmPopup v-model="repaymentPickerVisible" :title="t('account.billing.selectAccount')"
-        presentation="action-sheet" :show-confirm="false">
-        <view class="repayment-options">
-          <button v-for="option in repaymentAccountOptions" :key="option.account.accountId"
-            class="repayment-option" @tap="selectRepaymentAccount(option.account)">{{ option.label }}</button>
-        </view>
-      </ConfirmPopup>
-    </template>
 
     <template #footer>
       <FixedActionBar v-if="pageState === PageStatus.CONTENT">
@@ -109,29 +91,25 @@
           <AppIcon name="history" :size="18" color="#FFFFFF" />
           <text>{{ t('account.billing.viewFundFlow') }}</text>
         </button>
-        <button v-if="bill.outstandingAmount > 0 && bill.status === 0" class="flow-btn" :disabled="repaying" @tap="startRepayment">
-          <AppIcon name="credit-card" :size="18" color="#FFFFFF" />
-          <text>{{ repaying ? t('account.billing.repaying') : t('account.billing.repay') }}</text>
-        </button>
+        <button v-if="canRepay && bill.outstandingAmount > 0 && bill.status === 0" class="flow-btn" @tap="goToUnsettled"><text>{{ t('financeTodos.viewOpen') }}</text></button>
       </FixedActionBar>
     </template>
   </AppPageShell>
 </template>
 
 <script setup>
-import { t } from '@/shared/i18n/index.js'
+import '@/shared/i18n/financeTodos.js'
+import { t, getLocale } from '@/shared/i18n/index.js'
 import '@/subPackages/account/i18n/register.js'
 import AmountText from '@/shared/ui/AmountText/AmountText.vue'
-import { computed, reactive, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
-import { getBillDetail, payBill } from '../../api/settlement.js'
+import { computed, reactive, ref, watch, onScopeDispose } from 'vue'
+import { onLoad, onShow, onHide } from '@dcloudio/uni-app'
+import { getBillDetail } from '../../api/settlement.js'
 import { useUserStore } from '@/shared/session/userStore.js'
-import { getDealerFinanceContext } from '@/shared/api/dealerFinance.js'
 import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppContent from '@/shared/ui/AppContent/AppContent.vue'
 import AppPageState from '@/shared/ui/AppPageState/AppPageState.vue'
-import ConfirmPopup from '@/shared/ui/ConfirmPopup/ConfirmPopup.vue'
 import FixedActionBar from '@/shared/ui/FixedActionBar/FixedActionBar.vue'
 import AppIcon from '@/shared/ui/AppIcon/AppIcon.vue'
 import AppSvgIllustration from '@/shared/ui/AppSvgIllustration/AppSvgIllustration.vue'
@@ -140,7 +118,6 @@ import { PageStatus } from '@/shared/model/pageState.js'
 import { navigator } from '@/app/navigation/navigator.js'
 import { routes } from '@/app/config/routes.js'
 import { formatDate, formatDateTime, formatMonthDisplay } from '../../../../shared/utils/format.js'
-import { openAppDialog } from '@/shared/composables/useAppDialog.js'
 
 const userStore = useUserStore()
 const canRepay = computed(() => userStore.hasPermission('BALANCE_VIEW')
@@ -150,16 +127,17 @@ const pageState = ref(PageStatus.LOADING)
 const loadFailure = ref(null)
 const loadError = computed(() => loadFailure.value?.message
   || (loadFailure.value?.messageKey ? t(loadFailure.value.messageKey) : ''))
-const repaying = ref(false)
-const repaymentPickerVisible = ref(false)
-const repaymentAccounts = ref([])
-const finance = ref({ accounts: [] })
 const bill = reactive({ billId: 0, billNo: '', billPeriod: '', totalAmount: 0, paidAmount: 0, outstandingAmount: 0, status: 0, generatedAt: null, settledAt: null, closedAt: null, items: [] })
 
 onLoad((options = {}) => {
   billId.value = Number(options.billId) || 0
-  loadDetail()
 })
+let visible = false, generation = 0
+const identity = () => JSON.stringify([userStore.token, userStore.userId, userStore.dealerId, userStore.hasPermission('BALANCE_VIEW'), getLocale()])
+onShow(() => { visible = true; return loadDetail() })
+onHide(() => { visible = false; generation++ })
+onScopeDispose(() => { visible = false; generation++ })
+watch(identity, () => { generation++; pageState.value = PageStatus.LOADING; if (visible) loadDetail() })
 
 /** 读取原账单及资金上下文，保留错误对象或本地错误键。 */
 async function loadDetail() {
@@ -168,17 +146,16 @@ async function loadDetail() {
     pageState.value = PageStatus.ERROR
     return
   }
+  const own = ++generation, key = identity()
   pageState.value = PageStatus.LOADING
   loadFailure.value = null
   try {
-    const [detail, financeContext] = await Promise.all([
-      getBillDetail(billId.value),
-      getDealerFinanceContext(),
-    ])
+    const detail = await getBillDetail(billId.value)
+    if (!visible || own !== generation || key !== identity()) return
     Object.assign(bill, detail)
-    finance.value = financeContext
     pageState.value = PageStatus.CONTENT
   } catch (error) {
+    if (!visible || own !== generation || key !== identity()) return
     loadFailure.value = error?.message ? error : { messageKey: 'account.billing.detailLoadFailed' }
     pageState.value = PageStatus.ERROR
   }
@@ -199,77 +176,10 @@ function businessIcon(type) { return ['order', 'order_charge'].includes(String(t
 function openBusiness(item) { if (item.orderId > 0) navigator.navigateTo(routes.order.detail(item.orderId)) }
 function goToFundFlow() { navigator.navigateTo(routes.account.fundFlow()) }
 
-/** 按原资格筛选账户，冻结当前选择菜单的账户快照。 */
-function startRepayment() {
-  const accounts = (finance.value.accounts || []).filter(item =>
-    item.accountStatus === 1
-    && item.financeStatus === 1
-    && item.canParticipateCombinationPay
-    && Number(item.availableBalance) > 0,
-  )
-  if (!accounts.length) {
-    uni.showToast({ title: t('account.billing.noAccount'), icon: 'none' })
-    return
-  }
-  repaymentAccounts.value = accounts
-  repaymentPickerVisible.value = true
-}
-
-/** 返回选择时的原账户显示名称，真实姓名不翻译。 */
-function repaymentAccountName(account) {
-  return account.accountName || account.fundAccountCode
-}
-
-const repaymentAccountOptions = computed(() => repaymentAccounts.value.map(account => ({
-  account,
-  label: t('account.billing.accountOption', { name: repaymentAccountName(account), amount: formatMoney(account.availableBalance) }),
-})))
-
-/** 关闭菜单后确认所选快照账户，语言变化不提交操作。 */
-function selectRepaymentAccount(account) {
-  if (!account) return
-  repaymentPickerVisible.value = false
-  confirmRepayment(account)
-}
-
-/** 用户确认原计算金额后沿用原还款请求。 */
-async function confirmRepayment(account) {
-  const amount = Math.min(Number(bill.outstandingAmount), Number(account.availableBalance))
-  if (!await openAppDialog({
-    title: t('account.billing.confirmRepayTitle'),
-    description: t('account.billing.confirmContent', { name: repaymentAccountName(account), amount: formatMoney(amount) }),
-    confirmText: t('account.billing.confirmRepay'),
-    cancelText: t('common.cancel'),
-    danger: true,
-  })) return
-  submitRepayment(account, amount)
-}
-
-/** 沿用原账单、账户、金额与幂等键提交一次还款。 */
-async function submitRepayment(account, amount) {
-  if (repaying.value) return
-  repaying.value = true
-  try {
-    await payBill(bill.billId, {
-      accountCustomerId: account.accountCustomerId,
-      fundAccountCode: account.fundAccountCode,
-      amount,
-      clientRequestId: `bill-repay-${bill.billId}-${Date.now()}`,
-    })
-    uni.showToast({ title: t('account.billing.repaid'), icon: 'success' })
-    await loadDetail()
-  } catch (error) {
-    uni.showToast({ title: error?.message || t('account.billing.repayFailed'), icon: 'none' })
-  } finally {
-    repaying.value = false
-  }
-}
+function goToUnsettled() { return navigator.navigateTo(routes.account.billList({ status: 'open', allPeriods: 1 })) }
 </script>
 
 <style lang="scss" scoped>
-.repayment-options { display: grid; gap: 10px; }
-.repayment-option { width: 100%; margin: 0; padding: 12px; border-radius: var(--radius-control); color: var(--type-body-color); background: var(--surface-subtle); font-size: var(--type-body-size); line-height: 1.5; text-align: left; overflow-wrap: anywhere; }
-.repayment-option::after { border: 0; }
 .detail-page { width: 100%; max-width: 1080px; margin: 0 auto; }
 .bill-hero { overflow: hidden; border-top: 3px solid #D7192D; border-radius: var(--radius-feature, 18px); color: #20242A; background: var(--glass-card-background, rgba(255,255,255,.74)); box-shadow: var(--glass-card-shadow, 0 10px 28px rgba(55,65,80,.07)); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .hero-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 19px 19px 0; }
@@ -369,7 +279,6 @@ async function submitRepayment(account, amount) {
 .item-no { white-space: normal; overflow: visible; overflow-wrap: anywhere; color: var(--type-secondary-color, #62666F); line-height: 18px; }
 .item-result { min-width: 0; justify-content: flex-end; }
 .item-amount { min-width: 0; font-size: var(--type-card-title-size, 16px); line-height: 24px; }
-.repayment-option { min-height: 48px; padding: 14px 12px; line-height: 22px; }
 @media screen and (min-width: 760px) {
   .bill-hero { grid-template-columns: minmax(0, 1fr) minmax(280px, 1fr); }
   .hero-metrics { align-content: center; padding: 20px; border: 0; }
