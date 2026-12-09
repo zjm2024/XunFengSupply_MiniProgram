@@ -197,6 +197,6 @@ function formatMoney(value) {
 
 <style lang="scss" scoped>
 @import '../finance-flow.scss';
-.flow-meta { justify-content: space-between; color: #858A94; font-size: 12px; }
-.flow-no { margin-top: 6px; color: #969BA5; font-size: 12px; }
+.flow-meta { justify-content: space-between; color: #858A94; font-size: var(--type-caption-size, 12px); }
+.flow-no { margin-top: 6px; color: #969BA5; font-size: var(--type-caption-size, 12px); }
 </style>

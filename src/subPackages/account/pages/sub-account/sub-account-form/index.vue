@@ -372,7 +372,7 @@ async function submitForm() {
   border-radius: 10px;
   color: #B42318;
   background: #FFF1F0;
-  font-size: 13px;
+  font-size: var(--type-body-small-size, 13px);
   line-height: 21px;
   white-space: normal;
   overflow-wrap: anywhere;

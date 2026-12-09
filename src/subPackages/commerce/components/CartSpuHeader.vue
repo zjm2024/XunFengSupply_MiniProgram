@@ -30,11 +30,11 @@ const emit=defineEmits(['select','product','toggle'])
 }
 .has-thumbnail .group-check { display: flex; min-height: 44px; align-items: center; justify-content: center; padding: 0; }
 .spu-thumbnail { width: 38px; height: 38px; border-radius: 8px; }
-.has-thumbnail .spu-name { font-size: 13px; line-height: 18px; }
+.has-thumbnail .spu-name { font-size: var(--type-body-small-size, 13px); line-height: 18px; }
 .has-thumbnail .spu-meta { margin-top: 1px; line-height: 16px; }
 .spu-summary { display: flex; min-width: 0; flex-direction: column; align-items: flex-end; }
-.has-thumbnail .spu-total { display: inline-flex; color: var(--type-title-color, #16181d); font-size: 13px; font-weight: 600; }
-.spu-subtotal-label { color: var(--type-secondary-color, #676A73); font-size: 10px; line-height: 14px; }
+.has-thumbnail .spu-total { display: inline-flex; color: var(--type-title-color, #16181d); font-size: var(--type-body-small-size, 13px); font-weight: 600; }
+.spu-subtotal-label { color: var(--type-secondary-color, #676A73); font-size: var(--type-caption-size, 12px); line-height: 14px; }
 .has-thumbnail .collapse-btn { width: 28px; height: 44px; background: transparent; }
 .toggle-on-header .collapse-btn { background: transparent; }
 </style>

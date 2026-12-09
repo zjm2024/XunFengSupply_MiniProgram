@@ -203,3 +203,9 @@ export function repayDealerCreditFromBalance(params = {}) {
     ClientRequestId: params.clientRequestId,
   })
 }
+
+/** 读取后端实际开放的扫码充值渠道，不接收商户配置。 */
+export async function getRechargeChannels() {
+  const result = await dispatch('Finance', 'Mini.DealerFinanceController', 'GetRechargeChannels', {})
+  return Array.isArray(result) ? result.filter(channel => ['abc_wechat_app', 'abc_wechat_native'].includes(channel)) : []
+}

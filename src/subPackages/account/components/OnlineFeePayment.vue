@@ -35,10 +35,12 @@
           <text v-if="error" class="error" role="alert">{{ error }}</text>
           <template v-if="!pending">
             <AppButton v-for="channel in channels" :key="channel" block :disabled="busy" :loading="busy"
-              @tap="pay(channel)">{{ t(channel === 'wechat' ? 'expressFee.wechat' : 'expressFee.wechatScan') }}</AppButton>
+              @tap="pay(channel)">{{ t('expressFee.wechat') }}</AppButton>
+            <AppButton block disabled>{{ t('expressFee.alipayUnavailable') }}</AppButton>
             <text v-if="!channels.length" class="error">{{ t('expressFee.noChannel') }}</text>
           </template>
-          <AppButton v-else block variant="secondary" :disabled="busy" @tap="refresh">{{ t('expressFee.checkResult') }}</AppButton>
+          <AppButton v-if="pending && payment.channel === 'abc_wechat_app' && payment.clientPayload && uniPlatform === 'app'" block :disabled="busy || requestingPayment" @tap="resumePayment(payment)">{{ t('expressFee.continuePayment') }}</AppButton>
+          <AppButton v-if="pending" block variant="secondary" :disabled="busy" @tap="refresh">{{ t('expressFee.checkResult') }}</AppButton>
           <AppButton v-if="pending" block variant="ghost" :disabled="busy" @tap="closePayment">{{ t('expressFee.closePayment') }}</AppButton>
         </template>
         <StatusTag v-else type="warning" :text="t('expressFee.statusUnavailable')" />
@@ -56,6 +58,7 @@ import '@/shared/i18n/expressFee.js'
 import { invalidateFinanceTodos } from '@/shared/api/financeTodos.js'
 import { queryExpressFeeOnline, createExpressFeeOnline, closeExpressFeeOnline } from '@/shared/api/expressFee.js'
 import { createOnlineFeePayment } from '../model/onlineFeePayment.js'
+import { ensureBankWeChatAvailable, requestBankWeChatPayment } from '../model/bankAppPayment.js'
 import { createQrMatrix } from '@/shared/utils/qrMatrix.js'
 import { PageStatus } from '@/shared/model/pageState.js'
 import AppCard from '@/shared/ui/AppCard/AppCard.vue'
@@ -71,19 +74,21 @@ const payment = ref(null)
 const state = ref(PageStatus.LOADING)
 const error = ref('')
 const busy = ref(false)
+const requestingPayment = ref(false)
 const matrix = ref([])
+const uniPlatform = uni.getSystemInfoSync().uniPlatform
 const user = useUserStore()
 let timer = null
 let visible = true
 let polls = 0
 let generation = 0
+let paymentAttempt = 0
 let querying = false
 let lastCode = ''
 const paid = computed(() => payment.value?.feeStatus === 2)
 const pending = computed(() => !paid.value && !!payment.value?.paymentNo && [0, 1, 5].includes(payment.value?.paymentStatus))
 const channels = computed(() => (payment.value?.channels || []).filter(channel => {
-  if (channel === 'wechat_native') return true
-  return channel === 'wechat' && uni.getSystemInfoSync().uniPlatform === 'app'
+  return channel === (uniPlatform === 'app' ? 'abc_wechat_app' : 'abc_wechat_native')
 }))
 const model = createOnlineFeePayment({
   read: () => queryExpressFeeOnline(props.feeId),
@@ -117,14 +122,52 @@ async function run(action, silent = false) {
 function refresh(silent = false) { return run(() => model.query(), silent === true) }
 async function pay(channel) {
   const current = generation
+  if (channel === 'abc_wechat_app') {
+    try { await ensureBankWeChatAvailable(t('expressFee.paymentUnavailable')) }
+    catch (failure) {
+      if (visible && generation === current) error.value = failure.message
+      return
+    }
+  }
+  if (!visible || generation !== current) return
   const result = await run(() => model.pay(payment.value.version, channel))
-  if (!visible || generation !== current || !result?.clientPayload || channel !== 'wechat') return
-  try {
-    uni.requestPayment({ provider: 'wxpay', orderInfo: JSON.parse(result.clientPayload), complete: () => { if (visible && generation === current) refresh() } })
-  } catch { error.value = t('expressFee.loadFailed') }
+  if (!visible || generation !== current) return
+  resumePayment(result)
 }
+async function resumePayment(result) {
+  if (requestingPayment.value || !visible || !result?.clientPayload || result.channel !== 'abc_wechat_app' || uniPlatform !== 'app') return
+  const current = generation
+  const attempt = ++paymentAttempt
+  requestingPayment.value = true
+  const isCurrent = () => visible && attempt === paymentAttempt && generation === current
+  try {
+    await requestBankWeChatPayment(result.clientPayload, {
+      invalidMessage: t('expressFee.paymentInvalid'),
+      unavailableMessage: t('expressFee.paymentUnavailable'),
+      isCurrent,
+    })
+  } catch (failure) {
+    if (isCurrent() && !/cancel/i.test(String(failure?.errMsg || failure?.message || '')))
+      error.value = failure?.message || t('expressFee.paymentFailed')
+  } finally {
+    if (attempt === paymentAttempt && generation === current) {
+      requestingPayment.value = false
+      if (visible) refresh()
+    }
+  }
+}
+
 function closePayment() { return run(() => model.close()) }
-function suspend() { visible = false; generation++; clearTimeout(timer); model.suspend(); busy.value = false; querying = false }
+function suspend() {
+  visible = false
+  generation++
+  paymentAttempt++
+  requestingPayment.value = false
+  clearTimeout(timer)
+  model.suspend()
+  busy.value = false
+  querying = false
+}
 function resume() {
   if (!user.token || props.feeId <= 0) {
     error.value = t('expressFee.loadFailed'); state.value = PageStatus.ERROR
@@ -134,6 +177,8 @@ function resume() {
   if (!querying) refresh(!!payment.value)
 }
 function reset() {
+  paymentAttempt++
+  requestingPayment.value = false
   generation++; clearTimeout(timer); model.suspend(); querying = false; busy.value = false
   payment.value = null; matrix.value = []; lastCode = ''; polls = 0
   state.value = PageStatus.LOADING

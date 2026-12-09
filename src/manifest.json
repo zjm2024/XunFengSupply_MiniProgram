@@ -30,7 +30,13 @@
                 "dSYMs" : false
             },
             "sdkConfigs" : {
-                "payment" : {},
+                "payment" : {
+                    "weixin" : {
+                        "__platform__" : [ "ios", "android" ],
+                        "appid" : "wx0000000000000000",
+                        "UniversalLinks" : ""
+                    }
+                },
                 "push" : {
                     "unipush" : {
                         "version" : "2",

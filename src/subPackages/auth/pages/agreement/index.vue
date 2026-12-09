@@ -292,9 +292,9 @@ onLoad(options => { documentType.value = Object.hasOwn(documents, options?.type)
 
 <style scoped lang="scss">
 .agreement-document { max-width: 720px; margin: 0 auto; padding: 26px 20px 30px; border-radius: 16px; background: var(--surface-card, #fff); }
-.document-title { display: block; margin-bottom: 18px; color: #22252B; font-size: 22px; font-weight: 700; line-height: 1.5; }
-.document-block { display: block; margin-top: 12px; color: #50545D; font-size: 14px; line-height: 1.9; overflow-wrap: anywhere; text-align: left; }
-.document-meta { margin-top: 3px; color: #969AA3; font-size: 12px; line-height: 1.7; }
-.section-title { margin-top: 26px; margin-bottom: 7px; color: #24272D; font-size: 16px; font-weight: 600; line-height: 1.6; }
-@media (min-width: 700px) { .agreement-document { padding: 36px 40px 44px; } .document-block { font-size: 15px; } .document-meta { font-size: 12px; } }
+.document-title { display: block; margin-bottom: 18px; color: #22252B; font-size: var(--type-page-title-size, 20px); font-weight: 700; line-height: 1.5; }
+.document-block { display: block; margin-top: 12px; color: #50545D; font-size: var(--type-body-size, 14px); line-height: 1.9; overflow-wrap: anywhere; text-align: left; }
+.document-meta { margin-top: 3px; color: #969AA3; font-size: var(--type-caption-size, 12px); line-height: 1.7; }
+.section-title { margin-top: 26px; margin-bottom: 7px; color: #24272D; font-size: var(--type-card-title-size, 16px); font-weight: 600; line-height: 1.6; }
+@media (min-width: 700px) { .agreement-document { padding: 36px 40px 44px; }  .document-meta { font-size: var(--type-caption-size, 12px); } }
 </style>

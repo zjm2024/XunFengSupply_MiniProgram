@@ -328,7 +328,7 @@ const functionEntries = computed(() => [
   border-radius: 8px;
   color: #34373D;
   background: transparent;
-  font-size: 12px;
+  font-size: var(--type-caption-size, 12px);
   line-height: 17px;
 }
 .function-item::after { border: 0; }
@@ -342,7 +342,7 @@ const functionEntries = computed(() => [
 .order-status { min-height: 68px; }
 @media (min-width: 600px) {
   .function-grid { gap: 10px; }
-  .function-item { min-height: 74px; font-size: 13px; }
+  .function-item { min-height: 74px; font-size: var(--type-body-small-size, 13px); }
 }
 
 /* 已核对本容器方向与子节点的Chrome58间距回退。 */

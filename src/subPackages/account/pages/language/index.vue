@@ -64,7 +64,7 @@ async function selectLanguage(lang) {
 
 <style scoped lang="scss">
 .language-page { max-width: 640px; margin: 0 auto; }
-.section-label { display: block; margin: 0 4px 10px; color: #858A94; font-size: 13px; line-height: 20px; }
+.section-label { display: block; margin: 0 4px 10px; color: #858A94; font-size: var(--type-body-small-size, 13px); line-height: 20px; }
 .lang-list { overflow: hidden; border-radius: 14px; background: var(--surface-card, #FFF); }
 .lang-item { display: flex; width: 100%; min-height: 78px; align-items: center; justify-content: space-between; gap: 16px; margin: 0; padding: 16px 18px; border: 0; border-radius: 0; background: transparent; text-align: left; line-height: normal; }
 .lang-item::after { border: 0; }
@@ -72,12 +72,12 @@ async function selectLanguage(lang) {
 .lang-item.is-active { background: #FFF8F9; }
 .lang-item[disabled] { opacity: .7; }
 .lang-main { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
-.lang-name { color: #25282E; font-size: 15px; line-height: 21px; }
+.lang-name { color: #25282E; font-size: var(--type-label-size, 15px); line-height: 21px; }
 .is-active .lang-name { color: var(--color-brand, #D7192D); font-weight: 600; }
-.lang-native { color: #9398A1; font-size: 12px; line-height: 18px; }
+.lang-native { color: #9398A1; font-size: var(--type-caption-size, 12px); line-height: 18px; }
 .check-icon { display: flex; width: 22px; height: 22px; flex: none; align-items: center; justify-content: center; border: 1px solid #DBDEE3; border-radius: 50%; box-sizing: border-box; }
 .check-icon.selected { border-color: var(--color-brand, #D7192D); background: var(--color-brand, #D7192D); }
-.language-notes { display: flex; flex-direction: column; gap: 7px; padding: 16px 4px 0; color: #9398A1; font-size: 12px; line-height: 20px; }
+.language-notes { display: flex; flex-direction: column; gap: 7px; padding: 16px 4px 0; color: #9398A1; font-size: var(--type-caption-size, 12px); line-height: 20px; }
 .sync-message { color: #646973; }
 .sync-message.is-error { color: #BE1830; }
 </style>

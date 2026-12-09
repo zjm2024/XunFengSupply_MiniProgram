@@ -60,7 +60,7 @@
     color: var(--type-title-color, #111216);
   }
   .product-line-total { font-size: var(--type-body-size, 14px); font-weight: var(--font-weight-semibold, 600); }
-  .product-quantity { margin-top: 3px; color: var(--color-text-secondary, #676A73); font-size: 12px; font-weight: 400; }
+  .product-quantity { margin-top: 3px; color: var(--color-text-secondary, #676A73); font-size: var(--type-caption-size, 12px); font-weight: 400; }
 }
 
 .checkout-list-count {

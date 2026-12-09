@@ -66,5 +66,5 @@ export default {
 <style scoped>
 .pdf-document { width: 100%; height: 100%; min-height: 0; background: #f3f4f6; }
 .pdf-document-frame, .pdf-document-native { display: block; width: 100%; height: 100%; border: 0; }
-.pdf-document-mini { display: grid; gap: 16px; padding: 24px; font-size: 14px; line-height: 1.6; }
+.pdf-document-mini { display: grid; gap: 16px; padding: 24px; font-size: var(--type-body-size, 14px); line-height: 1.6; }
 </style>

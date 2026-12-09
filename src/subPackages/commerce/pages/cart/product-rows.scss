@@ -27,7 +27,7 @@
 @media (max-width: 599px) {
   .summary-card { padding: 12px; }
   .summary-heading { margin-bottom: 8px; }
-  .summary-title { font-size: 14px; }
-  .summary-row { margin-top: 5px; font-size: 12px; }
+  .summary-title { font-size: var(--type-body-size, 14px); }
+  .summary-row { margin-top: 5px; font-size: var(--type-caption-size, 12px); }
   .summary-divider { margin-block: 7px; }
 }

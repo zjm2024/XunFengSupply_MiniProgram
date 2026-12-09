@@ -194,7 +194,7 @@ function isConfirming(record) { return Number(record?.status) === 1 }
 
 /** 仅翻译已存在的充值渠道显示名，未知渠道使用通用标题。 */
 function payMethodText(method) {
-  return ({ wechat_native: t('account.recharge.wechatNative'), offline: t('account.rechargeRecords.offline'), wechat: t('account.rechargeRecords.wechat'), alipay: t('account.rechargeRecords.alipay') })[String(method || '').toLowerCase()] || t('account.rechargeRecords.fallback')
+  return ({ abc_wechat_app: t('account.recharge.wechat'), abc_wechat_native: t('account.recharge.wechat'), abc_cashier: t('account.recharge.bank'), wechat_native: t('account.recharge.wechatNative'), offline: t('account.rechargeRecords.offline'), wechat: t('account.rechargeRecords.wechat'), alipay: t('account.rechargeRecords.alipay') })[String(method || '').toLowerCase()] || t('account.rechargeRecords.fallback')
 }
 
 
@@ -212,14 +212,14 @@ function payMethodText(method) {
 .record-trigger { display: flex; align-items: center; justify-content: space-between; min-height: 80px; width: 100%; margin: 0; padding: 16px 0; gap: 8px; text-align: left; background: transparent; line-height: 1.45; }
 .record-trigger::after { border: 0; }
 .method-copy { display: grid; gap: 3px; min-width: 0; flex: 1; }
-.record-channel { color: var(--type-secondary-color, #62666f); font-size: 13px; line-height: 1.5; }
-.amount-value { font-size: 18px; }
+.record-channel { color: var(--type-secondary-color, #62666f); font-size: var(--type-body-small-size, 13px); line-height: 1.5; }
+.amount-value { font-size: var(--type-money-size, 18px); font-weight: var(--font-weight-bold, 700); font-variant-numeric: tabular-nums; }
 .amount-value.is-received { color: #00A870; }
 .status-wrap { display: flex; align-items: center; flex: 0 1 auto; gap: 6px; min-width: 0; }
 .record-details { display: grid; gap: 9px; margin-bottom: 12px; padding: 12px; border-radius: var(--radius-control, 10px); background: var(--surface-page, #f4f5f8); }
-.detail-row { display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); gap: 8px; color: var(--type-secondary-color, #62666f); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.detail-row { display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); gap: 8px; color: var(--type-secondary-color, #62666f); font-size: var(--type-body-size, 14px); line-height: 1.45; overflow-wrap: anywhere; }
 .detail-row > :last-child { color: var(--type-body-color, #1b1c20); text-align: right; }
-.recovery-note { display: flex; align-items: flex-start; gap: 6px; color: #775020; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.recovery-note { display: flex; align-items: flex-start; gap: 6px; color: #775020; font-size: var(--type-body-small-size, 13px); line-height: 1.5; overflow-wrap: anywhere; }
 .recovery-note.is-failure { color: #a4142c; }
 @media (max-width: 380px) {
   .detail-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }

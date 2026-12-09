@@ -787,14 +787,14 @@ function goToApplySign() {
 .login-main { max-width: 400px; }
 .brand-block { margin-bottom: 18px; }
 .brand-logo { width: 52px; height: 52px; margin-bottom: 10px; }
-.brand-title { font-size: 24px; line-height: 32px; }
+.brand-title { font-size: var(--type-heading-size, 24px); line-height: 32px; }
 .login-card { padding: 0; background: transparent !important; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .card-heading { text-align: center; margin-bottom: 22px; gap: 8px; }
-.card-title { font-size: 22px; line-height: 30px; }
-.card-caption { font-size: 13px; line-height: 21px; }
+.card-title { font-size: var(--type-page-title-size, 20px); line-height: 30px; }
+.card-caption { font-size: var(--type-body-small-size, 13px); line-height: 21px; }
 .login-button--pressed { background: $color-brand-600; }
 .auth-entries { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }
-.auth-entry { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 10px 14px; background: #fff; border: 1px solid #E7E9EE; border-radius: 10px; color: $color-text-primary; font-size: 14px; line-height: 22px; text-align: left; transition: background .16s ease; }
+.auth-entry { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 10px 14px; background: #fff; border: 1px solid #E7E9EE; border-radius: 10px; color: $color-text-primary; font-size: var(--type-body-size, 14px); line-height: 22px; text-align: left; transition: background .16s ease; }
 .auth-entry::after { border: 0; }
 .auth-entry:active { background: #F5F6F8; }
 .auth-entry text { flex: 1; }

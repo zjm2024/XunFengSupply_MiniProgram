@@ -218,13 +218,13 @@ function formatMoney(value) {
 .flow-card { padding: 16px; border-radius: 14px; background: var(--surface-card, #FFF); }
 .flow-card + .flow-card { border-top: 0; }
 .flow-heading { align-items: baseline; gap: 4px 12px; }
-.flow-title { font-size: 14px; font-weight: 600; line-height: 21px; }
-.flow-amount { font-size: 18px; font-weight: 600; line-height: 24px; }
+.flow-title { font-size: var(--type-body-size, 14px); font-weight: 600; line-height: 21px; }
+.flow-amount { font-size: var(--type-money-size, 18px); font-weight: var(--font-weight-bold, 700); line-height: 24px;  font-variant-numeric: tabular-nums; }
 .flow-amount.negative { color: var(--color-brand, #D7192D); }
 .flow-amount.positive { color: #00A870; }
-.flow-meta { justify-content: space-between; align-items: baseline; gap: 4px 12px; margin-top: 6px; color: #858A94; font-size: 12px; line-height: 18px; }
+.flow-meta { justify-content: space-between; align-items: baseline; gap: 4px 12px; margin-top: 6px; color: #858A94; font-size: var(--type-caption-size, 12px); line-height: 18px; }
 .flow-meta .amount-text { margin-left: auto; }
-.flow-no, .flow-desc { margin-top: 5px; color: #969BA5; font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+.flow-no, .flow-desc { margin-top: 5px; color: #969BA5; font-size: var(--type-caption-size, 12px); line-height: 18px; overflow-wrap: anywhere; }
 .flow-status { margin-top: 7px; }
 @media (min-width: 700px) { .flow-card { padding: 18px 20px; } }
 

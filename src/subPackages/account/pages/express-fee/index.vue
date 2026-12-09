@@ -232,7 +232,7 @@ onUnmounted(() => { disposed = true; invalidate() })
 .fee-order-heading { display: flex; align-items: center; min-width: 0; min-height: 44px; margin-top: 10px; padding: 8px 10px; box-sizing: border-box; border-radius: var(--radius-control, 8px); background: var(--surface-page, #F4F5F8); color: #8B93A3; }
 .order-chevron { flex-shrink: 0; margin-left: 8px; color: inherit; }
 .order-label { flex-shrink: 0; color: inherit; font-size: var(--type-caption-size); margin-right: 6px; }
-.order-number { flex: 1; min-width: 0; color: inherit; font-size: 11px; font-weight: 400; line-height: 20px; overflow-wrap: anywhere; word-break: break-all; }
+.order-number { flex: 1; min-width: 0; color: inherit; font-size: var(--type-caption-size, 12px); font-weight: 400; line-height: 20px; overflow-wrap: anywhere; word-break: break-all; }
 .related-orders { margin-top: 12px; border-radius: var(--radius-control, 10px); background: var(--surface-page); overflow: hidden; }
 .order-option { display: flex; min-height: 44px; align-items: center; justify-content: space-between; margin: 0; padding: 10px 12px; border: 0; background: transparent; color: var(--text-primary); font-size: var(--type-body-size); line-height: var(--type-body-line-height); text-align: left; }
 .order-option > text { min-width: 0; overflow-wrap: anywhere; word-break: break-all; }
@@ -244,7 +244,7 @@ onUnmounted(() => { disposed = true; invalidate() })
 .fee-heading > * + * { flex-shrink: 0; margin-left: 12px; }
 
 .fee-reference { display: flex; align-items: baseline; min-width: 0; flex: 1; }
-.carrier-badge { flex-shrink: 0; max-width: 8em; margin-right: 6px; padding: 1px 4px; border-radius: 3px; font-size: 11px; line-height: 16px; font-weight: 600; color: #fff; background: #626974; overflow-wrap: anywhere; }
+.carrier-badge { flex-shrink: 0; max-width: 8em; margin-right: 6px; padding: 1px 4px; border-radius: 3px; font-size: var(--type-caption-size, 12px); line-height: 16px; font-weight: 600; color: #fff; background: #626974; overflow-wrap: anywhere; }
 .carrier-badge--sf { background: #246BCE; }
 .carrier-badge--zto { background: #A65C00; }
 .tracking { min-width: 0; color: var(--text-primary, #1b1c20); font-weight: 700; font-size: var(--type-body-small-size); line-height: var(--type-body-small-line-height); overflow-wrap: anywhere; word-break: break-all; }
@@ -255,7 +255,7 @@ onUnmounted(() => { disposed = true; invalidate() })
 .fee-amount { display: flex; flex: 1; min-width: 0; align-items: baseline; }
 .fee-amount > * + * { margin-left: 4px; }
 .fee-actions { flex: 0 0 96px; max-width: 45%; min-width: 0; margin-left: 12px; }
-.fee-actions { --list-action-radius: 999px; --list-action-font-size: 13px; }
+.fee-actions { --list-action-radius: 999px; --list-action-font-size: var(--type-body-small-size, 13px); }
 .amount { min-width: 0; color: var(--color-brand); font-size: var(--type-section-title-size); font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (min-width: 720px) {
   .filter-frame { padding-top: 9px; padding-bottom: 14px; }

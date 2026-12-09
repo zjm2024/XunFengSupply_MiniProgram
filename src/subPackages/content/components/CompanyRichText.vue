@@ -49,10 +49,10 @@ onScopeDispose(() => { generation++ })
 .company-article .company-section { display: flex; align-items: flex-start; gap: 40px; min-width: 0; margin-bottom: 76px; }
 .company-article .company-section:last-child { margin-bottom: 0; }
 .company-article .company-section-title { width: 168px; flex: none; position: sticky; top: 20px; }
-.company-article .company-section-heading { margin: 0; padding-left: 16px; border-left: 2px solid #e33e43; color: #fff; font-size: 26px; line-height: 1.35; font-weight: 600; }
+.company-article .company-section-heading { margin: 0; padding-left: 16px; border-left: 2px solid #e33e43; color: #fff; font-size: calc(var(--type-heading-size, 24px) + 2px); line-height: 1.35; font-weight: 600; }
 .company-article .company-title-rule { width: 52px; height: 2px; margin: 18px 0 0 18px; background: #d7192d; }
 .company-article .company-section-body { flex: 1; width: 0; min-width: 0; }
-.company-article .at1 { margin: 0 0 12px; font-size: 20px; font-weight: 600; line-height: 1.5; color: #fff; }
+.company-article .at1 { margin: 0 0 12px; font-size: var(--type-page-title-size, 20px); font-weight: 600; line-height: 1.5; color: #fff; }
 .company-article .at2 { margin-bottom: 28px; color: #d0bec6; font-size: var(--type-body-size, 14px); line-height: 1.9; }
 .company-article .at5 { margin-top: 20px; }
 .company-article .at3 { display: block !important; }
@@ -64,7 +64,7 @@ onScopeDispose(() => { generation++ })
 .company-article .company-timeline-entry:last-child { border-left-color: transparent; padding-bottom: 0; }
 .company-article .company-timeline-dot { position: absolute; display: block; left: -5px; top: 9px; width: 9px; height: 9px; border-radius: 50%; background: #fff; box-shadow: 0 0 12px rgba(255,255,255,.28); }
 .company-article .company-timeline-inner { display: flex; align-items: flex-start; gap: 20px; min-width: 0; }
-.company-article .company-year { flex: none; width: 68px; margin: 0; color: #fff; font-size: 24px; font-weight: 400; line-height: 1.4; }
+.company-article .company-year { flex: none; width: 68px; margin: 0; color: #fff; font-size: var(--type-heading-size, 24px); font-weight: 400; line-height: 1.4; }
 .company-article .company-timeline-copy { flex: 1; min-width: 0; color: #d0bec6; line-height: 1.9; }
 .company-article .at7 { display: flex; flex-wrap: wrap; margin: 32px -10px 0; }
 .company-article .at7 .ls { width: 25%; min-width: 0; box-sizing: border-box; padding: 0 10px 28px; text-align: center; }
@@ -78,7 +78,7 @@ onScopeDispose(() => { generation++ })
   .company-article { padding: 32px 20px; }
   .company-article .company-section { flex-direction: column; gap: 26px; margin-bottom: 56px; }
   .company-article .company-section-title { position: static; width: 100%; }
-  .company-article .company-section-heading { font-size: 24px; }
+  .company-article .company-section-heading { font-size: var(--type-heading-size, 24px); }
   .company-article .company-section-body { width: 100%; }
   .company-article .at7 .ls { width: 33.333333%; }
 }

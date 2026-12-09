@@ -3,6 +3,7 @@ const { resolve, relative } = require('node:path')
 
 const issues = []
 let count = 0
+const fontsOnly = process.argv.includes('--fonts-only')
 /** 检查页面和共用样式是否绕过统一字体、图标尺寸入口。 */
 function scan(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -12,7 +13,11 @@ function scan(dir) {
     count++
     const source = readFileSync(file, 'utf8')
     const css = file.endsWith('.vue') ? [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n') : source
-    if (/font-size:\s*\d+(?:\.\d+)?(?:r?px)\b/.test(css)) issues.push(relative(process.cwd(), file) + ': font-size应使用语义token')
+    // 首页关于我们水印是装饰字形；只豁免该文件的精确选择器，不放过正文。
+    const readableCss = relative(resolve('src'), file).replaceAll('\\', '/') === 'pages/home/tabs/TabNews.vue'
+      ? css.replace(/\.about-banner-watermark\s*\{[^{}]*\}/g, '') : css
+    if (/font-size\s*:\s*\d+(?:\.\d+)?(?:r?px)\b/.test(readableCss)) issues.push(relative(process.cwd(), file) + ': font-size应使用语义token')
+    if (fontsOnly) continue
     for (const tag of source.matchAll(/<AppIcon\b[^>]*>/g)) {
       const size = tag[0].match(/\s:?size="(\d+)"/)
       if (size && ![14,16,18,20,24,28,40,48].includes(Number(size[1]))) issues.push(relative(process.cwd(), file) + ': 图标尺寸不在标准档位 ' + size[1])

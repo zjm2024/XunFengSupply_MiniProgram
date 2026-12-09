@@ -3,6 +3,8 @@
  */
 import { defineStore } from 'pinia'
 import storage from '../utils/storage.js'
+import { setLocale } from '../i18n/index.js'
+import { LANGUAGE_KEY } from './sessionKeys.js'
 import { runSessionCleanup, beginSessionRelease } from './sessionCleanup.js'
 
 export const DEALER_PERMISSIONS = Object.freeze({
@@ -122,6 +124,11 @@ export const useUserStore = defineStore('user', {
       if (this.tokenExpiresIn) storage.set('tokenExpiresIn', this.tokenExpiresIn)
 
       if (!info || typeof info !== 'object') return
+      // 登录、免登及启动恢复共用服务端偏好；旧接口省略时保留本机语言。
+      if (info.preferredLanguage === 'zh-CN' || info.preferredLanguage === 'en-US') {
+        storage.set(LANGUAGE_KEY, info.preferredLanguage)
+        setLocale(info.preferredLanguage)
+      }
       const accountId = info.customerId ?? info.adminUserId ?? this.userId
       const accountChanged = String(accountId) !== String(this.userId)
       this.userId = accountId

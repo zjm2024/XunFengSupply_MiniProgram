@@ -193,7 +193,7 @@ onBeforeUnmount(()=>{disposed=true;observer?.disconnect()})
   gap: 6px;
   min-width: 0;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--type-body-small-size, 13px);
   line-height: 1.4;
   color: var(--text-primary, #252a34);
   overflow-wrap: anywhere;
@@ -222,7 +222,7 @@ onBeforeUnmount(()=>{disposed=true;observer?.disconnect()})
     --quick-entry-icon-size: 56px;
     padding: 16px;
   }
-  .home-quick-entry { font-size: 14px; }
+  .home-quick-entry { font-size: var(--type-body-size, 14px); }
 }
 
 @supports not (aspect-ratio: 1 / 1) {

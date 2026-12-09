@@ -265,7 +265,7 @@ const stockText = computed(() => {
 
 .app-product-card__price {
   color: var(--color-brand, #d7192d);
-  font-size: 18px;
+  font-size: var(--type-section-title-size, 18px);
   font-weight: var(--font-weight-bold, 700);
   line-height: 22px;
   letter-spacing: -0.2px;

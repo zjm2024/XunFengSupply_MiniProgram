@@ -18,14 +18,14 @@
 }
 .app-brand-loading__text {
   color: #666;
-  font-size: 14px;
+  font-size: var(--type-body-size, 14px);
   line-height: 22px;
 }
 @keyframes brand-loading-reveal { to { opacity: 1; } }
 @media (min-width: 768px) {
   .app-brand-loading { min-height: 400px; gap: 16px; }
   .app-brand-loading__image { width: 180px; height: 174px; }
-  .app-brand-loading__text { font-size: 16px; line-height: 24px; }
+  .app-brand-loading__text { font-size: var(--type-card-title-size, 16px); line-height: 24px; }
 }
 
 /* #ifdef H5 */

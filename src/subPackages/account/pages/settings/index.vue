@@ -9,12 +9,6 @@
         <view class="settings-content">
           <AppListGroup :title="t('account.settings.general')">
             <AppListItem
-              :label="t('account.settings.language')"
-              icon="profile-language"
-              arrow-icon="profile-chevron-right"
-              @tap="goToLanguage"
-            />
-            <AppListItem
               :label="t('account.settings.clearCache')"
               icon="profile-clear-cache"
               arrow-icon="profile-chevron-right"
@@ -85,10 +79,6 @@ import { clearAppCache } from '@/shared/utils/cacheManager.js'
 import { openAppDialog } from '@/shared/composables/useAppDialog.js'
 
 const userStore = useUserStore()
-/** 前往既有语言页，不通过重启或重新创建当前页面切换语言。 */
-function goToLanguage() {
-  navigator.navigateTo(routes.account.language())
-}
 
 function goToProfile() {
   navigator.navigateTo(routes.account.profile())

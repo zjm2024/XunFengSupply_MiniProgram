@@ -50,8 +50,8 @@ watch(identity, () => { revision++; article.value = null; if (active && user.isL
 </script>
 <style scoped>
 .article-body { padding: 24px 20px; border-radius: 18px; background: var(--surface-card, #fff); }
-.article-title { display: block; font-size: 22px; font-weight: 700; line-height: 1.5; color: var(--text-primary, #22262C); overflow-wrap: anywhere; }
-.article-summary { display: block; margin-top: 12px; font-size: 14px; line-height: 1.7; color: var(--text-secondary, #777F8D); }
-.article-time { display: block; margin-top: 12px; font-size: 12px; color: var(--text-secondary, #87909F); }
+.article-title { display: block; font-size: var(--type-page-title-size, 20px); font-weight: 700; line-height: 1.5; color: var(--text-primary, #22262C); overflow-wrap: anywhere; }
+.article-summary { display: block; margin-top: 12px; font-size: var(--type-body-size, 14px); line-height: 1.7; color: var(--text-secondary, #777F8D); }
+.article-time { display: block; margin-top: 12px; font-size: var(--type-caption-size, 12px); color: var(--text-secondary, #87909F); }
 .article-text { min-width: 0; }
 </style>

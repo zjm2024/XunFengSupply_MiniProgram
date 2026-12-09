@@ -66,7 +66,7 @@ const statusDescription = computed(() => props.detail.order.orderStatus === 90 ?
 .card-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 10px; }
 .card-title { display: flex; align-items: center; gap: 8px; color: var(--type-title-color); font-size: var(--type-card-title-size, 16px); line-height: 24px; font-weight: var(--font-weight-semibold, 600); }
 .card-title::before { width: 3px; height: 16px; flex: 0 0 3px; border-radius: 2px; background: var(--color-brand, #D7192D); content: ''; }
-.address-card{display:flex;align-items:flex-start;gap:12px}.address-detail{flex:1;min-width:0}.contact-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:6px;font-size:14px}.name{font-weight:600}.phone,.address-text{color:var(--text-secondary,#737985)}.address-text{display:block;overflow-wrap:anywhere;font-size:13px;line-height:1.6}
+.address-card{display:flex;align-items:flex-start;gap:12px}.address-detail{flex:1;min-width:0}.contact-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:6px;font-size: var(--type-body-size, 14px)}.name{font-weight:600}.phone,.address-text{color:var(--text-secondary,#737985)}.address-text{display:block;overflow-wrap:anywhere;font-size: var(--type-body-small-size, 13px);line-height:1.6}
 .share-info-row { display: grid; grid-template-columns: minmax(72px, auto) minmax(0, 1fr); gap: 10px; padding: 8px 0; color: var(--type-secondary-color); font-size: var(--type-body-small-size, 13px); line-height: 1.55; }
 .share-info-row + .share-info-row { border-top: 1px solid var(--color-border, #EDF0F3); }
 .share-value { color: var(--type-body-color); overflow-wrap: anywhere; text-align: right; font-variant-numeric: tabular-nums; }
@@ -78,8 +78,8 @@ const statusDescription = computed(() => props.detail.order.orderStatus === 90 ?
   .detail-columns { grid-template-columns: minmax(0, 1fr) minmax(260px, .78fr); gap: 8px 10px; }
 }
 @media (max-width:1023px) { .detail-card { padding: 12px; } }
-:deep(.checkout-spu-name) { font-size:15px; line-height:1.4; }
-:deep(.checkout-spu-meta) { color:var(--text-secondary,#737985); font-size:13px; }
+:deep(.checkout-spu-name) { font-size: var(--type-label-size, 15px); line-height:1.4; }
+:deep(.checkout-spu-meta) { color:var(--text-secondary,#737985); font-size: var(--type-body-small-size, 13px); }
 :deep(.checkout-spu-total) { font-variant-numeric:tabular-nums; }
 
 /* Chrome 58 不支持 gap；仅为本页纵向卡片补充相邻间距。 */

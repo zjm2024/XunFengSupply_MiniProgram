@@ -244,6 +244,6 @@ function isClosedUnpricedAmount(item) { return item.workflowVersion === 2 && ite
 .after-sale-no { display: block; margin-top: 15px; overflow-wrap: anywhere; }
 .card-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; min-width: 0; }
 .amount-label { margin-right: 12px; flex-shrink: 0; }
-.refund-amount { min-width: 0; max-width: 65%; font-size: 18px; font-weight: 700; color: var(--text-primary, #22262C); }
+.refund-amount { min-width: 0; max-width: 65%; font-size: var(--type-money-size, 18px); font-weight: var(--font-weight-bold, 700); color: var(--text-primary, #22262C);  font-variant-numeric: tabular-nums; }
 .awaiting-price { color: #A36A20; font-size: var(--type-caption-size, 12px); }
 </style>

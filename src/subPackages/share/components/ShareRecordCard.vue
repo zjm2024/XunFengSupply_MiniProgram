@@ -25,14 +25,14 @@ function date(value) { return formatDateTime(value, 'YYYY-MM-DD HH:mm') }
 .share-record{--glass-card-background:#fff;--glass-card-shadow:none;--glass-card-blur:none;background:var(--surface-card-solid,#fff);border-radius:16px;overflow:hidden;min-width:0}
 .record-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 16px 0}
 .record-identify{flex:1;min-width:0}
-.record-title{display:block;color:var(--text-primary,#1b1c20);font-size:16px;font-weight:600;line-height:24px;overflow-wrap:anywhere}
-.record-created{display:block;margin-top:4px;color:var(--text-tertiary,#969aa3);font-size:12px;line-height:18px;font-variant-numeric:tabular-nums}
+.record-title{display:block;color:var(--text-primary,#1b1c20);font-size: var(--type-card-title-size, 16px);font-weight:600;line-height:24px;overflow-wrap:anywhere}
+.record-created{display:block;margin-top:4px;color:var(--text-tertiary,#969aa3);font-size: var(--type-caption-size, 12px);line-height:18px;font-variant-numeric:tabular-nums}
 .record-fields{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 16px;padding:16px}
 .field-label,.field-value{display:block}
-.field-label{color:var(--text-tertiary,#969aa3);font-size:12px;line-height:18px}
-.field-value{margin-top:3px;color:var(--text-primary,#1b1c20);font-size:14px;line-height:22px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.field-label{color:var(--text-tertiary,#969aa3);font-size: var(--type-caption-size, 12px);line-height:18px}
+.field-value{margin-top:3px;color:var(--text-primary,#1b1c20);font-size: var(--type-body-size, 14px);line-height:22px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .record-visits{text-align:right;min-width:56px}
-.record-visits .field-value{font-size:18px;font-weight:600;line-height:22px}
+.record-visits .field-value{font-size: var(--type-section-title-size, 18px);font-weight:600;line-height:22px}
 .record-visits.active .field-value{color:var(--primary-color,#d7192d)}
 .record-order{grid-column:1 / -1}
 .record-actions{margin:0 16px;padding:14px 0 16px;border-top:1px solid var(--divider-color,#eef0f3)}

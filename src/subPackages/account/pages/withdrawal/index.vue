@@ -236,8 +236,8 @@ function displayDate(value) { return formatDateTime(value, 'YYYY-MM-DD HH:mm') |
 .payee-picker::after, .record-toggle::after { border: 0; }
 .picker-copy { display: grid; flex: 1; min-width: 0; gap: 3px; color: var(--type-body-color, #1b1c20); font-size: var(--type-body-size, 14px); overflow-wrap: anywhere; }
 .amount-field { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; }
-.amount-field input { flex: 1; min-width: 0; height: 44px; font-size: 22px; font-weight: 650; }
-.amount-prefix { font-size: 19px; font-weight: 650; }
+.amount-field input { flex: 1; min-width: 0; height: 44px; font-size: var(--type-money-total-size, 24px); font-weight: var(--font-weight-bold, 700);  font-variant-numeric: tabular-nums; }
+.amount-prefix { font-size: var(--type-money-total-size, 24px); font-weight: var(--font-weight-bold, 700);  font-variant-numeric: tabular-nums; }
 .available-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
 .available-value { font-size: var(--type-body-size, 14px); }
 .apply-panel > :last-child { margin-top: 5px; }
@@ -247,14 +247,14 @@ function displayDate(value) { return formatDateTime(value, 'YYYY-MM-DD HH:mm') |
 .withdrawal-record + .withdrawal-record { border-top: 1px solid var(--border-color, #eceef1); }
 .record-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 67px; margin: 0; padding: 10px 0; text-align: left; background: transparent; line-height: 1.45; }
 .record-copy { display: grid; min-width: 0; flex: 1; gap: 3px; }
-.record-amount { font-size: 18px; }
+.record-amount { font-size: var(--type-money-size, 18px); font-weight: var(--font-weight-bold, 700); font-variant-numeric: tabular-nums; }
 .record-status { display: flex; flex: none; align-items: center; gap: 6px; }
 .record-detail { display: grid; gap: 10px; margin-bottom: 12px; padding: 12px; border-radius: var(--radius-control, 10px); background: var(--surface-page, #f4f5f8); }
-.record-detail .detail-line { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 8px; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.record-detail .detail-line { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 8px; font-size: var(--type-body-size, 14px); line-height: 1.45; overflow-wrap: anywhere; }
 .detail-line > text:first-child { color: var(--type-secondary-color, #62666f); }
 .detail-line > text:last-child { text-align: right; }
 @media (max-width: 355px) {
   .record-status { gap: 3px; }
-  .amount-field input { font-size: 20px; }
+
 }
 </style>

@@ -28,17 +28,15 @@
             </view>
 
             <view class="recharge-form">
-              <text class="form-label">{{ t('account.recharge.amount') }}</text>
-              <view class="amount-input-wrap">
-                <text class="amount-prefix">¥</text>
-                <input :placeholder-style="$inputPlaceholderStyle"
+              <view class="recharge-section-title"><view class="section-marker" /><text class="form-label">{{ t('account.recharge.amount') }}</text></view>
+              <view class="amount-input-wrap">                <input :placeholder-style="$inputPlaceholderStyle"
                   v-model="rechargeAmount"
                   class="amount-input"
                   type="digit"
                   :placeholder="t('account.recharge.amountPlaceholder')"
                   placeholder-class="amount-placeholder"
 
-                  :disabled="submitting"
+                  :disabled="rechargeLocked"
                   @input="handleAmountChanged"
                 />
               </view>
@@ -48,40 +46,45 @@
                   :key="amount"
                   class="quick-amount"
                   :class="{ active: rechargeAmount === String(amount) }"
-                  :disabled="submitting"
+                  :disabled="rechargeLocked"
                   @tap="selectQuickAmount(amount)"
-                >¥{{ amount.toLocaleString('zh-CN') }}</button>
+                >{{ amount.toLocaleString('zh-CN') }}</button>
               </view>
             </view>
-            <view class="channel-picker">
-              <view
+            <view class="channel-section">
+              <view class="recharge-section-title"><view class="section-marker" /><text class="form-label">{{ t('account.recharge.paymentMethod') }}</text></view>
+              <view class="channel-picker" role="radiogroup" :aria-label="t('account.recharge.paymentMethod')">
+              <button
                 v-for="channel in visiblePaymentChannels"
                 :key="channel.key"
                 class="channel-card"
                 :class="{ selected: selectedChannel === channel.key, disabled: channel.disabled }"
+                role="radio"
+                :aria-checked="selectedChannel === channel.key && !channel.disabled"
+                :disabled="rechargeLocked || channel.disabled"
                 hover-class="channel-card--pressed"
                 @tap="selectPaymentChannel(channel)"
               >
                 <view class="channel-icon" :style="{ color: channel.color }"><AppIcon :name="channel.icon" :size="24" :color="channel.color" :use-original-color="channel.useOriginalColor" /></view>
                 <view class="channel-copy">
                   <view class="channel-title-row">
-                    <text class="channel-title">{{ channel.title }}</text>
+                    <text class="channel-title">{{ channel.title }}{{ channel.disabled ? ' · ' + t('account.recharge.channelUnavailable') : '' }}</text>
                   </view>
                 </view>
-                <view v-if="!channel.disabled" class="channel-check">{{ selectedChannel === channel.key ? '✓' : '' }}</view>
-              </view>
+                <view class="channel-check" :class="{ 'is-selected': selectedChannel === channel.key && !channel.disabled }"><view v-if="selectedChannel === channel.key && !channel.disabled" class="channel-check-dot" /></view>
+              </button>
             </view>
-            <AppButton block :loading="submitting" :disabled="submitting" @tap="startRecharge">
-              <AppIcon :name="selectedPaymentChannel.icon" :size="18" color="#FFFFFF" />
+            </view>
+            <AppButton class="recharge-submit" block :loading="submitting" :disabled="rechargeLocked || !visiblePaymentChannels.some(channel => !channel.disabled)" @tap="startRecharge">
               <text>{{ rechargeButtonText }}</text>
             </AppButton>
-            <view class="service-note"><AppIcon name="info" :size="15" /><text>{{ paymentSupportHint }}</text></view>
+            <view v-if="paymentSupportHint" class="service-note"><AppIcon name="info" :size="15" /><text>{{ paymentSupportHint }}</text></view>
           </view>
         </view>
       </AppContent>
     </template>
     <template #overlay>
-      <ConfirmPopup v-model="nativeQrVisible" :title="t('account.recharge.qrTitle')" :show-cancel="false" :show-confirm="false">
+      <ConfirmPopup v-model="nativeQrVisible" :title="t(pendingRequestChannel === 'abc_cashier' ? 'account.recharge.abcQrTitle' : 'account.recharge.qrTitle')" :show-cancel="false" :show-confirm="false">
         <view class="native-qr-content">
           <text class="finance-meta">{{ t('account.recharge.amount') }}</text>
           <AmountText class="native-qr-amount" :text="money(nativeQrAmount)" />
@@ -95,14 +98,14 @@
         <text class="native-qr-result-title">{{ t('account.recharge.closedTitle') }}</text>
         <text class="native-qr-result-hint">{{ t('account.recharge.closedHint') }}</text>
       </view>
-      <text v-else class="native-qr-hint">{{ t(nativeQrExpired ? 'account.recharge.qrExpired' : 'account.recharge.qrHint') }}</text>
+      <text v-else class="native-qr-hint">{{ t(nativeQrExpired ? 'account.recharge.qrExpired' : pendingRequestChannel === 'abc_cashier' ? 'account.recharge.abcQrHint' : 'account.recharge.qrHint') }}</text>
       <text v-if="nativeQrCountdown && ![2, 3, 4].includes(nativeQrStatus)" class="native-qr-hint">{{ t('account.recharge.qrRemaining', { time: nativeQrCountdown }) }}</text>
       <view v-if="![2, 3, 4].includes(nativeQrStatus) && !nativeQrExpired" class="native-qr-code">
         <view v-for="(row, rowIndex) in nativeQrMatrix" :key="rowIndex" class="native-qr-row">
           <view v-for="(dark, columnIndex) in row" :key="columnIndex" class="native-qr-cell" :class="{ dark }" />
         </view>
       </view>
-      <AppButton v-if="![2, 3, 4].includes(nativeQrStatus) && !nativeQrExpired" block variant="secondary" @tap="copyNativeQrLink">{{ t('account.recharge.qrCopyLink') }}</AppButton>
+      <AppButton v-if="pendingRequestChannel !== 'abc_cashier' && ![2, 3, 4].includes(nativeQrStatus) && !nativeQrExpired" block variant="secondary" @tap="copyNativeQrLink">{{ t('account.recharge.qrCopyLink') }}</AppButton>
       <AppButton v-if="![2, 3, 4].includes(nativeQrStatus)" block :loading="checkingRecharge" :disabled="checkingRecharge" @tap="checkRechargeResult()">{{ t(checkingRecharge ? 'account.recharge.checking' : 'account.recharge.checkPaid') }}</AppButton>
       <AppButton block variant="ghost" @tap="closeNativeQr">{{ t('account.recharge.qrClose') }}</AppButton>
 
@@ -127,7 +130,8 @@ import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppContent from '@/shared/ui/AppContent/AppContent.vue'
 import AppIcon from '@/shared/ui/AppIcon/AppIcon.vue'
-import { createAppRecharge, createNativeRecharge, getRechargeStatus, getDealerFinanceContext } from '@/shared/api/dealerFinance.js'
+import { ensureBankWeChatAvailable, requestBankWeChatPayment } from '../../model/bankAppPayment.js'
+import { createAppRecharge, getRechargeStatus, getDealerFinanceContext, getRechargeChannels } from '@/shared/api/dealerFinance.js'
 import { useUserStore } from '@/shared/session/userStore.js'
 import { navigator } from '@/app/navigation/navigator.js'
 import { routes } from '@/app/config/routes.js'
@@ -136,24 +140,26 @@ import { createQrMatrix } from '@/shared/utils/qrMatrix.js'
 import { createRechargeRealtime } from '@/subPackages/account/services/rechargeRealtime.js'
 import { registerSessionCleanup, unregisterSessionCleanup } from '@/shared/session/sessionCleanup.js'
 
+const uniPlatform = uni.getSystemInfoSync().uniPlatform
 const userStore = useUserStore()
 const finance = ref(userStore.financeContext)
-const quickAmounts = Object.freeze([100, 500, 1000, 2000])
+const quickAmounts = Object.freeze([100, 500, 1000, 2000, 5000, 10000])
+const bankWeChatChannel = uniPlatform === 'app' ? 'abc_wechat_app' : 'abc_wechat_native'
 const paymentChannels = Object.freeze([
-  { key: 'wechat', /** 渠道名称按当前语言显示。 */ get title() { return t('account.recharge.wechat') }, icon: 'pay-wechat', color: '#1AAD19', provider: 'wxpay', useOriginalColor: true, /** 渠道说明按当前语言显示。 */ get description() { return t('account.recharge.wechatHint') } },
-  { key: 'wechat_native', /** 渠道名称按当前语言显示。 */ get title() { return t('account.recharge.wechatNative') }, icon: 'pay-wechat', color: '#1AAD19', useOriginalColor: true, native: true, /** 渠道说明按当前语言显示。 */ get description() { return t('account.recharge.wechatNativeHint') } },
-  { key: 'alipay', /** 渠道名称按当前语言显示。 */ get title() { return t('account.recharge.alipay') }, icon: 'pay-alipay', color: '#1677FF', provider: 'alipay', useOriginalColor: true, /** 渠道说明按当前语言显示。 */ get description() { return t('account.recharge.alipayHint') } },
-  { key: 'abc_cashier', /** 渠道名称按当前语言显示。 */ get title() { return t('account.recharge.bank') }, icon: 'bank', color: '#8A9098', provider: null, useOriginalColor: false, disabled: true, /** 渠道说明按当前语言显示。 */ get description() { return t('account.recharge.bankHint') } },
+  { key: bankWeChatChannel, get title() { return t('account.recharge.wechat') }, icon: 'pay-wechat', color: '#1AAD19', provider: 'wxpay', useOriginalColor: true, native: uniPlatform !== 'app' },
+  { key: 'abc_alipay', get title() { return t('account.recharge.alipay') }, icon: 'pay-alipay', color: '#1677FF', useOriginalColor: true, disabled: true },
 ])
-// 汇报演示只展示微信网页扫码入口，保留其余渠道实现以便后续恢复。
-const visiblePaymentChannels = computed(() => paymentChannels.filter(channel => channel.key === 'wechat_native'))
+const enabledRechargeChannels = ref([])
+const visiblePaymentChannels = computed(() => paymentChannels.map(channel => ({ ...channel, disabled: channel.disabled || !enabledRechargeChannels.value.includes(channel.key) })))
 const rechargeAmount = ref('')
 const submitting = ref(false)
-const selectedChannel = ref('wechat_native')
+const confirmingRecharge = ref(false)
+const rechargeLocked = computed(() => submitting.value || confirmingRecharge.value)
+const selectedChannel = ref(bankWeChatChannel)
 const availableProviders = ref(null)
 const pendingClientRequestId = ref('')
 const pendingRequestAmount = ref('')
-const pendingRequestChannel = ref('wechat')
+const pendingRequestChannel = ref(bankWeChatChannel)
 const pendingOrderId = ref(null)
 const pendingRechargeStorageKey = 'finance:pending-app-recharge'
 const rechargeOrderId = ref(null)
@@ -224,9 +230,10 @@ watch(() => [userStore.token, userStore.userId], ([token, userId], previous) => 
 
 const selectedPaymentChannel = computed(() => paymentChannels.find(item => item.key === selectedChannel.value) || paymentChannels[0])
 const rechargeButtonText = computed(() => submitting.value
-  ? t('account.recharge.starting', { channel: selectedPaymentChannel.value.title })
-  : t('account.recharge.start', { channel: selectedPaymentChannel.value.title }))
+  ? t('account.recharge.starting')
+  : t('account.recharge.start'))
 const paymentSupportHint = computed(() => {
+  if (!enabledRechargeChannels.value.includes(selectedPaymentChannel.value.key)) return t('account.recharge.unavailableTitle', { channel: selectedPaymentChannel.value.title })
   if (selectedPaymentChannel.value.native) return t('account.recharge.wechatNativeHint')
   if (availableProviders.value && !availableProviders.value[selectedChannel.value]) {
     return t('account.recharge.unsupportedHint', { channel: selectedPaymentChannel.value.title })
@@ -245,7 +252,7 @@ onLoad((options = {}) => {
     if (Number(options.amount) > 0) rechargeAmount.value = Number(options.amount).toFixed(2)
   }
   if (visiblePaymentChannels.value.some(item => item.key === options.channel && !item.disabled)) selectedChannel.value = options.channel
-  else selectedChannel.value = 'wechat_native'
+  else selectedChannel.value = bankWeChatChannel
 })
 
 /** 继续订单收银台，扣款仍需用户确认并由后端重新检查订单状态。 */
@@ -260,12 +267,29 @@ onShow(() => {
   if (successNoticePending) announceRechargeSuccess()
   loadFinance()
   restorePendingRequest()
+  loadRechargeChannels()
   checkPaymentAvailability()
   if (pendingRechargeNo.value) checkRechargeResult({ silent: true })
   syncRechargeRealtime()
 })
 onHide(() => { stopNativeQrClock(); pageVisible = false; rechargeRealtime.stop() })
 onUnload(() => { stopNativeQrClock(); pageVisible = false; rechargeRealtime.stop() })
+
+let channelGeneration = 0
+async function loadRechargeChannels() {
+  const current = ++channelGeneration
+  const identity = JSON.stringify([userStore.userId, userStore.dealerId, userStore.token])
+  try {
+    const channels = (await getRechargeChannels()).filter(channel => ['abc_wechat_app', 'abc_wechat_native'].includes(channel))
+    if (!pageVisible || current !== channelGeneration || identity !== JSON.stringify([userStore.userId, userStore.dealerId, userStore.token])) return
+    enabledRechargeChannels.value = channels
+    if (!channels.includes(selectedChannel.value)) selectedChannel.value = bankWeChatChannel
+  } catch {
+    // 失败响应也只属于发起它的页面代际和账号，不能清空后来已确认的渠道。
+    if (!pageVisible || current !== channelGeneration || identity !== JSON.stringify([userStore.userId, userStore.dealerId, userStore.token])) return
+    enabledRechargeChannels.value = []
+  }
+}
 
 async function loadFinance() {
   try {
@@ -304,23 +328,23 @@ function restorePendingRequest() {
 
 /** 检查当前 App 安装包是否编入各支付能力；H5 和未配置包不允许伪装可支付。 */
 function checkPaymentAvailability() {
-  if (typeof plus === 'undefined') {
-    availableProviders.value = { wechat: false, wechat_native: true, alipay: false }
+  if (uniPlatform !== 'app') {
+    availableProviders.value = { abc_wechat_app: false, abc_wechat_native: true }
     return
   }
   uni.getProvider({
     service: 'payment',
     success: result => {
       const providers = Array.isArray(result.provider) ? result.provider : []
-      availableProviders.value = { wechat: providers.includes('wxpay'), wechat_native: true, alipay: providers.includes('alipay') }
+      availableProviders.value = { abc_wechat_app: providers.includes('wxpay'), abc_wechat_native: true }
     },
-    fail: () => { availableProviders.value = { wechat: false, wechat_native: true, alipay: false } },
+    fail: () => { availableProviders.value = { abc_wechat_app: false, abc_wechat_native: true } },
   })
 }
 
 /** 选择支付渠道；银行收银台等未启用渠道只展示规划状态，不发起请求。 */
 function selectPaymentChannel(channel) {
-  if (channel.disabled || submitting.value || !visiblePaymentChannels.value.some(item => item.key === channel.key)) return
+  if (channel.disabled || rechargeLocked.value || !visiblePaymentChannels.value.some(item => item.key === channel.key && !item.disabled)) return
   if (selectedChannel.value !== channel.key) clearPendingRequest()
   selectedChannel.value = channel.key
 }
@@ -332,6 +356,7 @@ function handleAmountChanged() {
 
 /** 使用快捷金额并执行与手动输入相同的幂等键保护。 */
 function selectQuickAmount(amount) {
+  if (rechargeLocked.value) return
   rechargeAmount.value = String(amount)
   handleAmountChanged()
 }
@@ -442,55 +467,55 @@ function checkRechargeResult({ silent = false, afterCurrent = false } = {}) {
   return rechargeCheckPromise
 }
 
-/** 校验并解析后端生成的 APP 微信支付参数，拒绝客户端自行拼装签名数据。 */
-function parseWeChatPayOrderInfo(clientPayload) {
-  let payload = clientPayload
-  if (typeof payload === 'string') {
-    try {
-      payload = JSON.parse(payload)
-    } catch (_) {
-      throw new Error(t('account.recharge.wechatFormat'))
-    }
-  }
-  const requiredKeys = ['appid', 'partnerid', 'prepayid', 'package', 'noncestr', 'timestamp', 'sign']
-  if (!payload || typeof payload !== 'object' || requiredKeys.some(key => !payload[key])) {
-    throw new Error(t('account.recharge.wechatMissing'))
-  }
-  return payload
-}
-
-/** 封装原生调起；成功只表示客户端流程返回成功，不代表服务端已经入账。 */
-function requestPayment(channel, orderInfo) {
-  return new Promise((resolve, reject) => {
-    uni.requestPayment({ provider: channel === 'alipay' ? 'alipay' : 'wxpay', orderInfo, success: resolve, fail: reject })
-  })
-}
-
 /** 发起选定渠道 APP 充值，所有终态均以服务端回调或查单处理后的充值记录为准。 */
 async function startRecharge() {
-  if (submitting.value) return
-  const channel = selectedPaymentChannel.value
-  if (channel.disabled) return
-  if (!channel.native && availableProviders.value?.[channel.key] !== true) {
-    await openAppDialog({ title: t('account.recharge.unavailableTitle', { channel: channel.title }), description: t('account.recharge.unavailableContent', { channel: channel.title }), showCancel: false, confirmText: t('common.confirm') })
-    return
-  }
+  if (rechargeLocked.value) return
+  const channel = { ...selectedPaymentChannel.value }
+  const channelIsAvailable = () => visiblePaymentChannels.value.some(item => item.key === channel.key && !item.disabled)
+  if (!channelIsAvailable()) return
   const amount = rechargeAmount.value.trim()
   if (!/^\d+(?:\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) {
     uni.showToast({ title: t('account.recharge.amountInvalid'), icon: 'none' })
     return
   }
-
-  submitting.value = true
+  const identity = JSON.stringify([userStore.token, userStore.userId, userStore.dealerId])
+  const fundAccountCode = rechargeAccountCode.value || finance.value.currentAccount?.fundAccountCode || null
+  const context = JSON.stringify([rechargeOrderId.value, rechargeCheckoutBatchId.value, fundAccountCode])
+  const isCurrent = () => pageVisible && identity === JSON.stringify([userStore.token, userStore.userId, userStore.dealerId])
+    && context === JSON.stringify([rechargeOrderId.value, rechargeCheckoutBatchId.value,
+      rechargeAccountCode.value || finance.value.currentAccount?.fundAccountCode || null])
+  // 确认期间锁定重复操作；只提交用户看到并确认的金额、渠道和账户快照。
+  confirmingRecharge.value = true
   try {
-    const createRecharge = channel.native ? createNativeRecharge : createAppRecharge
+    const confirmed = await openAppDialog({
+      title: t('account.recharge.confirmTitle'),
+      description: t('account.recharge.confirmDescription', { amount: money(amount), channel: channel.title }),
+      confirmText: t('account.recharge.confirmAction'), cancelText: t('common.cancel'),
+    })
+    if (!confirmed || !isCurrent() || !channelIsAvailable()
+      || rechargeAmount.value.trim() !== amount || selectedChannel.value !== channel.key) return
+    submitting.value = true
+  } finally {
+    confirmingRecharge.value = false
+  }
+  try {
+    if (!channel.native) {
+      try { await ensureBankWeChatAvailable(t('account.recharge.unavailableContent', { channel: channel.title })) }
+      catch {
+        if (isCurrent()) await openAppDialog({ title: t('account.recharge.unavailableTitle', { channel: channel.title }), description: t('account.recharge.unavailableContent', { channel: channel.title }), showCancel: false, confirmText: t('common.confirm') })
+        return
+      }
+    }
+    if (!isCurrent() || !channelIsAvailable()) return
+    const createRecharge = createAppRecharge
     const response = await createRecharge({
       channel: channel.key,
       amount: Number(amount),
       clientRequestId: ensureClientRequestId(amount, channel.key),
-      fundAccountCode: rechargeAccountCode.value || finance.value.currentAccount?.fundAccountCode || null,
+      fundAccountCode,
        // 订单页进入充值只用于支付完成后的本地回跳，不传给充值接口或 ERP。
     })
+    if (!isCurrent()) return
     rememberRecharge(response)
     if ([3, 4].includes(response.status)) {
       clearPendingRequest()
@@ -510,16 +535,18 @@ async function startRecharge() {
       return
     }
 
-    const orderInfo = channel.key === 'wechat'
-      ? parseWeChatPayOrderInfo(response.clientPayload)
-      : response.clientPayload
-    if (typeof orderInfo !== 'string' && channel.key === 'alipay') throw new Error(t('account.recharge.alipayFormat'))
-    await requestPayment(channel.key, orderInfo)
+    await requestBankWeChatPayment(response.clientPayload, {
+      invalidMessage: t('account.recharge.wechatFormat'),
+      unavailableMessage: t('account.recharge.unavailableContent', { channel: channel.title }),
+      isCurrent,
+    })
+    if (!isCurrent()) return
     if (response.rechargeNo && lastFinalRecharge.value?.rechargeNo === response.rechargeNo) return
     const confirmedStatus = await checkRechargeResult({ silent: true })
     if ([2, 3, 4].includes(confirmedStatus)) return
     await showPaymentResultPending(t('account.recharge.requested', { channel: channel.title }))
   } catch (error) {
+    if (!isCurrent()) return
     const message = String(error?.errMsg || error?.message || '')
     if (/cancel/i.test(message)) {
       uni.showToast({ title: t('account.recharge.cancelled', { channel: channel.title }), icon: 'none' })
@@ -528,7 +555,7 @@ async function startRecharge() {
     }
   } finally {
     submitting.value = false
-    await loadFinance()
+    if (isCurrent()) await loadFinance()
   }
 }
 
@@ -603,27 +630,35 @@ function goToRecords() { navigator.navigateTo(routes.account.rechargeRecords()) 
 .section-head > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .records-entry { justify-self: end; min-width: 0; }
 .records-entry :deep(.app-button) { margin: 0; gap: 4px; }
-.section-title, .form-label { font-size: var(--type-card-title-size, 16px); font-weight: 650; line-height: 1.4; }
+.section-title, .form-label { font-size: var(--type-card-title-size, 16px); font-weight: var(--font-weight-semibold, 600); line-height: 1.4; }
 .section-desc, .service-note { color: var(--type-secondary-color, #62666f); font-size: var(--type-body-small-size, 13px); line-height: 1.55; overflow-wrap: anywhere; }
 .recharge-form { margin-top: 24px; }
 .amount-input-wrap { display: flex; min-height: 60px; align-items: center; gap: 9px; margin-top: 8px; padding: 0 12px; border-radius: var(--radius-control, 10px); background: var(--surface-page, #f4f5f8); }
 .amount-input-wrap:focus-within { outline: 2px solid var(--color-brand, #d7192d); outline-offset: -2px; }
-.amount-prefix { font-size: 22px; font-weight: 650; }
-.amount-input { flex: 1; min-width: 0; height: 52px; font-size: 24px; font-weight: 650; }
-.amount-placeholder { font-size: var(--input-placeholder-size, 13px); font-weight: 400; }
-.quick-amounts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-.quick-amount { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 44px; margin: 0; padding: 5px; border: 1px solid transparent; border-radius: var(--radius-control, 10px); color: var(--type-body-color, #1b1c20); background: var(--surface-page, #f4f5f8); font-size: 14px; line-height: 1.35; font-weight: 600; }
-.quick-amount.active { border-color: #d7192d; color: #ad1024; background: #f4f5f8; }
+.amount-input { flex: 1; min-width: 0; height: 52px; font-size: var(--type-page-title-size, 20px); font-weight: var(--font-weight-semibold, 600); font-variant-numeric: tabular-nums; }
+.amount-placeholder { font-size: var(--type-body-size, 14px); font-weight: 400; }
+.quick-amounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.quick-amount { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 52px; margin: 0; padding: 6px; border: 1px solid transparent; border-radius: var(--radius-control, 10px); color: var(--type-body-color, #1b1c20); background: var(--surface-page, #f4f5f8); font-size: var(--type-card-title-size, 16px); line-height: 1.35; font-weight: var(--font-weight-medium, 500); font-variant-numeric: tabular-nums; }
+.quick-amount.active { border-color: var(--color-brand, #d7192d); color: var(--color-brand, #d7192d); background: var(--color-brand-light, #fff1f2); }
 .quick-amount::after { border: 0; }
-.channel-picker { display: grid; gap: 8px; margin: 24px 0; }
-.channel-card { display: flex; min-height: 48px; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-control, 10px); background: var(--surface-page, #f4f5f8); font-size: 14px; line-height: 1.45; }
+.channel-section { margin: 28px 0 30px; }
+.channel-picker { display: grid; gap: 10px; margin-top: 14px; }
+.channel-card { display: flex; width: 100%; min-height: 64px; margin: 0; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-radius: var(--radius-card, 14px); background: var(--surface-page, #f4f5f8); color: var(--type-body-color, #1b1c20); font-size: var(--type-body-size, 14px); font-weight: var(--font-weight-medium, 500); line-height: 1.45; text-align: left; }
+.channel-card::after { border: 0; }
+.channel-card.disabled { opacity: .55; }
 .channel-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .channel-icon, .channel-check { flex: none; }
-.channel-check { color: #ad1024; font-weight: 700; }
+.channel-check { display: flex; width: 20px; height: 20px; box-sizing: border-box; align-items: center; justify-content: center; border: 1.5px solid var(--type-tertiary-color, #a5a9b2); border-radius: 50%; }
+.channel-check.is-selected { border-color: var(--color-brand, #d7192d); }
+.channel-check-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--color-brand, #d7192d); }
 .channel-card--pressed { opacity: .8; }
 .service-note { display: flex; align-items: flex-start; gap: 6px; margin-top: 12px; }
 .service-note > :first-child { flex: none; margin-top: 2px; }
-@media (min-width: 420px) { .quick-amounts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.recharge-section-title { display: flex; align-items: center; gap: 10px; }
+.section-marker { width: 4px; height: 18px; flex: none; border-radius: 3px; background: var(--color-brand, #d7192d); }
+.recharge-section-title .form-label { font-size: var(--type-card-title-size, 16px); font-weight: var(--font-weight-semibold, 600); }
+.recharge-submit { min-height: 50px; }
+.quick-amount:disabled { opacity: .55; }
 @media (min-width: 700px) { .service-card { padding: 22px; } }
 .native-qr-number { margin-top: 4px; color: #9499A2; font-size: var(--type-caption-size, 12px); line-height: 18px; }
 .native-qr-hint { display: block; margin-top: 14px; color: #6F7680; font-size: var(--type-caption-size, 12px); line-height: 18px; }
@@ -631,7 +666,7 @@ function goToRecords() { navigator.navigateTo(routes.account.rechargeRecords()) 
 .native-qr-row { display: flex; min-height: 0; flex: 1; }
 .native-qr-cell { min-width: 0; min-height: 0; flex: 1; background: #FFF; }
 .native-qr-cell.dark { background: #14171C; }
-.native-qr-amount { font-size: var(--type-heading-size, 24px); font-weight: 700; }
+.native-qr-amount { font-size: var(--type-money-total-size, 24px); font-weight: var(--font-weight-bold, 700); font-variant-numeric: tabular-nums; }
 .native-qr-content { display: grid; gap: 12px; min-width: 0; }
 .native-qr-number { display: block; overflow-wrap: anywhere; }
 .native-qr-result { display: flex; align-items: center; flex-direction: column; padding: 28px 6px; text-align: center; }

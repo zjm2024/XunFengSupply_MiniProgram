@@ -124,15 +124,15 @@ async function openNewsList() {
 .about-banner-copy { position: relative; width: calc(100% - 164px); max-width: 500px; }
 .about-banner-eyebrow { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; }
 .about-banner-accent { width: 4px; height: 4px; flex: none; border-radius: 50%; background: var(--color-brand, #d7192d); }
-.about-banner-kicker { color: #a4a7ad; font-size: 10px; line-height: 1.4; letter-spacing: 1.8px; }
-.about-banner-title { display: block; font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-size: 30px; font-weight: 900; letter-spacing: -.7px; line-height: 1.1; }
-.about-banner-description { display: block; margin-top: 8px; font-size: 12px; line-height: 1.6; color: #b8bbc1; }
-.about-banner-button { position: absolute; right: 24px; bottom: 22px; display: flex; align-items: center; gap: 10px; min-height: 28px; color: #eeeff1; font-size: 12px; letter-spacing: .4px; }
-.about-banner-arrow { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, .25); border-radius: 50%; font-size: 17px; font-weight: 400; line-height: 1; }
+.about-banner-kicker { color: #a4a7ad; font-size: var(--type-caption-size, 12px); line-height: 1.4; letter-spacing: 1.8px; }
+.about-banner-title { display: block; font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-size: var(--type-display-size, 28px); font-weight: 900; letter-spacing: -.7px; line-height: 1.1; }
+.about-banner-description { display: block; margin-top: 8px; font-size: var(--type-caption-size, 12px); line-height: 1.6; color: #b8bbc1; }
+.about-banner-button { position: absolute; right: 24px; bottom: 22px; display: flex; align-items: center; gap: 10px; min-height: 28px; color: #eeeff1; font-size: var(--type-caption-size, 12px); letter-spacing: .4px; }
+.about-banner-arrow { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, .25); border-radius: 50%; font-size: var(--type-header-title-size, 17px); font-weight: 400; line-height: 1; }
 @media screen and (max-width: 599px) {
   .about-banner { min-height: 160px; padding: 18px 24px; }
   .about-banner-copy { width: 100%; max-width: none; padding-bottom: 36px; }
-  .about-banner-title { font-size: 28px; }
+  .about-banner-title { font-size: var(--type-display-size, 28px); }
   .about-banner-watermark { top: 38px; right: -24px; font-size: 84px; }
   .about-banner-button { bottom: 16px; }
 }
