@@ -31,6 +31,36 @@ const DISPATCH_URL = import.meta.env.VITE_DISPATCH_URL || ''
 /** 默认超时时间(ms) */
 const DEFAULT_TIMEOUT = 30000
 
+// 仅显式诊断构建启用；记录一次物理HTTP尝试，不输出身份、参数、URL或响应正文。
+const REQUEST_DIAGNOSTICS = import.meta.env.VITE_REQUEST_DIAGNOSTICS === 'true'
+let diagnosticSequence = 0, diagnosticActive = 0
+function beginRequestDiagnostic(data) {
+  if (!REQUEST_DIAGNOSTICS) return () => {}
+  const sequence = ++diagnosticSequence, startedAt = Date.now(), activeAtStart = ++diagnosticActive
+  let page = ''
+  try {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : []
+    const route = String(pages[pages.length - 1]?.route || '').split(/[?#]/)[0]
+    if (/^[A-Za-z0-9/_-]{1,160}$/.test(route)) page = route
+  } catch { /* 非页面请求仍记录业务方法。 */ }
+  let completed = false
+  return response => {
+    if (completed) return
+    completed = true
+    diagnosticActive--
+    try {
+      console.info('[request-diagnostics]', JSON.stringify({
+        sequence, page, startedAt, elapsedMs: Math.max(0, Date.now() - startedAt),
+        module: String(data?.module || ''), class: String(data?.class || ''), method: String(data?.method || ''),
+        activeAtStart, activeAfterCompletion: diagnosticActive,
+        httpStatus: Number(response?.statusCode || 0),
+        traceId: typeof response?.data?.traceId === 'string' && /^[A-Za-z0-9:_-]{1,128}$/.test(response.data.traceId) ? response.data.traceId : null,
+        businessCode: typeof response?.data?.code === 'number' ? response.data.code : null,
+      }))
+    } catch { /* 诊断输出失败不改变业务请求结果。 */ }
+  }
+}
+
 /** 无需 Token 的公开方法名白名单 */
 const PUBLIC_METHODS = new Set([
   'Login',
@@ -149,6 +179,7 @@ export function request(config) {
     'Accept-Language': getLocale(),
   }
 
+  const finishDiagnostic = beginRequestDiagnostic(data)
   return new Promise((resolve, reject) => {
     const failAuthorization = async error => {
       if (authStrategy === 'passive' || anonymous || config.__authRetried || (token && token !== getToken())) { reject(error); return }
@@ -229,7 +260,8 @@ export function request(config) {
         reject(AppError.fromUniFail(err))
       },
 
-      complete() {
+      complete(response) {
+        finishDiagnostic(response)
         if (shouldShowLoading) {
           _hideLoading()
         }

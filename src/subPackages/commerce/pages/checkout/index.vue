@@ -625,8 +625,10 @@ async function loadCheckoutData() {
     }
 
     checkoutItems.value = selected.map(item => ({ ...item }))
-    await loadDefaultAddress()
-    await loadExpressCompanies()
+    // 两项只读查询各自维护地址与承运商，最终报价仍等待两项收尾。
+    const supporting = await Promise.allSettled([loadDefaultAddress(), loadExpressCompanies()])
+    if (supporting[0].status === 'rejected') throw supporting[0].reason
+    if (supporting[1].status === 'rejected') throw supporting[1].reason
     if (deliveryType.value === DELIVERY_TYPE.DELIVERY && !expressCompanyCode.value) throw copyDisplayError(carrierFailure.value, 'commerce.checkout.loadFailed')
     const result = await refreshPreview({ silent: true })
     if (!result) throw copyDisplayError(previewFailure.value, 'commerce.checkout.quoteFailed')
