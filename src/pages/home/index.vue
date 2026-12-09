@@ -102,7 +102,7 @@ import TabCart from './tabs/TabCart.vue'
 import TabAccount from './tabs/TabAccount.vue'
 
 const messageStore = useMessageStore()
-const { cartStore, loadCart } = useCart({ autoSchedule: false })
+const { cartStore, loadCart, loadBadge } = useCart({ autoSchedule: false })
 
 const activeTab = ref('home')
 const accountTab = ref(null)
@@ -183,7 +183,9 @@ onMounted(() => {
 onShow(() => {
   notificationSessionReady()
   if (activeTab.value === 'account') accountTab.value?.loadDashboard()
-  loadCart({ silent: true }).catch(() => {})
+  // 可见购物车预览仍校准完整内容；其他Tab仅维护数量。
+  const cartRefresh = activeTab.value === 'cart' ? loadCart({ silent: true }) : loadBadge()
+  cartRefresh.catch(() => {})
 })
 
 // APP/小程序横竖屏旋转触发

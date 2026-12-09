@@ -1,3 +1,6 @@
+import { getActivePinia } from 'pinia'
+import { useCartStore } from '../model/cartStore.js'
+import { useUserStore } from '../session/userStore.js'
 import { resolveCatalogPrice } from '@/shared/utils/catalogPrice.js'
 /**
  * Mini SKU 级购物车 API 层。
@@ -186,11 +189,11 @@ export function addToCart(params = {}) {
   const skuId = Number(params.skuId)
   const quantity = Math.max(1, Number(params.quantity) || 1)
   if (!skuId) return Promise.reject(new AppError('', ErrorKind.UNKNOWN, { messageKey: 'common.cart.skuRequired' }))
-  return dispatch('MallOrder', 'Mini.CartController', 'AddToCart', {
+  return cartWrite(dispatch('MallOrder', 'Mini.CartController', 'AddToCart', {
     SkuId: skuId,
     Quantity: quantity,
     ...(params.clientRequestId ? { ClientRequestId: params.clientRequestId } : {}),
-  })
+  }))
 }
 
 /**
@@ -210,10 +213,10 @@ export function batchAddToCart(params = {}) {
   if (items.length === 0) return Promise.reject(new AppError('', ErrorKind.UNKNOWN, { messageKey: 'common.cart.itemsRequired' }))
   if (items.length > 50) return Promise.reject(new AppError('', ErrorKind.UNKNOWN, { messageKey: 'common.cart.batchLimit' }))
 
-  return dispatch('MallOrder', 'Mini.CartController', 'BatchAddToCart', {
+  return cartWrite(dispatch('MallOrder', 'Mini.CartController', 'BatchAddToCart', {
     Items: items,
     ...(params.clientRequestId ? { ClientRequestId: params.clientRequestId } : {}),
-  })
+  }))
 }
 
 /**
@@ -231,7 +234,7 @@ export function batchUpdateQuantity(items = []) {
     CartItemId: Number(item.cartItemId),
     Quantity: Math.max(1, Number(item.quantity) || 1),
   }))
-  return dispatch('MallOrder', 'Mini.CartController', 'BatchUpdateQuantity', { Items: payload })
+  return cartWrite(dispatch('MallOrder', 'Mini.CartController', 'BatchUpdateQuantity', { Items: payload }))
 }
 
 /**
@@ -244,7 +247,7 @@ export function removeItems(cartItemIds = []) {
     .map(Number)
     .filter(Boolean)
   if (ids.length === 0) return Promise.reject(new AppError('', ErrorKind.UNKNOWN, { messageKey: 'common.cart.deleteRequired' }))
-  return dispatch('MallOrder', 'Mini.CartController', 'RemoveItems', { CartItemIds: ids })
+  return cartWrite(dispatch('MallOrder', 'Mini.CartController', 'RemoveItems', { CartItemIds: ids }))
 }
 
 /**
@@ -257,10 +260,10 @@ export function selectItems(params = {}) {
     .map(Number)
     .filter(Boolean)
   if (ids.length === 0) return Promise.reject(new AppError('', ErrorKind.UNKNOWN, { messageKey: 'common.cart.selectionRequired' }))
-  return dispatch('MallOrder', 'Mini.CartController', 'SelectItems', {
+  return cartWrite(dispatch('MallOrder', 'Mini.CartController', 'SelectItems', {
     CartItemIds: ids,
     Selected: params.selected !== false,
-  })
+  }))
 }
 
 /**
@@ -269,7 +272,7 @@ export function selectItems(params = {}) {
  * @returns {Promise<void>}
  */
 export function selectAll(selected = true) {
-  return dispatch('MallOrder', 'Mini.CartController', 'SelectAll', { Selected: Boolean(selected) })
+  return cartWrite(dispatch('MallOrder', 'Mini.CartController', 'SelectAll', { Selected: Boolean(selected) }))
 }
 
 /**
@@ -277,7 +280,7 @@ export function selectAll(selected = true) {
  * @returns {Promise<void>}
  */
 export function clearCart() {
-  return dispatch('MallOrder', 'Mini.CartController', 'ClearCart', {})
+  return cartWrite(dispatch('MallOrder', 'Mini.CartController', 'ClearCart', {}))
 }
 
 /**
@@ -287,4 +290,30 @@ export function clearCart() {
 export function getCartSummary() {
   return dispatch('MallOrder', 'Mini.CartController', 'GetCartSummary', {})
     .then(result => result || buildSummary([]))
+}
+
+/** 只读导航数量；不以轻量响应替换购物车明细。 */
+export async function getCartBadge() {
+  const result = await dispatch('MallOrder', 'Mini.CartController', 'GetCartBadge', {})
+  const quantity = Number(result?.totalQuantity ?? result?.TotalQuantity)
+  if (!Number.isSafeInteger(quantity) || quantity < 0) throw new Error('CART_BADGE_INVALID')
+  return quantity
+}
+
+/** 写入成功只使角标旧读失效；未知结果仍交原工作流核对，不猜测数量。 */
+function cartWrite(request) {
+  const user = getActivePinia() ? useUserStore() : null
+  const scope = user ? JSON.stringify([user.userId, user.dealerId, user.token]) : ''
+  const invalidate = () => {
+    if (user && scope === JSON.stringify([user.userId, user.dealerId, user.token])) {
+      const cart = useCartStore()
+      cart.revision++
+      cart.badgeLoadedAt = 0
+      cart.badgeRevision = -1
+    }
+  }
+  return request.then(result => { invalidate(); return result }, error => {
+    // 未知响应也要重新校准，但不能据此乐观加减数量或重放写入。
+    invalidate(); throw error
+  })
 }

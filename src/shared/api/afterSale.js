@@ -1,3 +1,4 @@
+import { invalidateDashboard } from '../model/dashboardFreshness.js'
 /**
  * 售后相关接口。
  * 页面层统一使用 camelCase，本文件负责与后端 PascalCase DTO 互转。
@@ -69,7 +70,7 @@ function toApplyAfterSalePayload(params = {}) {
 
 export function applyAfterSale(params = {}) {
   return dispatch('MallOrder', CONTROLLER, 'ApplyAfterSale', toApplyAfterSalePayload(params))
-    .then(normalizeAfterSaleItem)
+    .then(result => { invalidateDashboard('inventory'); return normalizeAfterSaleItem(result) })
 }
 
 /** 获取当前主体的售后详情，集中适配商品、审核说明和时间字段。 */

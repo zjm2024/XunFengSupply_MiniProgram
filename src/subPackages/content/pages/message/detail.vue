@@ -50,6 +50,7 @@
 </template>
 
 <script setup>
+import { readNotificationSummary } from '@/shared/services/notificationLifecycle.js'
 import "@/shared/i18n/expressFee.js"
 import { t } from '@/shared/i18n/index.js'
 import '@/subPackages/content/i18n/register.js'
@@ -153,9 +154,9 @@ async function markDetailAsRead() {
   const cached = messageStore.messageList.find(item => item.messageId === openedMessage.messageId)
   if (cached) cached.isRead = true
   try {
-    const summary = await getUnreadSummary()
+    const summary = await readNotificationSummary()
     if (key !== sessionKey()) return
-    messageStore.applySummary(summary)
+    summary && messageStore.applySummary(summary)
   } catch { /* A failed background badge refresh must not hide an already loaded message. */ }
 }
 

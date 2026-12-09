@@ -1,3 +1,4 @@
+import { invalidateDashboard } from '@/shared/model/dashboardFreshness.js'
 /**
  * @file 认证相关接口 - 登录、退出、改密、用户信息、入驻申请、子账号管理
  *
@@ -185,7 +186,7 @@ export function getProfile() {
  * @returns {Promise<boolean>}
  */
 export function updateProfile(params) {
-  return dispatch('MallDealer', 'Mini.ProfileController', 'UpdateProfile', params)
+  return dispatch('MallDealer', 'Mini.ProfileController', 'UpdateProfile', params).then(result => { invalidateDashboard('profile'); return result })
 }
 
 /**

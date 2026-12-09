@@ -31,6 +31,7 @@
   </AppPageShell>
 </template>
 <script setup>
+import { readNotificationSummary } from '@/shared/services/notificationLifecycle.js'
 import { computed, ref } from 'vue'
 import heroArt from '../../static/message/hero.svg'
 import { onShow, onUnload } from '@dcloudio/uni-app'
@@ -59,12 +60,12 @@ const categories = computed(() => messageCategories.map(category => ({ ...catego
 onShow(refreshSummary)
 onUnload(() => { disposed = true; requestId++ })
 /** 分类首页只读取未读摘要，不加载或覆盖全局最新消息。 */
-async function refreshSummary() {
+async function refreshSummary(options = {}) {
   const id = ++requestId, session = sessionKey()
   loading.value = true; failed.value = false
   try {
-    const summary = await getUnreadSummary()
-    if (!disposed && id === requestId && session === sessionKey()) store.applySummary(summary)
+    const summary = await readNotificationSummary(options)
+    if (!disposed && id === requestId && session === sessionKey()) summary && store.applySummary(summary)
   } catch {
     if (!disposed && id === requestId && session === sessionKey()) failed.value = true
   } finally { if (id === requestId) loading.value = false }
@@ -73,7 +74,7 @@ async function refreshSummary() {
 async function handleRefresh() {
   if (refreshing.value) return
   const start = Date.now(); refreshing.value = true
-  try { await refreshSummary() } finally { await waitForRefreshAnimation(start); refreshing.value = false }
+  try { await refreshSummary({ force: true }) } finally { await waitForRefreshAnimation(start); refreshing.value = false }
 }
 /** 原生刷新取消时收回交互状态。 */
 function restoreRefresh() { if (!loading.value) refreshing.value = false }

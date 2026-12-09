@@ -1,3 +1,4 @@
+import { invalidateDashboard } from '@/shared/model/dashboardFreshness.js'
 /**
  * 结算相关接口
  * 对应后端：XunFeng.Module.MallOrder/Controllers/Mini/OrderController.cs
@@ -48,10 +49,10 @@ export function getExpressCompanies() {
  * @returns {Promise<Object>} 创建结果，包含 OrderId
  */
 export function createOrder(params) {
-  return dispatch('MallOrder', 'Mini.OrderController', 'CreateOrder', params || {})
+  return dispatch('MallOrder', 'Mini.OrderController', 'CreateOrder', params || {}).then(result => { invalidateDashboard('orders'); return result })
 }
 
 /** 提交经客户确认的仓组，返回完整结算批次。 */
 export function createCheckout(params) {
-  return dispatch('MallOrder', 'Mini.OrderController', 'CreateCheckout', params)
+  return dispatch('MallOrder', 'Mini.OrderController', 'CreateCheckout', params).then(result => { invalidateDashboard('orders'); return result })
 }

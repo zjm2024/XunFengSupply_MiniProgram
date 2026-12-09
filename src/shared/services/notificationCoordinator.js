@@ -1,27 +1,49 @@
 /** A single session-scoped coordinator. All async results carry a generation guard. */
 export function createNotificationCoordinator({ getSession, fetchSummary, applySummary, reset, bind, navigate, now = Date.now }) {
   let generation = 0, key = '', ready = false, inflight = null, binding = null, pending = null, last = 0, lastOpened = '', lastOpenedAt = 0
+  let summary = null, revision = 0, appliedRevision = -1, bindingFlight = null, lastBound = 0
   const sessionKey = () => { const s=getSession(); return s.token && s.accountId ? String(s.accountId)+':'+String(s.dealerId) : '' }
   function synchronize() {
     const next = sessionKey()
-    if (next !== key) { generation++; key=next; inflight=null; binding=null; last=0; reset() }
+    if (next !== key) { generation++; key=next; inflight=null; binding=null; bindingFlight=null; lastBound=0; last=0; summary=null; revision++; appliedRevision=-1; reset() }
     return Boolean(key && ready)
   }
-  async function refresh(force = false) {
-    if (!synchronize()) return
+  function refresh(force = false) {
+    if (!synchronize()) return Promise.resolve(null)
     if (inflight) return inflight
-    if (!force && now()-last < 1500) return
-    const epoch=generation
-    const task=fetchSummary().then(result=>{ if(epoch===generation && key===sessionKey()){applySummary(result);last=now()} })
+    if (!force && summary && appliedRevision === revision && now()-last < 1500) return Promise.resolve(summary)
+    const epoch = generation
+    const task = (async () => {
+      let result
+      do {
+        const own = revision
+        result = await fetchSummary()
+        if (epoch !== generation || key !== sessionKey()) return null
+        if (own !== revision) continue
+        summary = result; appliedRevision = own
+        applySummary(result); last = now()
+        return result
+      } while (epoch === generation)
+      return null
+    })()
     inflight=task
-    try { await task } finally { if(inflight===task) inflight=null }
+    task.finally(() => { if(inflight===task) inflight=null }).catch(() => {})
+    return task
   }
-  async function register() {
-    if (!synchronize() || !bind) return
+  function invalidate() { revision++; last=0 }
+  function register() {
+    if (!synchronize() || !bind) return Promise.resolve()
+    if (bindingFlight) return bindingFlight
+    if (binding && now()-lastBound < 1500) return Promise.resolve()
     const epoch=generation, session=getSession()
-    const result=await bind(session)
-    if(epoch===generation && key===sessionKey()) binding=result
+    const task=Promise.resolve().then(() => bind(session)).then(result => {
+      if(epoch===generation && key===sessionKey()) { binding=result; lastBound=now() }
+    }).finally(() => { if(bindingFlight===task) bindingFlight=null })
+    bindingFlight=task
+    return task
   }
+  // 业务页面已经过路由认证，可读取摘要；不触发设备注册或通知跳转。
+  function readSummary(force = false) { ready = true; return refresh(force) }
   async function openPending() {
     if (!synchronize() || !pending) return
     const target=pending
@@ -37,7 +59,7 @@ export function createNotificationCoordinator({ getSession, fetchSummary, applyS
   async function resume() {
     ready = true
     synchronize()
-    const summary = refresh(true).catch(() => {})
+    const summary = refresh().catch(() => {})
     await register().catch(() => {})
     await openPending()
     await summary
@@ -52,15 +74,16 @@ export function createNotificationCoordinator({ getSession, fetchSummary, applyS
     if(event.type==='click')pending={messageId:String(data.messageId),accountId:String(data.accountId||''),bindingVersion:String(data.bindingVersion||'')}
     if(!synchronize())return
     if(String(data.accountId)!==String(getSession().accountId))return
+    invalidate()
     const summary = refresh(true).catch(() => {})
     if (event.type === 'click') await openPending()
     await summary
   }
   function clear({ preservePending = false } = {}) {
-    generation++;key='';ready=false;inflight=null;binding=null
+    generation++;key='';ready=false;inflight=null;binding=null;bindingFlight=null;lastBound=0
     if (!preservePending) pending=null
     else if(pending) pending={...pending,bindingVersion:''}
-    last=0;lastOpened='';reset()
+    last=0;summary=null;revision++;appliedRevision=-1;lastOpened='';reset()
   }
-  return { refresh, resume, receive, clear, synchronize }
+  return { refresh, readSummary, invalidate, resume, receive, clear, synchronize }
 }

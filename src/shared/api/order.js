@@ -1,3 +1,4 @@
+import { invalidateDashboard } from '@/shared/model/dashboardFreshness.js'
 /**
  * 订单相关接口 - 下单、列表、详情、取消、物流、确认收货
  *
@@ -175,7 +176,7 @@ export function previewOrder(params = {}) {
  * @returns {Promise<{orderId:number, orderNo:string, payableAmount:number, orderStatus:number, idempotent:boolean}>}
  */
 export function createOrder(params = {}) {
-  return dispatch('MallOrder', 'Mini.OrderController', 'CreateOrder', toCreateOrderPayload(params))
+  return dispatch('MallOrder', 'Mini.OrderController', 'CreateOrder', toCreateOrderPayload(params)).then(result => { invalidateDashboard('orders'); return result })
     .then(result => (result ? normalizeOrder(result) : result))
 }
 
@@ -260,7 +261,7 @@ export function getOrderCounts() {
  * @returns {Promise<boolean>}
  */
 export function cancelOrder(params = {}) {
-  return dispatch('MallOrder', 'Mini.OrderController', 'CancelOrder', toCancelOrderPayload(params))
+  return dispatch('MallOrder', 'Mini.OrderController', 'CancelOrder', toCancelOrderPayload(params)).then(result => { invalidateDashboard('orders'); return result })
 }
 
 /**
@@ -271,7 +272,7 @@ export function cancelOrder(params = {}) {
  * @returns {Promise<boolean>}
  */
 export function confirmReceipt(params = {}) {
-  return dispatch('MallOrder', 'Mini.OrderController', 'ConfirmReceipt', toConfirmReceiptPayload(params))
+  return dispatch('MallOrder', 'Mini.OrderController', 'ConfirmReceipt', toConfirmReceiptPayload(params)).then(result => { invalidateDashboard('orders'); return result })
 }
 
 // ==================== 物流查询 ====================

@@ -7,7 +7,9 @@
  *
  * 调度器使用 createCartSyncScheduler 工厂创建独立实例
  */
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { useUserStore } from '../session/userStore.js'
+import { registerSessionCleanup } from '../session/sessionCleanup.js'
 import { t } from '../i18n/index.js'
 import { useCartStore } from '../model/cartStore.js'
 import {
@@ -19,6 +21,7 @@ import {
   selectAll,
   clearCart,
   getCartList,
+  getCartBadge,
 } from '../api/cartApi.js'
 import { getCartSyncService } from '../services/cartSyncScheduler.js'
 
@@ -28,6 +31,13 @@ const cartApis = { batchUpdate: batchUpdateQuantity, select: selectItems, select
 /** 获取调度器实例 */
 const cartSyncScheduler = getCartSyncService(cartApis)
 
+let readFlight = null, badgeFlight = null, owner = '', ownerStore = null, generation = 0
+registerSessionCleanup('cart-reads', () => {
+  generation++; readFlight = null; badgeFlight = null; owner = ''
+  ownerStore?.clearCart()
+  cartSyncScheduler.reset()
+})
+
 /**
  * 购物车封装
  * @param {Object} [options]
@@ -36,6 +46,14 @@ const cartSyncScheduler = getCartSyncService(cartApis)
 export function useCart(options = {}) {
   const autoSchedule = options.autoSchedule !== false
   const cartStore = useCartStore()
+  const user = useUserStore()
+  const identity = () => JSON.stringify([user.isLoggedIn, user.userId, user.dealerId])
+  watch(identity, key => {
+    if (owner === key && ownerStore === cartStore) return
+    owner = key; ownerStore = cartStore; generation++
+    readFlight = null; badgeFlight = null
+    cartStore.clearCart()
+  }, { immediate: true, flush: 'sync' })
   const loading = ref(false)
   const submitting = ref(false)
   const error = ref(null)
@@ -46,24 +64,46 @@ export function useCart(options = {}) {
     // 注意：由于 getCartSyncService 是单例，回调会在首次配置后固定
   }
 
-  async function loadCart({ silent = false } = {}) {
-    if (loading.value) return cartStore.items
+  function loadCart({ silent = false } = {}) {
+    if (readFlight) return readFlight
+    const epoch = generation, key = identity()
     loading.value = true
     error.value = null
-    flushError.value = null
     if (!silent) cartStore.setLoading(true)
-    try {
+    const task = (async () => {
+      // 先提交本地队列，不能用读取成功后的 reset 清除新编辑。
+      await cartSyncScheduler.flush({ throwOnError: true })
+      if (epoch !== generation || key !== identity()) return []
+      const revision = cartStore.revision
       const result = await getCartList()
+      if (epoch !== generation || key !== identity()) return []
+      if (revision !== cartStore.revision) throw new Error('CART_CHANGED_DURING_READ')
       cartStore.setCartList(result.items)
-      cartSyncScheduler.reset()
+      cartStore.setBadge(cartStore.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0))
       return result.items
-    } catch (err) {
-      error.value = err
-      throw err
-    } finally {
+    })().catch(err => { error.value = err; throw err }).finally(() => {
       loading.value = false
-      cartStore.setLoading(false)
-    }
+      if (epoch === generation) cartStore.setLoading(false)
+      if (readFlight === task) readFlight = null
+    })
+    readFlight = task
+    return task
+  }
+
+  function loadBadge({ force = false } = {}) {
+    if (!user.token) return Promise.resolve(null)
+    if (badgeFlight) return badgeFlight
+    if (!force && cartStore.badgeQuantity !== null && cartStore.badgeRevision === cartStore.revision
+      && Date.now() - cartStore.badgeLoadedAt < 15000) return Promise.resolve(cartStore.cartBadgeCount)
+    // 未提交的乐观编辑由已有明细提供数量，不用服务端旧值覆盖。
+    if (cartSyncScheduler.hasPending() || cartSyncScheduler.getStatus().isSyncing) return Promise.resolve(cartStore.cartBadgeCount)
+    const epoch = generation, revision = cartStore.revision, key = identity()
+    const task = getCartBadge().then(quantity => {
+      if (epoch === generation && key === identity() && revision === cartStore.revision) cartStore.setBadge(quantity)
+      return quantity
+    }).finally(() => { if (badgeFlight === task) badgeFlight = null })
+    badgeFlight = task
+    return task
   }
 
   /** 数量 +1（本地立即反馈，由调度器合并） */
@@ -205,6 +245,7 @@ export function useCart(options = {}) {
     error,
     flushError,
     loadCart,
+    loadBadge,
     addCartItem,
     addSkuToCart,
     batchAddSkuToCart,

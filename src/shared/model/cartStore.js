@@ -17,6 +17,9 @@ function keyOf(item) {
 export const useCartStore = defineStore('cart', {
   state: () => ({
     items: [],
+    badgeQuantity: null,
+    badgeLoadedAt: 0,
+    badgeRevision: -1,
     loading: false,
     loaded: false,
     lastSyncedAt: 0,
@@ -67,7 +70,8 @@ export const useCartStore = defineStore('cart', {
       }
     },
     cartBadgeCount() {
-      return this.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
+      if (this.badgeQuantity !== null && this.badgeRevision === this.revision) return this.badgeQuantity
+      return this.loaded ? this.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0) : 0
     },
     cartBadgeDisplay() {
       const count = this.cartBadgeCount
@@ -85,6 +89,11 @@ export const useCartStore = defineStore('cart', {
   actions: {
     formatMoney(value) {
       return `¥${Number(value || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    },
+    setBadge(quantity) {
+      this.badgeQuantity = quantity
+      this.badgeLoadedAt = Date.now()
+      this.badgeRevision = this.revision
     },
     setLoading(value) {
       this.loading = Boolean(value)
@@ -146,6 +155,9 @@ export const useCartStore = defineStore('cart', {
       this.items = []
       this.loading = false
       this.loaded = false
+      this.badgeQuantity = null
+      this.badgeLoadedAt = 0
+      this.badgeRevision = -1
       this.lastSyncedAt = 0
       this.revision++
     },

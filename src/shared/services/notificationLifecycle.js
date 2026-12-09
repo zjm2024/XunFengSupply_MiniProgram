@@ -86,3 +86,12 @@ function scheduleFallback() {
   if(!foreground || !sessionReady || pushReady)return
   fallbackTimer=setTimeout(()=>{fallbackTimer=null;coordinator?.refresh(true).catch(()=>{}).finally(scheduleFallback)},60000+Math.floor(Math.random()*15000))
 }
+
+/** 页面与全局恢复共享同一摘要；手动/业务刷新作废旧在途结果。 */
+export function readNotificationSummary({ force = false } = {}) {
+  if (!coordinator || !useUserStore().token || !useUserStore().isAccountNormal) return Promise.reject(new Error('NOTIFICATIONS_NOT_READY'))
+  if (force) coordinator.invalidate()
+  return coordinator.readSummary(force)
+}
+/** 写入确认后只标脏，不在 API 层擅自增加网络请求。 */
+export function invalidateNotificationSummary() { coordinator?.invalidate() }

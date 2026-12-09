@@ -32,5 +32,12 @@ export async function getUnreadSummary() {
   const result = await call('GetUnreadSummary')
   return { total: Number(pick(result, 'total', 'Total', 0)), byType: pick(result, 'byType', 'ByType', {}), maxMessageId: String(pick(result, 'maxMessageId', 'MaxMessageId', '0')) }
 }
-export function markAsRead(params) { return call('MarkRead', { MessageId: String(typeof params === 'object' ? params.messageId ?? params.MessageId : params) }) }
-export function markAllAsRead(upToMessageId) { return call('MarkAllRead', { UpToMessageId: upToMessageId == null ? null : String(upToMessageId) }) }
+export function markAsRead(params) { return invalidateAfterWrite(call('MarkRead', { MessageId: String(typeof params === 'object' ? params.messageId ?? params.MessageId : params) })) }
+export function markAllAsRead(upToMessageId) { return invalidateAfterWrite(call('MarkAllRead', { UpToMessageId: upToMessageId == null ? null : String(upToMessageId) })) }
+
+async function invalidateAfterWrite(request) {
+  const result = await request
+  const { invalidateNotificationSummary } = await import('../services/notificationLifecycle.js')
+  invalidateNotificationSummary()
+  return result
+}

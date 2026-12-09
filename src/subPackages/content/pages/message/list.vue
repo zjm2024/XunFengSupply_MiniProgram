@@ -69,6 +69,7 @@
 </template>
 
 <script setup>
+import { readNotificationSummary } from '@/shared/services/notificationLifecycle.js'
 import { waitForPaginationResult } from '@/shared/utils/refreshAnimation.js'
 
 import { t } from '@/shared/i18n/index.js'
@@ -150,13 +151,13 @@ onShow(() => {
 onUnload(() => { disposed = true; listRequestId++ })
 
 
-async function refreshPage() {
+async function refreshPage(force = false) {
   pageNum.value = 1
   totalCount.value = 0
   hasMore.value = true
   loadMoreError.value = false
   messageList.value = []
-  await Promise.all([loadMessages(false), loadUnreadCount()])
+  await Promise.all([loadMessages(false), loadUnreadCount(force)])
 }
 
 async function handleRefresh() {
@@ -164,7 +165,7 @@ async function handleRefresh() {
   const startedAt = Date.now()
   isRefreshing.value = true
   try {
-    await refreshPage()
+    await refreshPage(true)
   } finally {
     await waitForRefreshAnimation(startedAt)
     isRefreshing.value = false
@@ -215,9 +216,9 @@ async function loadMessages(append = false) {
   }
 }
 
-async function loadUnreadCount() {
+async function loadUnreadCount(force = false) {
   const key = sessionKey(), id = ++summaryRequestId
-  try { const summary = await getUnreadSummary(); if (!disposed && id === summaryRequestId && key === sessionKey()) messageStore.applySummary(summary) }
+  try { const summary = await readNotificationSummary({ force }); if (!disposed && id === summaryRequestId && key === sessionKey()) summary && messageStore.applySummary(summary) }
   catch (error) { console.warn('[MessageCenter] Summary unavailable', error?.kind) }
 }
 
