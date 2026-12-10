@@ -40,7 +40,7 @@
                   @input="handleAmountChanged"
                 />
               </view>
-              <view class="quick-amounts">
+              <view v-if="quickAmounts.length" class="quick-amounts">
                 <button
                   v-for="amount in quickAmounts"
                   :key="amount"
@@ -84,7 +84,7 @@
       </AppContent>
     </template>
     <template #overlay>
-      <ConfirmPopup v-model="nativeQrVisible" :title="t(pendingRequestChannel === 'abc_cashier' ? 'account.recharge.abcQrTitle' : 'account.recharge.qrTitle')" :show-cancel="false" :show-confirm="false">
+      <ConfirmPopup v-model="nativeQrVisible" :title="t('account.recharge.qrTitle')" :show-cancel="false" :show-confirm="false">
         <view class="native-qr-content">
           <text class="finance-meta">{{ t('account.recharge.amount') }}</text>
           <AmountText class="native-qr-amount" :text="money(nativeQrAmount)" />
@@ -98,14 +98,14 @@
         <text class="native-qr-result-title">{{ t('account.recharge.closedTitle') }}</text>
         <text class="native-qr-result-hint">{{ t('account.recharge.closedHint') }}</text>
       </view>
-      <text v-else class="native-qr-hint">{{ t(nativeQrExpired ? 'account.recharge.qrExpired' : pendingRequestChannel === 'abc_cashier' ? 'account.recharge.abcQrHint' : 'account.recharge.qrHint') }}</text>
+      <text v-else class="native-qr-hint">{{ t(nativeQrExpired ? 'account.recharge.qrExpired' : 'account.recharge.qrHint') }}</text>
       <text v-if="nativeQrCountdown && ![2, 3, 4].includes(nativeQrStatus)" class="native-qr-hint">{{ t('account.recharge.qrRemaining', { time: nativeQrCountdown }) }}</text>
       <view v-if="![2, 3, 4].includes(nativeQrStatus) && !nativeQrExpired" class="native-qr-code">
         <view v-for="(row, rowIndex) in nativeQrMatrix" :key="rowIndex" class="native-qr-row">
           <view v-for="(dark, columnIndex) in row" :key="columnIndex" class="native-qr-cell" :class="{ dark }" />
         </view>
       </view>
-      <AppButton v-if="pendingRequestChannel !== 'abc_cashier' && ![2, 3, 4].includes(nativeQrStatus) && !nativeQrExpired" block variant="secondary" @tap="copyNativeQrLink">{{ t('account.recharge.qrCopyLink') }}</AppButton>
+      <AppButton v-if="![2, 3, 4].includes(nativeQrStatus) && !nativeQrExpired" block variant="secondary" @tap="copyNativeQrLink">{{ t('account.recharge.qrCopyLink') }}</AppButton>
       <AppButton v-if="![2, 3, 4].includes(nativeQrStatus)" block :loading="checkingRecharge" :disabled="checkingRecharge" @tap="checkRechargeResult()">{{ t(checkingRecharge ? 'account.recharge.checking' : 'account.recharge.checkPaid') }}</AppButton>
       <AppButton block variant="ghost" @tap="closeNativeQr">{{ t('account.recharge.qrClose') }}</AppButton>
 
@@ -118,7 +118,7 @@
 </template>
 
 <script setup>
-import { t } from '@/shared/i18n/index.js'
+import { t, getLocale } from '@/shared/i18n/index.js'
 import '@/subPackages/account/i18n/register.js'
 import AppButton from '@/shared/ui/AppButton/AppButton.vue'
 import AmountText from '@/shared/ui/AmountText/AmountText.vue'
@@ -130,8 +130,9 @@ import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppContent from '@/shared/ui/AppContent/AppContent.vue'
 import AppIcon from '@/shared/ui/AppIcon/AppIcon.vue'
-import { ensureBankWeChatAvailable, requestBankWeChatPayment } from '../../model/bankAppPayment.js'
-import { createAppRecharge, getRechargeStatus, getDealerFinanceContext, getRechargeChannels } from '@/shared/api/dealerFinance.js'
+import { ensurePaymentAvailable, executePaymentAction, paymentActionReady, normalizePaymentPlatform } from '@/shared/payments/paymentClient.js'
+import { getPaymentOptions, clearPaymentOptionsCache } from '@/shared/api/paymentOptions.js'
+import { createAppRecharge, getRechargeStatus, getDealerFinanceContext } from '@/shared/api/dealerFinance.js'
 import { useUserStore } from '@/shared/session/userStore.js'
 import { navigator } from '@/app/navigation/navigator.js'
 import { routes } from '@/app/config/routes.js'
@@ -140,26 +141,27 @@ import { createQrMatrix } from '@/shared/utils/qrMatrix.js'
 import { createRechargeRealtime } from '@/subPackages/account/services/rechargeRealtime.js'
 import { registerSessionCleanup, unregisterSessionCleanup } from '@/shared/session/sessionCleanup.js'
 
-const uniPlatform = uni.getSystemInfoSync().uniPlatform
+const uniPlatform = normalizePaymentPlatform(uni.getSystemInfoSync().uniPlatform)
 const userStore = useUserStore()
 const finance = ref(userStore.financeContext)
-const quickAmounts = Object.freeze([100, 500, 1000, 2000, 5000, 10000])
-const bankWeChatChannel = uniPlatform === 'app' ? 'abc_wechat_app' : 'abc_wechat_native'
-const paymentChannels = Object.freeze([
-  { key: bankWeChatChannel, get title() { return t('account.recharge.wechat') }, icon: 'pay-wechat', color: '#1AAD19', provider: 'wxpay', useOriginalColor: true, native: uniPlatform !== 'app' },
-  { key: 'abc_alipay', get title() { return t('account.recharge.alipay') }, icon: 'pay-alipay', color: '#1677FF', useOriginalColor: true, disabled: true },
-])
+const quickAmounts = ref([])
+const paymentChannels = ref([])
 const enabledRechargeChannels = ref([])
-const visiblePaymentChannels = computed(() => paymentChannels.map(channel => ({ ...channel, disabled: channel.disabled || !enabledRechargeChannels.value.includes(channel.key) })))
+const visiblePaymentChannels = computed(() => paymentChannels.value.map(channel => ({ ...channel,
+  title: getLocale() === 'en' ? channel.nameEn || channel.name : channel.name,
+  color: channel.provider === 'alipay' ? '#1677FF' : '#1AAD19',
+  icon: ['pay-wechat', 'pay-alipay'].includes(channel.icon) ? channel.icon : 'wallet',
+  disabled: !enabledRechargeChannels.value.includes(channel.key) || availableProviders.value?.[channel.provider] === false,
+})))
 const rechargeAmount = ref('')
 const submitting = ref(false)
 const confirmingRecharge = ref(false)
 const rechargeLocked = computed(() => submitting.value || confirmingRecharge.value)
-const selectedChannel = ref(bankWeChatChannel)
+const selectedChannel = ref('')
 const availableProviders = ref(null)
 const pendingClientRequestId = ref('')
 const pendingRequestAmount = ref('')
-const pendingRequestChannel = ref(bankWeChatChannel)
+const pendingRequestChannel = ref('')
 const pendingOrderId = ref(null)
 const pendingRechargeStorageKey = 'finance:pending-app-recharge'
 const rechargeOrderId = ref(null)
@@ -210,6 +212,11 @@ function syncRechargeRealtime() {
 const rechargeCleanupKey = 'finance-recharge-' + Date.now() + '-' + Math.random().toString(36).slice(2)
 /** 统一退出会话钩子主动关闭缓存页连接，并清除该页所有待支付显示上下文。 */
 function resetRechargeSession() {
+  channelGeneration++
+  paymentChannels.value = []
+  quickAmounts.value = []
+  enabledRechargeChannels.value = []
+  clearPaymentOptionsCache()
   stopNativeQrClock()
   rechargeRealtime.stop()
   nativeQrVisible.value = false
@@ -228,14 +235,14 @@ watch(() => [userStore.token, userStore.userId], ([token, userId], previous) => 
   } else syncRechargeRealtime()
 }, { flush: 'sync' })
 
-const selectedPaymentChannel = computed(() => paymentChannels.find(item => item.key === selectedChannel.value) || paymentChannels[0])
+const selectedPaymentChannel = computed(() => visiblePaymentChannels.value.find(item => item.key === selectedChannel.value) || visiblePaymentChannels.value[0] || { key: '', title: '', provider: '', disabled: true })
 const rechargeButtonText = computed(() => submitting.value
   ? t('account.recharge.starting')
   : t('account.recharge.start'))
 const paymentSupportHint = computed(() => {
   if (!enabledRechargeChannels.value.includes(selectedPaymentChannel.value.key)) return t('account.recharge.unavailableTitle', { channel: selectedPaymentChannel.value.title })
   if (selectedPaymentChannel.value.native) return t('account.recharge.wechatNativeHint')
-  if (availableProviders.value && !availableProviders.value[selectedChannel.value]) {
+  if (availableProviders.value && availableProviders.value[selectedPaymentChannel.value.provider] === false) {
     return t('account.recharge.unsupportedHint', { channel: selectedPaymentChannel.value.title })
   }
   return t('account.recharge.balanceHint')
@@ -251,8 +258,7 @@ onLoad((options = {}) => {
     rechargeAccountCode.value = String(options.fundAccountCode || '') || null
     if (Number(options.amount) > 0) rechargeAmount.value = Number(options.amount).toFixed(2)
   }
-  if (visiblePaymentChannels.value.some(item => item.key === options.channel && !item.disabled)) selectedChannel.value = options.channel
-  else selectedChannel.value = bankWeChatChannel
+  if (typeof options.channel === 'string') selectedChannel.value = options.channel
 })
 
 /** 继续订单收银台，扣款仍需用户确认并由后端重新检查订单状态。 */
@@ -280,13 +286,18 @@ async function loadRechargeChannels() {
   const current = ++channelGeneration
   const identity = JSON.stringify([userStore.userId, userStore.dealerId, userStore.token])
   try {
-    const channels = (await getRechargeChannels()).filter(channel => ['abc_wechat_app', 'abc_wechat_native'].includes(channel))
+    const ui = await getPaymentOptions({ scene: 'recharge', platform: uniPlatform })
+    const channels = ui.methods.map(method => method.code)
     if (!pageVisible || current !== channelGeneration || identity !== JSON.stringify([userStore.userId, userStore.dealerId, userStore.token])) return
+    paymentChannels.value = ui.methods
+    quickAmounts.value = ui.quickAmounts
     enabledRechargeChannels.value = channels
-    if (!channels.includes(selectedChannel.value)) selectedChannel.value = bankWeChatChannel
+    if (!channels.includes(selectedChannel.value)) selectedChannel.value = channels[0] || ''
   } catch {
-    // 失败响应也只属于发起它的页面代际和账号，不能清空后来已确认的渠道。
+    // 失败响应也只属于发起它的页面代际和账号，不能清空后来已确认的渠道和快捷金额。
     if (!pageVisible || current !== channelGeneration || identity !== JSON.stringify([userStore.userId, userStore.dealerId, userStore.token])) return
+    paymentChannels.value = []
+    quickAmounts.value = []
     enabledRechargeChannels.value = []
   }
 }
@@ -328,17 +339,10 @@ function restorePendingRequest() {
 
 /** 检查当前 App 安装包是否编入各支付能力；H5 和未配置包不允许伪装可支付。 */
 function checkPaymentAvailability() {
-  if (uniPlatform !== 'app') {
-    availableProviders.value = { abc_wechat_app: false, abc_wechat_native: true }
-    return
-  }
-  uni.getProvider({
-    service: 'payment',
-    success: result => {
-      const providers = Array.isArray(result.provider) ? result.provider : []
-      availableProviders.value = { abc_wechat_app: providers.includes('wxpay'), abc_wechat_native: true }
-    },
-    fail: () => { availableProviders.value = { abc_wechat_app: false, abc_wechat_native: true } },
+  if (uniPlatform !== 'app') { availableProviders.value = {}; return }
+  uni.getProvider({ service: 'payment',
+    success: result => { const providers = Array.isArray(result.provider) ? result.provider : []; availableProviders.value = { wxpay: providers.includes('wxpay'), alipay: providers.includes('alipay') } },
+    fail: () => { availableProviders.value = { wxpay: false, alipay: false } },
   })
 }
 
@@ -470,6 +474,13 @@ function checkRechargeResult({ silent = false, afterCurrent = false } = {}) {
 /** 发起选定渠道 APP 充值，所有终态均以服务端回调或查单处理后的充值记录为准。 */
 async function startRecharge() {
   if (rechargeLocked.value) return
+  const initialAmount = rechargeAmount.value.trim()
+  if (!/^\d+(?:\.\d{1,2})?$/.test(initialAmount) || Number(initialAmount) <= 0) {
+    uni.showToast({ title: t('account.recharge.amountInvalid'), icon: 'none' }); return
+  }
+  confirmingRecharge.value = true
+  try { await loadRechargeChannels() } finally { confirmingRecharge.value = false }
+  if (!pageVisible) return
   const channel = { ...selectedPaymentChannel.value }
   const channelIsAvailable = () => visiblePaymentChannels.value.some(item => item.key === channel.key && !item.disabled)
   if (!channelIsAvailable()) return
@@ -498,9 +509,10 @@ async function startRecharge() {
   } finally {
     confirmingRecharge.value = false
   }
+  let createFinished = false
   try {
-    if (!channel.native) {
-      try { await ensureBankWeChatAvailable(t('account.recharge.unavailableContent', { channel: channel.title })) }
+    {
+      try { await ensurePaymentAvailable(channel, t('account.recharge.unavailableContent', { channel: channel.title })) }
       catch {
         if (isCurrent()) await openAppDialog({ title: t('account.recharge.unavailableTitle', { channel: channel.title }), description: t('account.recharge.unavailableContent', { channel: channel.title }), showCancel: false, confirmText: t('common.confirm') })
         return
@@ -516,6 +528,7 @@ async function startRecharge() {
        // 订单页进入充值只用于支付完成后的本地回跳，不传给充值接口或 ERP。
     })
     if (!isCurrent()) return
+    createFinished = true
     rememberRecharge(response)
     if ([3, 4].includes(response.status)) {
       clearPendingRequest()
@@ -526,20 +539,16 @@ async function startRecharge() {
       applyRechargeResult(response)
       return
     }
-    if (!response.clientPayload) {
-      if (channel.native && response.codeUrl) {
-        openNativeQr(response)
-        return
-      }
+    if (!paymentActionReady(response.clientAction)) {
       await showPaymentResultPending(t('account.recharge.acceptedHint'))
       return
     }
-
-    await requestBankWeChatPayment(response.clientPayload, {
-      invalidMessage: t('account.recharge.wechatFormat'),
+    const executed = await executePaymentAction(response.clientAction, {
+      invalidMessage: t('account.recharge.createFailed', { channel: channel.title }),
       unavailableMessage: t('account.recharge.unavailableContent', { channel: channel.title }),
-      isCurrent,
+      expectedType: channel.action, isCurrent,
     })
+    if (executed?.type === 'qr_code') { openNativeQr({ ...response, codeUrl: executed.codeUrl }); return }
     if (!isCurrent()) return
     if (response.rechargeNo && lastFinalRecharge.value?.rechargeNo === response.rechargeNo) return
     const confirmedStatus = await checkRechargeResult({ silent: true })
@@ -547,6 +556,7 @@ async function startRecharge() {
     await showPaymentResultPending(t('account.recharge.requested', { channel: channel.title }))
   } catch (error) {
     if (!isCurrent()) return
+    if (!createFinished) clearPaymentOptionsCache()
     const message = String(error?.errMsg || error?.message || '')
     if (/cancel/i.test(message)) {
       uni.showToast({ title: t('account.recharge.cancelled', { channel: channel.title }), icon: 'none' })

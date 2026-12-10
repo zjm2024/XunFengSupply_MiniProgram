@@ -91,6 +91,7 @@ export async function createWeChatAppRecharge(params = {}) {
     rechargeNo: String(result?.rechargeNo ?? result?.RechargeNo ?? ''),
     status: Number(result?.status ?? result?.Status ?? 0),
     resultCertainty: Number(result?.resultCertainty ?? result?.ResultCertainty ?? 0),
+    clientAction: result?.clientAction ?? result?.ClientAction ?? null,
     clientPayload: result?.clientPayload ?? result?.ClientPayload ?? null,
     expiresAtUtc: result?.expiresAtUtc ?? result?.ExpiresAtUtc ?? null,
     nextQueryAtUtc: result?.nextQueryAtUtc ?? result?.NextQueryAtUtc ?? null,
@@ -115,6 +116,7 @@ export async function createAppRecharge(params = {}) {
     channel: String(result?.channel ?? result?.Channel ?? params.channel ?? ''),
     status: Number(result?.status ?? result?.Status ?? 0),
     resultCertainty: Number(result?.resultCertainty ?? result?.ResultCertainty ?? 0),
+    clientAction: result?.clientAction ?? result?.ClientAction ?? null,
     clientPayload: result?.clientPayload ?? result?.ClientPayload ?? null,
     expiresAtUtc: result?.expiresAtUtc ?? result?.ExpiresAtUtc ?? null,
     nextQueryAtUtc: result?.nextQueryAtUtc ?? result?.NextQueryAtUtc ?? null,
@@ -136,6 +138,7 @@ export async function createNativeRecharge(params = {}) {
     channel: 'wechat_native',
     status: Number(result?.status ?? result?.Status ?? 0),
     resultCertainty: Number(result?.resultCertainty ?? result?.ResultCertainty ?? 0),
+    clientAction: result?.clientAction ?? result?.ClientAction ?? null,
     clientPayload: result?.clientPayload ?? result?.ClientPayload ?? null,
     codeUrl: result?.codeUrl ?? result?.CodeUrl ?? null,
     expiresAtUtc: result?.expiresAtUtc ?? result?.ExpiresAtUtc ?? null,
@@ -204,8 +207,10 @@ export function repayDealerCreditFromBalance(params = {}) {
   })
 }
 
-/** 读取后端实际开放的扫码充值渠道，不接收商户配置。 */
-export async function getRechargeChannels() {
-  const result = await dispatch('Finance', 'Mini.DealerFinanceController', 'GetRechargeChannels', {})
-  return Array.isArray(result) ? result.filter(channel => ['abc_wechat_app', 'abc_wechat_native'].includes(channel)) : []
+/** 读取充值页面公开业务设置。 */
+export async function getRechargeUiSettings() {
+  const result = await dispatch('System', 'Mini.RechargeUiSettingsController', 'GetSettings', {})
+  const values = result?.quickAmounts
+  if (!Array.isArray(values) || values.some(value => !Number.isFinite(Number(value)) || Number(value) <= 0)) throw new Error('充值设置无效')
+  return { quickAmounts: values.map(Number) }
 }

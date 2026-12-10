@@ -31,6 +31,9 @@
             },
             "sdkConfigs" : {
                 "payment" : {
+                    "alipay" : {
+                        "__platform__" : [ "ios", "android" ]
+                    },
                     "weixin" : {
                         "__platform__" : [ "ios", "android" ],
                         "appid" : "wx0000000000000000",
