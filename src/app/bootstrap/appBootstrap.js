@@ -168,7 +168,7 @@ function _fetchBootstrapContext() {
       reject(new AppError('请求超时，请稍后重试', ErrorKind.TIMEOUT, { retryable: true }))
     }, BOOTSTRAP_TIMEOUT)
 
-    getBootstrapContext({ authStrategy: 'passive', timeout: BOOTSTRAP_TIMEOUT })
+    getBootstrapContext({ authStrategy: 'auto', timeout: BOOTSTRAP_TIMEOUT })
       .then((result) => {
         if (isSettled) return // 已超时，忽略迟到响应
         isSettled = true

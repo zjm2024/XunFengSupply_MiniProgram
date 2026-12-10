@@ -138,7 +138,15 @@ export const isTerminalDeviceError = code => TERMINAL.has(code)
 export async function managedDeviceAppShow() {
   const user = useUserStore(), oldToken = user.token
   if (!oldToken) return
-  try { await recoverManagedSession() }
+  try {
+    await recoverManagedSession()
+    if (oldToken === user.token || user.token) {
+      const { getBootstrapContext } = await import('../../api/auth.js')
+      const token = user.token
+      const profile = await getBootstrapContext({ authStrategy: 'auto' })
+      if (token === user.token) user.setLoginData({ userInfo: profile })
+    }
+  }
   catch (error) {
     if (oldToken === user.token && isTerminalDeviceError(error?.errorCode)) {
       await user.logout({ revokeDevice: false })

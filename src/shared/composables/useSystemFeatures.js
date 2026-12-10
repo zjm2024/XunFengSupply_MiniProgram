@@ -5,10 +5,11 @@ import { useUserStore } from '../session/userStore.js'
 import { registerSessionCleanup } from '../session/sessionCleanup.js'
 
 const afterSaleEnabled = ref(false)
+const inventoryAfterSaleEnabled = ref(false)
 let owner = '', generation = 0, refreshing = null
 
 /** 退出、切号时立即失效旧响应，功能策略不持久化缓存。 */
-function clearFeatures() { generation++; owner = ''; refreshing = null; afterSaleEnabled.value = false }
+function clearFeatures() { generation++; owner = ''; refreshing = null; afterSaleEnabled.value = false; inventoryAfterSaleEnabled.value = false }
 registerSessionCleanup('system-features', async () => { clearFeatures() })
 
 /** 页面每次显示校验当前策略，同账号并发读取合并，未知或失败时隐藏新申请入口。 */
@@ -27,9 +28,10 @@ export function useSystemFeatures() {
         const result = await getSystemFeatures()
         if (request !== generation || scope() !== key) return false
         afterSaleEnabled.value = result.afterSaleApplicationEnabled
+        inventoryAfterSaleEnabled.value = result.inventoryAfterSaleApplicationEnabled === true
         return afterSaleEnabled.value
       } catch {
-        if (request === generation && scope() === key) afterSaleEnabled.value = false
+        if (request === generation && scope() === key) { afterSaleEnabled.value = false; inventoryAfterSaleEnabled.value = false }
         return false
       } finally { if (request === generation) refreshing = null }
     })()
@@ -38,5 +40,5 @@ export function useSystemFeatures() {
   }
   watch(scope, () => { refreshFeatures() }, { immediate: true })
   onShow(refreshFeatures)
-  return { afterSaleEnabled: computed(() => afterSaleEnabled.value), refreshFeatures }
+  return { afterSaleEnabled: computed(() => afterSaleEnabled.value), inventoryAfterSaleEnabled: computed(() => inventoryAfterSaleEnabled.value), refreshFeatures }
 }
