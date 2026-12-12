@@ -46,6 +46,7 @@
         </template>
       </AppCard>
     </AppPageState>
+    <OnlinePaymentStatusPopup v-model="onlineFeedbackVisible" :phase="paid ? 'paid' : pending ? 'unknown' : 'error'" :error="onlineFeedbackError" :amount="payment?.amount" :has-intent="pending" :can-check="pending" :can-retry="!pending && Boolean(lastPaymentMethod)" :checking="busy" @retry="retryOnlinePayment" @check="refresh" />
   </view>
 </template>
 <script setup>
@@ -57,6 +58,8 @@ import '@/shared/i18n/expressFee.js'
 import { invalidateFinanceTodos } from '@/shared/api/financeTodos.js'
 import { queryExpressFeeOnline, createExpressFeeOnline, closeExpressFeeOnline } from '@/shared/api/expressFee.js'
 import { createOnlineFeePayment } from '../model/onlineFeePayment.js'
+import OnlinePaymentStatusPopup from '@/shared/payments/OnlinePaymentStatusPopup.vue'
+import { paymentFailureMessage } from '@/shared/payments/paymentFeedback.js'
 import { ensurePaymentAvailable, executePaymentAction, paymentActionReady, normalizePaymentPlatform } from '@/shared/payments/paymentClient.js'
 import { normalizePaymentMethods } from '@/shared/api/paymentOptions.js'
 import { createQrMatrix } from '@/shared/utils/qrMatrix.js'
@@ -75,6 +78,7 @@ const state = ref(PageStatus.LOADING)
 const error = ref('')
 const busy = ref(false)
 const requestingPayment = ref(false)
+const onlineFeedbackVisible = ref(false), onlineFeedbackError = ref(null), lastPaymentMethod = ref(null)
 const matrix = ref([])
 const uniPlatform = normalizePaymentPlatform(uni.getSystemInfoSync().uniPlatform)
 const user = useUserStore()
@@ -97,7 +101,7 @@ const model = createOnlineFeePayment({
     if ((result.feeStatus === 2 || result.feeStatus === 5 || result.cancelPending)
       && (payment.value?.feeStatus !== result.feeStatus || payment.value?.cancelPending !== result.cancelPending)) invalidateFinanceTodos()
     payment.value = result
-    const code = !paid.value && !result.cancelPending && result.feeStatus !== 5 && ![2, 3].includes(result.paymentStatus) ? result.clientAction?.type === 'qr_code' ? result.clientAction.codeUrl || '' : '' : ''
+    const code = !paid.value && !result.cancelPending && result.feeStatus !== 5 && ![2, 3].includes(result.paymentStatus) ? result.clientAction?.type === 'qr_code' && (!lastPaymentMethod.value || lastPaymentMethod.value.action === 'qr_code') ? result.clientAction.codeUrl || '' : '' : ''
     if (code !== lastCode) { lastCode = code; matrix.value = code ? createQrMatrix(code) : [] }
     state.value = PageStatus.CONTENT
     schedule()
@@ -114,15 +118,24 @@ async function run(action, silent = false) {
   const current = generation
   try { return await action() }
   catch (e) {
-    if (visible && generation === current) { error.value = e?.message || t('expressFee.loadFailed'); if (!payment.value) state.value = PageStatus.ERROR }
+    if (visible && generation === current) {
+      error.value = paymentFailureMessage(e, t)
+      // 后台查询保留原单和现有页面，不因短暂故障反复打断客户。
+      if (!silent && lastPaymentMethod.value && lastPaymentMethod.value.action !== 'qr_code') {
+        onlineFeedbackError.value = e
+        onlineFeedbackVisible.value = true
+      }
+      if (!payment.value) state.value = PageStatus.ERROR
+    }
   } finally { if (generation === current) { querying = false; busy.value = false; schedule() } }
 }
 function refresh(silent = false) { return run(() => model.query(), silent === true) }
 async function pay(method) {
   if (busy.value || !channels.value.some(item => item.code === method.code)) return
   const current = generation
+  lastPaymentMethod.value = method
   try { await ensurePaymentAvailable(method, t('expressFee.paymentUnavailable')) }
-  catch (failure) { if (visible && generation === current) error.value = failure.message; return }
+  catch (failure) { if (visible && generation === current) { onlineFeedbackError.value = failure; onlineFeedbackVisible.value = true; error.value = paymentFailureMessage(failure, t) }; return }
   if (!visible || generation !== current || !channels.value.some(item => item.code === method.code)) return
   const result = await run(() => model.pay(payment.value.version, method.code))
   if (!visible || generation !== current) return
@@ -144,7 +157,7 @@ async function resumePayment(result, expectedType) {
     })
   } catch (failure) {
     if (isCurrent() && !/cancel/i.test(String(failure?.errMsg || failure?.message || '')))
-      error.value = failure?.message || t('expressFee.paymentFailed')
+      { error.value = paymentFailureMessage(failure, t); onlineFeedbackError.value = failure; onlineFeedbackVisible.value = true }
   } finally {
     if (attempt === paymentAttempt && generation === current) {
       requestingPayment.value = false
@@ -153,9 +166,11 @@ async function resumePayment(result, expectedType) {
   }
 }
 
+function retryOnlinePayment() { onlineFeedbackVisible.value = false; if (lastPaymentMethod.value) return pay(lastPaymentMethod.value) }
 function closePayment() { return run(() => model.close()) }
 function suspend() {
   visible = false
+  onlineFeedbackVisible.value = false
   generation++
   paymentAttempt++
   requestingPayment.value = false
@@ -173,6 +188,7 @@ function resume() {
   if (!querying) refresh(!!payment.value)
 }
 function reset() {
+  onlineFeedbackVisible.value = false; onlineFeedbackError.value = null; lastPaymentMethod.value = null
   paymentAttempt++
   requestingPayment.value = false
   generation++; clearTimeout(timer); model.suspend(); querying = false; busy.value = false

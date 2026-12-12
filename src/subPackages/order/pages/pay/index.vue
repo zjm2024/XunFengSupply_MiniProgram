@@ -79,21 +79,24 @@
             </button>
           </view>
 
-          <view v-if="payMode === PAYMENT_MODE.CASH" class="pay-methods channel-panel">
+          <view v-if="payMode === PAYMENT_MODE.CASH || methodsError" class="pay-methods channel-panel">
             <view class="method-title">{{ t('order.pay.onlineChannel') }}</view>
-            <text class="method-tip">{{ t('order.pay.channelTip') }}</text>
+            <text v-if="pendingOnlineIntent" class="method-tip">{{ t('order.pay.qrPending') }}</text>
+            <text v-if="methodsLoading" class="method-tip">{{ t('common.loading') }}</text>
+            <AppButton v-else-if="methodsError" variant="ghost" @tap="loadOrderPaymentMethods">{{ t('common.retry') }}</AppButton>
+            <text v-else-if="!cashPaymentMethods.length" class="method-tip">{{ t('order.pay.onlineUnavailable') }}</text>
             <button
               v-for="channel in cashPaymentMethods"
               :key="channel.key"
               class="payment-mode-option channel-option"
               :class="{ active: payType === channel.key }"
-              :disabled="paying || paymentExpired || !orderPayable"
+              :disabled="paying || paymentExpired || !orderPayable || Boolean(pendingOnlineIntent)"
               @click="payType = channel.key"
             >
               <view class="mode-icon"><AppIcon :name="channel.icon" :size="24" use-original-color /></view>
               <view class="mode-copy">
                 <text>{{ channel.label }}</text>
-                <text>{{ channel.description }}</text>
+                <text v-if="channel.description">{{ channel.description }}</text>
               </view>
               <view class="mode-radio"><text v-if="payType === channel.key">✓</text></view>
             </button>
@@ -189,7 +192,7 @@
       </FixedActionBar>
     </template>
     <template #overlay>
-      <ConfirmPopup v-model="nativeQrVisible" :title="t('order.pay.qrTitle')" :show-cancel="false" :show-confirm="false">
+      <ConfirmPopup v-if="isQrPayment" v-model="nativeQrVisible" :title="t(isQrPayment ? 'order.pay.qrTitle' : 'order.pay.onlinePaymentTitle')" :show-cancel="false" :show-confirm="false">
         <view class="order-qr-content">
           <text class="order-qr-label">{{ t('order.pay.amountDue') }}</text>
           <AmountText class="order-qr-amount" :text="'¥' + Number(qrState.intent?.amount || payAmount).toFixed(2)" />
@@ -202,12 +205,13 @@
           </view>
           <view v-if="qrState.phase === 'paid'" class="order-qr-success"><AppIcon name="check" :size="40" color="#168A52" /></view>
           <text v-if="qrState.error" class="order-qr-error" role="alert">{{ qrErrorText }}</text>
-          <AppButton v-if="qrState.phase === 'closed' || (qrState.phase === 'error' && !qrState.intent?.rechargeNo)" block @tap="retryOrderQr">{{ t('order.pay.qrRetry') }}</AppButton>
+          <AppButton v-if="qrState.phase === 'closed' || (qrState.phase === 'error' && !qrState.intent?.rechargeNo)" block @tap="retryOrderQr">{{ t(isQrPayment ? 'order.pay.qrRetry' : 'order.pay.onlineRetry') }}</AppButton>
           <AppButton v-else-if="!['creating','confirming','paid'].includes(qrState.phase)" block :loading="qrChecking" @tap="checkOrderQr">{{ t(qrState.phase === 'confirm-error' ? 'order.pay.qrConfirmRetry' : 'order.pay.qrCheck') }}</AppButton>
           <AppButton block variant="ghost" @tap="nativeQrVisible = false">{{ t('order.pay.qrClose') }}</AppButton>
           <text class="order-qr-footnote">{{ t('order.pay.qrCloseHint') }}</text>
         </view>
       </ConfirmPopup>
+      <OnlinePaymentStatusPopup v-if="!isQrPayment" v-model="nativeQrVisible" :phase="qrState.phase" :error="qrState.error" :amount="qrState.intent?.amount || payAmount" :has-intent="Boolean(qrState.intent?.rechargeNo)" :can-check="Boolean(qrState.intent?.rechargeNo)" :can-retry="qrState.phase === 'closed' || !qrState.intent?.rechargeNo" :checking="qrChecking" @retry="retryOrderQr" @check="checkOrderQr" />
     </template>
   </AppPageShell>
 </template>
@@ -235,8 +239,12 @@ import { AppError, ErrorKind } from '@/shared/api/appError.js'
 import { openAppDialog } from '@/shared/composables/useAppDialog.js'
 import ConfirmPopup from '@/shared/ui/ConfirmPopup/ConfirmPopup.vue'
 import { createQrMatrix } from '@/shared/utils/qrMatrix.js'
-import { createNativeRecharge, getRechargeStatus } from '@/shared/api/dealerFinance.js'
+import { createAppRecharge, getRechargeStatus } from '@/shared/api/dealerFinance.js'
 import { createOrderQrPayment } from '../../model/orderQrPayment.js'
+import { getPaymentOptions } from '@/shared/api/paymentOptions.js'
+import OnlinePaymentStatusPopup from '@/shared/payments/OnlinePaymentStatusPopup.vue'
+import { paymentFailureMessage } from '@/shared/payments/paymentFeedback.js'
+import { ensurePaymentAvailable, executePaymentAction } from '@/shared/payments/paymentClient.js'
 
 const userStore = useUserStore()
 
@@ -255,8 +263,27 @@ let checkoutDisposed = false
 const checkoutPaymentKeys = new Map()
 const payMode = ref(PAYMENT_MODE.COMBINATION)     // 默认使用单一余额账户支付
 const payAmount = ref(0)    // 单位：元（后端返回元）
-// 在线支付在当前收银台展示微信扫码，不跳转充值页。
-const payType = ref('wechat_native')
+const payType = ref('')
+const onlineMethods = ref([])
+const methodsLoading = ref(false)
+const methodsError = ref('')
+let methodsGeneration = 0
+
+async function loadOrderPaymentMethods() {
+  const request = ++methodsGeneration, token = userStore.token
+  methodsLoading.value = true
+  methodsError.value = ''
+  try {
+    const result = await getPaymentOptions({ scene: 'recharge', platform: uni.getSystemInfoSync().uniPlatform })
+    if (checkoutDisposed || !checkoutVisible || request !== methodsGeneration || token !== userStore.token) return
+    onlineMethods.value = result.methods
+    if (pendingOnlineIntent.value) payType.value = pendingOnlineIntent.value.channel || 'wechat_native'
+    else if (!payType.value) payType.value = result.methods[0]?.code || ''
+  } catch (error) {
+    if (checkoutDisposed || !checkoutVisible || request !== methodsGeneration || token !== userStore.token) return
+    onlineMethods.value = []; methodsError.value = error?.message || t('order.pay.onlineUnavailable')
+  } finally { if (request === methodsGeneration) methodsLoading.value = false }
+}
 const paying = ref(false)
 const remainTime = ref(0)   // 剩余时间（秒）
 const paymentExpired = ref(false)
@@ -268,7 +295,21 @@ function canUseDefaultQrAccount(context) {
     && account.fundAccountCode && account.canParticipateCombinationPay
 }
 
-const cashPaymentAvailable = computed(() => Boolean(canUseDefaultQrAccount(finance.value)))
+const pendingOnlineIntent = ref(null)
+function orderOnlineStorageKey(context) {
+  const owner = context.dealerId + ':' + context.currentAccount.accountCustomerId
+  const target = checkoutBatchId.value ? 'batch:' + checkoutBatchId.value : 'order:' + orderId.value
+  return 'order-native-payment:' + owner + ':' + target
+}
+function readPendingOrderIntent(context) {
+  if (!canUseDefaultQrAccount(context) || !(checkoutBatchId.value || orderId.value)) return null
+  return uni.getStorageSync(orderOnlineStorageKey(context)) || null
+}
+const cashPaymentAvailable = computed(() => Boolean(canUseDefaultQrAccount(finance.value)) && (onlineMethods.value.length > 0 || Boolean(pendingOnlineIntent.value)))
+watch([pendingOnlineIntent, onlineMethods], () => {
+  if (pendingOnlineIntent.value) payType.value = pendingOnlineIntent.value.channel || 'wechat_native'
+  else if (!payType.value) payType.value = onlineMethods.value[0]?.code || ''
+})
 
 
 const nativeQrVisible = ref(false)
@@ -277,29 +318,34 @@ const qrChecking = ref(false)
 let qrPayment = null
 let qrPollTimer = null
 let qrPollCount = 0
+const isQrPayment = computed(() => {
+  const intent = qrState.value.intent
+  const method = onlineMethods.value.find(item => item.code === (intent?.channel || payType.value))
+  return (intent?.action || method?.action || (intent?.codeUrl ? 'qr_code' : '')) === 'qr_code'
+})
 const qrMatrix = computed(() => {
   // 倒计时让后台返回和二维码有效期同步刷新；过期码只查询原单，不新建第二笔。
   void remainTime.value
   const intent = qrState.value.intent
-  if (!intent?.codeUrl || !['pending','unknown'].includes(qrState.value.phase)) return []
+  if (!isQrPayment.value || !intent?.codeUrl || !['pending','unknown'].includes(qrState.value.phase)) return []
   if (intent.expiresAtUtc && parseUtcToLocal(intent.expiresAtUtc).getTime() <= Date.now()) return []
   try { return createQrMatrix(intent.codeUrl) } catch { return [] }
 })
 const qrStatusText = computed(() => {
   const phase = qrState.value.phase
-  if (phase === 'creating') return t('order.pay.qrCreating')
+  if (phase === 'creating') return t(isQrPayment.value ? 'order.pay.qrCreating' : 'order.pay.onlineCreating')
   if (phase === 'confirming') return t('order.pay.qrConfirming')
   if (phase === 'paid') return t('order.pay.paid')
-  if (phase === 'confirm-error') return t('order.pay.qrConfirmFailed')
-  if (phase === 'closed') return t('order.pay.qrClosed')
+  if (phase === 'confirm-error') return t(isQrPayment.value ? 'order.pay.qrConfirmFailed' : 'order.pay.onlineConfirmFailed')
+  if (phase === 'closed') return t(isQrPayment.value ? 'order.pay.qrClosed' : 'order.pay.onlineClosed')
   return t(qrMatrix.value.length ? 'order.pay.qrScan' : 'order.pay.qrPending')
 })
 const qrErrorText = computed(() => {
   const key = { PAYMENT_FACT_MISMATCH: 'qrFactMismatch', PAYMENT_CONTEXT_CHANGED: 'qrContextChanged' }[qrState.value.error]
-  return key ? t('order.pay.' + key) : qrState.value.error
+  return key ? t('order.pay.' + key) : paymentFailureMessage(qrState.value.error, t)
 })
 watch([nativeQrVisible, () => qrState.value.phase], syncQrPolling)
-watch(() => userStore.token, () => { qrPayment?.dispose(); qrPayment = null; nativeQrVisible.value = false; clearTimeout(qrPollTimer) })
+watch(() => userStore.token, () => { methodsGeneration++; onlineMethods.value = []; payType.value = ''; pendingOnlineIntent.value = null; qrPayment?.dispose(); qrPayment = null; nativeQrVisible.value = false; clearTimeout(qrPollTimer); if (checkoutVisible && !checkoutDisposed) void loadOrderPaymentMethods() })
 
 /** 页面可见且弹层待确认时有限轮询；关闭、离页和终态立即停止。 */
 function syncQrPolling() {
@@ -307,22 +353,47 @@ function syncQrPolling() {
   if (!checkoutVisible || !nativeQrVisible.value || qrPollCount >= 120 || !['pending','unknown'].includes(qrState.value.phase)) return
   qrPollTimer = setTimeout(async () => { qrPollCount++; await qrPayment?.check(); syncQrPolling() }, 3000)
 }
-/** 扫码款进入主体默认资金账户，服务端确认到账后再使用该账户结单。 */
+/** 线上充值款进入主体默认资金账户，服务端确认到账后再使用该账户结单。 */
 async function openOrderQr() {
+  const token = userStore.token
   const context = await getDealerFinanceContext()
+  if (token !== userStore.token || checkoutDisposed || !checkoutVisible) return
   const account = context.currentAccount
   if (!canUseDefaultQrAccount(context)) throw localError('qrAccountUnavailable')
   finance.value = context
+  const saved = readPendingOrderIntent(context)
+  pendingOnlineIntent.value = saved
+  const method = onlineMethods.value.find(item => item.code === (saved ? saved.channel || 'wechat_native' : payType.value))
+  if (!saved && !method) throw localError('onlineUnavailable')
+  // 新意图持久化前完成本机预检；能力缺失不会留下锁死渠道的未提交意图。
+  if (!saved) {
+    await ensurePaymentAvailable(method, t('order.pay.onlineUnavailable'))
+    if (token !== userStore.token || checkoutDisposed || !checkoutVisible) return
+  }
   if (!qrPayment) {
     const token = userStore.token
-    const owner = context.dealerId + ':' + account.accountCustomerId
-    const target = checkoutBatchId.value ? 'batch:' + checkoutBatchId.value : 'order:' + orderId.value
-    const key = 'order-native-payment:' + owner + ':' + target
+    const key = orderOnlineStorageKey(context)
     qrPayment = createOrderQrPayment({
       storage: { get: () => uni.getStorageSync(key) || null, set: value => uni.setStorageSync(key, value), remove: () => uni.removeStorageSync(key) },
-      createIntent: createNativeRecharge, readStatus: getRechargeStatus,
+      createIntent: async intent => {
+        // 持久化旧请求按原渠道恢复；只有新意图才使用当前目录选项。
+        const original = onlineMethods.value.find(item => item.code === intent.channel)
+        if (original && saved?.clientRequestId === intent.clientRequestId) await ensurePaymentAvailable(original, t('order.pay.onlineUnavailable'))
+        if (userStore.token !== token || checkoutDisposed || !checkoutVisible) throw localError('qrContextChanged')
+        return createAppRecharge({ ...intent, channel: intent.channel || 'wechat_native' })
+      }, readStatus: getRechargeStatus,
+      executeAction: (action, intent) => executePaymentAction(action, {
+        invalidMessage: t('order.pay.failed'), unavailableMessage: t('order.pay.onlineUnavailable'),
+        expectedType: intent.action, isCurrent: () => userStore.token === token && !checkoutDisposed,
+      }),
+      formatError: error => error,
       isCurrent: () => userStore.token === token,
-      onChange: value => { qrState.value = value },
+      getContext: () => ({ amount: Number(payAmount.value),
+        accountCustomerId: finance.value.currentAccount?.accountCustomerId,
+        fundAccountCode: finance.value.currentAccount?.fundAccountCode,
+        allowOrderPayment: orderPayable.value && !paymentExpired.value,
+      }),
+      onChange: value => { qrState.value = value; pendingOnlineIntent.value = ['closed','paid'].includes(value.phase) ? null : value.intent },
       onPaid: result => handlePaid(result),
       confirmOrder: intent => submitPayment({
         orderId: orderId.value, clientRequestId: 'order-qr-confirm-' + intent.rechargeNo,
@@ -333,10 +404,10 @@ async function openOrderQr() {
   }
   qrPollCount = 0
   nativeQrVisible.value = true
-  await qrPayment.open({ amount: Number(payAmount.value), fundAccountCode: account.fundAccountCode, accountCustomerId: account.accountCustomerId })
+  await qrPayment.open({ amount: Number(payAmount.value), fundAccountCode: account.fundAccountCode, accountCustomerId: account.accountCustomerId, channel: saved ? saved.channel || 'wechat_native' : payType.value, action: saved ? saved.action || 'qr_code' : method?.action })
 }
 /** 弹层重试仍保留错误提示，不制造未处理Promise。 */
-async function retryOrderQr() { try { await openOrderQr() } catch (error) { uni.showToast({ title: error?.message || t('order.pay.failed'), icon: 'none' }) } }
+async function retryOrderQr() { try { await openOrderQr() } catch (error) { uni.showToast({ title: paymentFailureMessage(error, t), icon: 'none' }) } }
 /** 手动查询和失败重试均复用同一到账单及订单确认幂等键。 */
 async function checkOrderQr() {
   if (qrChecking.value) return
@@ -396,18 +467,15 @@ const allocationTotal = computed(() => selectedAccountIds.value.reduce(
 ))
 const availableCreditAmount = computed(() => Math.max(0, Number(finance.value.credit?.availableAmount || 0)))
 const paymentModeOptions = computed(() => [
-  { value: PAYMENT_MODE.CASH, label: t('order.pay.cash'), description: t(cashPaymentAvailable.value ? 'order.pay.cashDescription' : 'order.pay.qrAccountUnavailable'), icon: 'pay-cash', disabled: !cashPaymentAvailable.value },
+  { value: PAYMENT_MODE.CASH, label: t('order.pay.cash'), description: t(!canUseDefaultQrAccount(finance.value) ? 'order.pay.qrAccountUnavailable' : methodsLoading.value ? 'common.loading' : cashPaymentAvailable.value ? 'order.pay.cashDescription' : 'order.pay.onlineUnavailable'), icon: 'pay-cash', disabled: !cashPaymentAvailable.value },
   { value: PAYMENT_MODE.CREDIT, label: t('order.pay.credit'), description: t('order.pay.creditDescription'), icon: 'pay-credit', disabled: Number(finance.value.credit?.status) !== 1 },
   { value: PAYMENT_MODE.COMBINATION, label: t('order.pay.balance'), description: t('order.pay.balanceDescription'), icon: 'pay-combine', disabled: availableAccounts.value.length === 0 },
 ])
-const cashPaymentMethods = computed(() => [
-  { key: 'wechat_native', label: t('order.pay.wechatNative'), description: t('order.pay.wechatNativeDescription'), icon: 'pay-wechat' },
-  { key: 'wechat', label: t('order.pay.wechat'), description: t('order.pay.wechatDescription'), icon: 'pay-wechat' },
-  { key: 'alipay', label: t('order.pay.alipay'), description: t('order.pay.alipayDescription'), icon: 'pay-alipay' },
-].filter(channel => channel.key === 'wechat_native'))
+const cashPaymentMethods = computed(() => onlineMethods.value.map(method => ({ ...method, label: method.name, icon: method.icon || 'pay-cash' })))
 const confirmButtonText = computed(() => {
   if (paying.value) return t('order.pay.paying')
   if (paymentExpired.value) return t('order.pay.paymentEnded')
+  if (payMode.value === PAYMENT_MODE.CASH && pendingOnlineIntent.value) return t('order.pay.qrCheck')
   if (payMode.value === PAYMENT_MODE.CASH && !cashPaymentAvailable.value) return t('order.pay.cashUnavailable')
   return payMode.value === PAYMENT_MODE.CREDIT ? t('order.pay.confirmCredit') : t('order.pay.confirm')
 })
@@ -431,6 +499,7 @@ onShow(() => {
   checkoutVisible = true
   if (paidResult || qrState.value.phase === 'paid') { handlePaid(paidResult || qrState.value.paymentResult); return }
   if (nativeQrVisible.value && qrPayment) { qrPayment.check().then(syncQrPolling); return }
+  void loadOrderPaymentMethods()
   if (checkoutBatchId.value && !paying.value) resumeCheckoutConfirmation()
   else if (orderId.value && !paying.value) loadOrderInfo()
 
@@ -438,6 +507,8 @@ onShow(() => {
 
 onHide(() => {
   checkoutVisible = false
+  methodsGeneration++
+  methodsLoading.value = false
   clearTimeout(checkoutConfirmationTimer)
   checkoutReadAgain = false
   clearTimeout(qrPollTimer)
@@ -446,6 +517,7 @@ onHide(() => {
 
 onUnmounted(() => {
   checkoutDisposed = true
+  methodsGeneration++
   clearTimeout(qrPollTimer)
   qrPayment?.dispose()
   checkoutVisible = false
@@ -677,7 +749,11 @@ function submitPayment(params) {
 
 async function loadFinanceContext() {
   try {
-    finance.value = await getDealerFinanceContext()
+    const token = userStore.token
+    const context = await getDealerFinanceContext()
+    if (token !== userStore.token || checkoutDisposed) return
+    finance.value = context
+    pendingOnlineIntent.value = readPendingOrderIntent(context)
     if (payMode.value === PAYMENT_MODE.COMBINATION) autoAllocate()
   } catch (error) {
     console.error('加载收银台资金信息失败:', error)
@@ -754,7 +830,10 @@ async function handleConfirmPay() {
     throw localError('cashIntegration')
   } catch (e) {
     console.error('支付失败:', e)
-    uni.showToast({ title: e.message || t('order.pay.failed'), icon: 'none' })
+    if (payMode.value === PAYMENT_MODE.CASH && onlineMethods.value.find(method => method.code === payType.value)?.action !== 'qr_code') {
+      qrState.value = { ...qrState.value, phase: 'error', error: e }
+      nativeQrVisible.value = true
+    } else uni.showToast({ title: e.message || t('order.pay.failed'), icon: 'none' })
   } finally {
     paying.value = false
   }

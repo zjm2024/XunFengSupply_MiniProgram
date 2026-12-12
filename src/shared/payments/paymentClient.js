@@ -1,3 +1,5 @@
+function paymentError(code, message) { return Object.assign(new Error(message), { paymentErrorCode: code }) }
+
 const sdkProviders = { wechat_sdk: 'wxpay', alipay_sdk: 'alipay' }
 const supported = new Set(['wechat_sdk', 'alipay_sdk', 'qr_code', 'web_redirect'])
 
@@ -15,18 +17,18 @@ export function paymentActionReady(action) {
 
 /** 原始签名字段只校验，不根据渠道名拼装、改写或重新签名。 */
 export function parseBankWeChatOrder(payload, invalidMessage) {
-  if (typeof payload === 'string') { try { payload = JSON.parse(payload) } catch { throw Error(invalidMessage) } }
+  if (typeof payload === 'string') { try { payload = JSON.parse(payload) } catch { throw paymentError('PAYMENT_ACTION_INVALID', invalidMessage) } }
   const fields = ['appid', 'partnerid', 'prepayid', 'package', 'noncestr', 'timestamp', 'sign']
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw Error(invalidMessage)
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw paymentError('PAYMENT_ACTION_INVALID', invalidMessage)
   const order = Object.fromEntries(fields.map(key => [key, key === 'timestamp' && typeof payload[key] === 'number' && Number.isFinite(payload[key]) ? String(payload[key]) : payload[key]]))
-  if (fields.some(key => typeof order[key] !== 'string' || !order[key].trim())) throw Error(invalidMessage)
+  if (fields.some(key => typeof order[key] !== 'string' || !order[key].trim())) throw paymentError('PAYMENT_ACTION_INVALID', invalidMessage)
   return order
 }
 
 function requireProvider(provider, unavailableMessage) {
   return new Promise((resolve, reject) => uni.getProvider({ service: 'payment',
-    success: result => result.provider?.includes(provider) ? resolve() : reject(Error(unavailableMessage)),
-    fail: () => reject(Error(unavailableMessage)),
+    success: result => result.provider?.includes(provider) ? resolve() : reject(paymentError('PAYMENT_PROVIDER_UNAVAILABLE', unavailableMessage)),
+    fail: () => reject(paymentError('PAYMENT_PROVIDER_UNAVAILABLE', unavailableMessage)),
   }))
 }
 
@@ -35,35 +37,35 @@ export function ensureBankWeChatAvailable(message) { return requireProvider('wxp
 /** 创建新付款前核对本机执行能力，不能因后端声明支持就假设安装包含有SDK。 */
 export async function ensurePaymentAvailable(method, message) {
   const platform = normalizePaymentPlatform(uni.getSystemInfoSync().uniPlatform)
-  if (!supportsPaymentMethod(method, platform)) throw Error(message)
+  if (!supportsPaymentMethod(method, platform)) throw paymentError('PAYMENT_PROVIDER_UNAVAILABLE', message)
   if (sdkProviders[method.action]) await requireProvider(method.provider, message)
-  if (method.action === 'web_redirect' && !(globalThis.plus?.runtime?.openURL || (platform === 'h5' && globalThis.location?.assign))) throw Error(message)
+  if (method.action === 'web_redirect' && !(globalThis.plus?.runtime?.openURL || (platform === 'h5' && globalThis.location?.assign))) throw paymentError('PAYMENT_PROVIDER_UNAVAILABLE', message)
 }
 
 /** 执行动作后由业务页面查后端结果；SDK/网页回跳都不表示资金已到账。 */
 export async function executePaymentAction(action, { invalidMessage, unavailableMessage, isCurrent = () => true, expectedType } = {}) {
-  if (!action || !supported.has(action.type) || expectedType && action.type !== expectedType) throw Error(invalidMessage)
+  if (!action || !supported.has(action.type) || expectedType && action.type !== expectedType) throw paymentError('PAYMENT_ACTION_INVALID', invalidMessage)
   const platform = normalizePaymentPlatform(uni.getSystemInfoSync().uniPlatform)
   if (action.type === 'qr_code') {
-    if (typeof action.codeUrl !== 'string' || !action.codeUrl.trim()) throw Error(invalidMessage)
+    if (typeof action.codeUrl !== 'string' || !action.codeUrl.trim()) throw paymentError('PAYMENT_ACTION_INVALID', invalidMessage)
     return isCurrent() ? { type: 'qr_code', codeUrl: action.codeUrl } : null
   }
   const provider = sdkProviders[action.type]
   if (provider) {
-    if (platform !== 'app' || action.provider !== provider) throw Error(unavailableMessage)
+    if (platform !== 'app' || action.provider !== provider) throw paymentError('PAYMENT_PROVIDER_UNAVAILABLE', unavailableMessage)
     const orderInfo = action.type === 'wechat_sdk' ? parseBankWeChatOrder(action.orderInfo, invalidMessage) : action.orderString
-    if (typeof orderInfo === 'string' && !orderInfo.trim() || orderInfo == null) throw Error(invalidMessage)
-    if (action.type === 'alipay_sdk' && typeof orderInfo !== 'string') throw Error(invalidMessage)
+    if (typeof orderInfo === 'string' && !orderInfo.trim() || orderInfo == null) throw paymentError('PAYMENT_ACTION_INVALID', invalidMessage)
+    if (action.type === 'alipay_sdk' && typeof orderInfo !== 'string') throw paymentError('PAYMENT_ACTION_INVALID', invalidMessage)
     await requireProvider(provider, unavailableMessage)
     if (!isCurrent()) return null
     await new Promise((resolve, reject) => uni.requestPayment({ provider, orderInfo, success: resolve, fail: reject }))
     return { type: action.type }
   }
-  if (!['app', 'h5'].includes(platform) || typeof action.url !== 'string' || !/^https:\/\/[^\s/@]+(?:[/?#]|$)/i.test(action.url)) throw Error(invalidMessage)
+  if (!['app', 'h5'].includes(platform) || typeof action.url !== 'string' || !/^https:\/\/[^\s/@]+(?:[/?#]|$)/i.test(action.url)) throw paymentError('PAYMENT_ACTION_INVALID', invalidMessage)
   if (!isCurrent()) return null
   if (platform === 'app' && globalThis.plus?.runtime?.openURL) globalThis.plus.runtime.openURL(action.url)
   else if (platform === 'h5' && globalThis.location?.assign) globalThis.location.assign(action.url)
-  else throw Error(unavailableMessage)
+  else throw paymentError('PAYMENT_PROVIDER_UNAVAILABLE', unavailableMessage)
   return { type: 'web_redirect' }
 }
 

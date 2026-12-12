@@ -2,8 +2,8 @@
     "name" : "薰风经销商采购平台（测试版）",
     "appid" : "__UNI__A231FFD",
     "description" : "薰风羽毛球B2B经销商签约采购对账售后全流程平台",
-    "versionName" : "1.0.8",
-    "versionCode" : 108,
+    "versionName" : "1.0.9",
+    "versionCode" : 109,
     "transformPx" : false,
     "app-plus" : {
         "usingComponents" : true,

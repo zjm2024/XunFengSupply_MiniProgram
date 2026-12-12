@@ -84,6 +84,7 @@
       </AppContent>
     </template>
     <template #overlay>
+      <OnlinePaymentStatusPopup v-model="onlineFeedbackVisible" :phase="onlineFeedbackPhase" :error="onlineFeedbackError" :amount="pendingRequestAmount || rechargeAmount" :channel-name="selectedPaymentChannel.title" :has-intent="Boolean(pendingRechargeNo)" :can-check="Boolean(pendingRechargeNo)" :can-retry="!pendingRechargeNo" :checking="checkingRecharge" @retry="retryOnlinePayment" @check="checkRechargeResult()" />
       <ConfirmPopup v-model="nativeQrVisible" :title="t('account.recharge.qrTitle')" :show-cancel="false" :show-confirm="false">
         <view class="native-qr-content">
           <text class="finance-meta">{{ t('account.recharge.amount') }}</text>
@@ -130,6 +131,8 @@ import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppContent from '@/shared/ui/AppContent/AppContent.vue'
 import AppIcon from '@/shared/ui/AppIcon/AppIcon.vue'
+import OnlinePaymentStatusPopup from '@/shared/payments/OnlinePaymentStatusPopup.vue'
+import { paymentFailureMessage } from '@/shared/payments/paymentFeedback.js'
 import { ensurePaymentAvailable, executePaymentAction, paymentActionReady, normalizePaymentPlatform } from '@/shared/payments/paymentClient.js'
 import { getPaymentOptions, clearPaymentOptionsCache } from '@/shared/api/paymentOptions.js'
 import { createAppRecharge, getRechargeStatus, getDealerFinanceContext } from '@/shared/api/dealerFinance.js'
@@ -174,6 +177,7 @@ const pendingStorageKey = computed(() => {
   return rechargeOrderId.value
     ? `${pendingRechargeStorageKey}:order:${rechargeOrderId.value}` : pendingRechargeStorageKey
 })
+const onlineFeedbackVisible = ref(false), onlineFeedbackPhase = ref('error'), onlineFeedbackError = ref(null)
 const nativeQrVisible = ref(false)
 const nativeQrLink = ref('')
 const nativeQrNumber = ref('')
@@ -219,6 +223,8 @@ function resetRechargeSession() {
   clearPaymentOptionsCache()
   stopNativeQrClock()
   rechargeRealtime.stop()
+  onlineFeedbackVisible.value = false
+  onlineFeedbackError.value = null
   nativeQrVisible.value = false
   nativeQrMatrix.value = []
   nativeQrLink.value = ''
@@ -235,7 +241,7 @@ watch(() => [userStore.token, userStore.userId], ([token, userId], previous) => 
   } else syncRechargeRealtime()
 }, { flush: 'sync' })
 
-const selectedPaymentChannel = computed(() => visiblePaymentChannels.value.find(item => item.key === selectedChannel.value) || visiblePaymentChannels.value[0] || { key: '', title: '', provider: '', disabled: true })
+const selectedPaymentChannel = computed(() => visiblePaymentChannels.value.find(item => item.key === selectedChannel.value) || { key: selectedChannel.value, title: '', provider: '', disabled: true })
 const rechargeButtonText = computed(() => submitting.value
   ? t('account.recharge.starting')
   : t('account.recharge.start'))
@@ -292,7 +298,7 @@ async function loadRechargeChannels() {
     paymentChannels.value = ui.methods
     quickAmounts.value = ui.quickAmounts
     enabledRechargeChannels.value = channels
-    if (!channels.includes(selectedChannel.value)) selectedChannel.value = channels[0] || ''
+    if (!selectedChannel.value) selectedChannel.value = channels[0] || ''
   } catch {
     // 失败响应也只属于发起它的页面代际和账号，不能清空后来已确认的渠道和快捷金额。
     if (!pageVisible || current !== channelGeneration || identity !== JSON.stringify([userStore.userId, userStore.dealerId, userStore.token])) return
@@ -412,6 +418,8 @@ function applyRechargeResult(response) {
   const number = String(response.rechargeNo || pendingRechargeNo.value || '')
   if (response.status === 2) {
     lastFinalRecharge.value = { rechargeNo: number, status: response.status }
+    onlineFeedbackPhase.value = 'paid'
+    onlineFeedbackError.value = null
     if (nativeQrNumber.value === number) {
       nativeQrStatus.value = 2
       stopNativeQrClock()
@@ -425,6 +433,8 @@ function applyRechargeResult(response) {
     }
   } else if ([3, 4].includes(response.status)) {
     lastFinalRecharge.value = { rechargeNo: number, status: response.status }
+    onlineFeedbackPhase.value = 'closed'
+    onlineFeedbackError.value = null
     if (nativeQrNumber.value === number) {
       nativeQrStatus.value = response.status
       stopNativeQrClock()
@@ -461,7 +471,7 @@ function checkRechargeResult({ silent = false, afterCurrent = false } = {}) {
       else if (!silent && pageVisible) uni.showToast({ title: t([3, 4].includes(response.status) ? 'account.recharge.closedTitle' : 'account.recharge.stillPending'), icon: 'none' })
       return response.status
     } catch (error) {
-      if (!silent && pageVisible) uni.showToast({ title: error?.message || t('account.recharge.checkFailed'), icon: 'none' })
+      if (!silent && pageVisible) uni.showToast({ title: paymentFailureMessage(error, t), icon: 'none' })
       return null
     } finally {
       checkingRecharge.value = false
@@ -478,12 +488,16 @@ async function startRecharge() {
   if (!/^\d+(?:\.\d{1,2})?$/.test(initialAmount) || Number(initialAmount) <= 0) {
     uni.showToast({ title: t('account.recharge.amountInvalid'), icon: 'none' }); return
   }
+  const selectedBeforeRefresh = { ...selectedPaymentChannel.value }
   confirmingRecharge.value = true
   try { await loadRechargeChannels() } finally { confirmingRecharge.value = false }
   if (!pageVisible) return
   const channel = { ...selectedPaymentChannel.value }
   const channelIsAvailable = () => visiblePaymentChannels.value.some(item => item.key === channel.key && !item.disabled)
-  if (!channelIsAvailable()) return
+  if (!channelIsAvailable()) {
+    uni.showToast({ title: t('account.recharge.unavailableTitle', { channel: selectedBeforeRefresh.title || channel.title }), icon: 'none' })
+    return
+  }
   const amount = rechargeAmount.value.trim()
   if (!/^\d+(?:\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) {
     uni.showToast({ title: t('account.recharge.amountInvalid'), icon: 'none' })
@@ -510,11 +524,12 @@ async function startRecharge() {
     confirmingRecharge.value = false
   }
   let createFinished = false
+  let createdRechargeNo = ''
   try {
     {
       try { await ensurePaymentAvailable(channel, t('account.recharge.unavailableContent', { channel: channel.title })) }
-      catch {
-        if (isCurrent()) await openAppDialog({ title: t('account.recharge.unavailableTitle', { channel: channel.title }), description: t('account.recharge.unavailableContent', { channel: channel.title }), showCancel: false, confirmText: t('common.confirm') })
+      catch (error) {
+        if (isCurrent()) showOnlinePaymentFeedback(error)
         return
       }
     }
@@ -529,6 +544,7 @@ async function startRecharge() {
     })
     if (!isCurrent()) return
     createFinished = true
+    createdRechargeNo = String(response.rechargeNo || '')
     rememberRecharge(response)
     if ([3, 4].includes(response.status)) {
       clearPendingRequest()
@@ -540,7 +556,7 @@ async function startRecharge() {
       return
     }
     if (!paymentActionReady(response.clientAction)) {
-      await showPaymentResultPending(t('account.recharge.acceptedHint'))
+      await showPaymentResultPending()
       return
     }
     const executed = await executePaymentAction(response.clientAction, {
@@ -553,21 +569,26 @@ async function startRecharge() {
     if (response.rechargeNo && lastFinalRecharge.value?.rechargeNo === response.rechargeNo) return
     const confirmedStatus = await checkRechargeResult({ silent: true })
     if ([2, 3, 4].includes(confirmedStatus)) return
-    await showPaymentResultPending(t('account.recharge.requested', { channel: channel.title }))
+    await showPaymentResultPending()
   } catch (error) {
     if (!isCurrent()) return
+    // 推送或查询已确认终态后，迟到的客户端错误不能把本次支付改成失败。
+    if (createdRechargeNo && lastFinalRecharge.value?.rechargeNo === createdRechargeNo) return
     if (!createFinished) clearPaymentOptionsCache()
-    const message = String(error?.errMsg || error?.message || '')
-    if (/cancel/i.test(message)) {
-      uni.showToast({ title: t('account.recharge.cancelled', { channel: channel.title }), icon: 'none' })
-    } else {
-      uni.showToast({ title: message || t('account.recharge.startFailed', { channel: channel.title }), icon: 'none' })
-    }
+    if (channel.action === 'qr_code') uni.showToast({ title: paymentFailureMessage(error, t), icon: 'none' })
+    else showOnlinePaymentFeedback(error)
   } finally {
     submitting.value = false
     if (isCurrent()) await loadFinance()
   }
 }
+
+function showOnlinePaymentFeedback(error) {
+  onlineFeedbackError.value = error
+  onlineFeedbackPhase.value = pendingRechargeNo.value ? 'unknown' : 'error'
+  onlineFeedbackVisible.value = true
+}
+function retryOnlinePayment() { onlineFeedbackVisible.value = false; return startRecharge() }
 
 /** 展示服务端返回的 Native 支付二维码；关闭弹层不会清除幂等上下文，便于继续查看或重试。 */
 function openNativeQr(response) {
@@ -620,9 +641,11 @@ function copyNativeQrLink() {
 }
 
 /** 在客户端调起结束后统一说明服务端确认语义，并引导查看可靠状态。 */
-function showPaymentResultPending(content) {
-  return openAppDialog({ title: t('account.recharge.pendingTitle'), description: content,
-    confirmText: t('common.confirm'), showCancel: false })
+function showPaymentResultPending() {
+  onlineFeedbackError.value = null
+  onlineFeedbackPhase.value = 'unknown'
+  onlineFeedbackVisible.value = true
+  return Promise.resolve()
 }
 
 function goToRecords() { navigator.navigateTo(routes.account.rechargeRecords()) }
