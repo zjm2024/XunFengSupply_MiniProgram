@@ -9,7 +9,7 @@
     ></image>
     
     <!-- 品牌名 -->
-    <text class="brand-name">薰风</text>
+    <text class="brand-name">薰风云订货</text>
     
     <!-- 副标题 -->
     <text class="brand-subtitle">{{ t('main.startup.platform') }}</text>

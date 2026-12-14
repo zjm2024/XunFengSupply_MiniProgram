@@ -21,7 +21,7 @@
       </view>
     </view>
 
-    <text v-if="showBrand" class="initializing-brand">薰风体育 · {{ t('common.ui.platform') }}</text>
+    <text v-if="showBrand" class="initializing-brand">{{ t('common.ui.platform') }}</text>
   </view>
 </template>
 

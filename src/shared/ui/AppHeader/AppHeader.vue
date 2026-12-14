@@ -57,7 +57,7 @@
         />
         <!-- Logo（首页） -->
         <view v-else-if="showLogo" class="logo-btn" hover-class="wechat-press" :hover-start-time="0" :hover-stay-time="80" @tap="handleHome">
-          <text class="logo-text">薰风</text>
+          <text class="logo-text">薰风云订货</text>
         </view>
         <!-- 占位 -->
         <view v-else class="placeholder"></view>

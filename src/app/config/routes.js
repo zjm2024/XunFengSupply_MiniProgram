@@ -149,7 +149,7 @@ export const ROUTE_META = Object.freeze({
     owner: null,
   },
   [HOME]: {
-    title: '薰风经销商',
+    title: '薰风云订货',
     requireAuth: true,
     requireSign: false,
     allowFrozen: false,
