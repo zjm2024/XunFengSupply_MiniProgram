@@ -106,11 +106,6 @@
                 <text class="promotion-notice">{{ t('commerce.product.promotionHint') }}</text>
               </view>
 
-              <view v-if="sizeRecommendationHtml" class="size-recommendation-card">
-                <view class="section-title">{{ t('commerce.product.sizeRecommendation') }}</view>
-                <rich-text class="size-recommendation-rich-text" :nodes="sizeRecommendationHtml" />
-              </view>
-
               <view
                 class="batch-purchase-entry"
                 :class="{ disabled: !hasPurchasableSku }"
@@ -145,19 +140,25 @@
                 </view>
               </view>
 
-              <!-- 后台商品介绍支持富文本和详情图片 -->
-              <view class="detail-description">
-                <view class="detail-description-heading">
-                  <view class="heading-line"></view>
-                  <text class="detail-description-title">{{ t('commerce.product.description') }}</text>
-                  <view class="heading-line"></view>
-                </view>
-                <rich-text v-if="detailHtml" class="detail-rich-text" :nodes="detailHtml" />
-                <view v-else class="detail-empty">
-                  <text>{{ t('commerce.product.emptyDescription') }}</text>
-                </view>
-              </view>
             </view>
+
+            <view v-if="sizeRecommendationHtml" class="size-recommendation-card">
+              <view class="section-title">{{ t('commerce.product.sizeRecommendation') }}</view>
+              <rich-text class="size-recommendation-rich-text" :nodes="sizeRecommendationHtml" />
+            </view>
+
+            <!-- 后台商品介绍支持富文本和详情图片 -->
+            <view class="detail-description">
+              <view class="detail-description-heading">
+                <view class="heading-line"></view>
+                <text class="detail-description-title">{{ t('commerce.product.description') }}</text>
+                <view class="heading-line"></view>
+              </view>
+              <rich-text v-if="detailHtml" class="detail-rich-text" :nodes="detailHtml" />
+              <view v-else class="detail-empty">
+                <text>{{ t('commerce.product.emptyDescription') }}</text>
+              </view>
+              </view>
           </view>
         </app-page-state>
       </AppContent>
@@ -166,6 +167,9 @@
         :images="displayImages"
         :initial-index="imageViewerStartIndex"
       />
+    </template>
+
+    <template #overlay>
       <SingleSkuPurchaseSheet
         v-model:visible="purchaseSheetVisible"
         :product="product"
@@ -492,6 +496,15 @@ function localError(messageKey) {
   width: calc(40px + var(--page-content-gutter, 16px));
 }
 
+.action-btn + .action-btn {
+  margin-left: 12px;
+}
+
+.product-detail-layout > .size-recommendation-card,
+.product-detail-layout > .detail-description {
+  grid-column: 1 / -1;
+}
+
 .product-detail-layout .media-card {
   background: var(--surface-card, #fff) !important;
   box-shadow: none;
@@ -511,6 +524,11 @@ function localError(messageKey) {
 
   .product-detail-layout .image-swiper {
     height: min(100vw, 540px);
+  }
+
+  .product-detail-layout > .size-recommendation-card,
+  .product-detail-layout > .detail-description {
+    margin: 0 var(--page-content-gutter, 16px) 20px;
   }
 
   .product-detail-layout .detail-main {
