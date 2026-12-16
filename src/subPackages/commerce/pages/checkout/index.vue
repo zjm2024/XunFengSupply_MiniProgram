@@ -641,8 +641,13 @@ async function loadCheckoutData() {
 
 /** 沿用原预览参数、序列保护和旧预览回退，只本地化错误。 */
 async function refreshPreview({ silent = false, omitGifts = false } = {}) {
-  if (checkoutItems.value.length === 0 || previewing.value) return null
+  // 地址或承运商可在上一轮报价期间改变。只允许最后一次选择更新预览和加载状态。
   const requestId = ++previewSequence
+  if (checkoutItems.value.length === 0) {
+    previewing.value = false
+    previewData.value = null
+    return null
+  }
   const previousPreview = previewData.value
   previewing.value = true
   previewFailure.value = null

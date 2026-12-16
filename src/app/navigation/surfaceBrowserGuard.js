@@ -1,3 +1,5 @@
+import { HOME, LOGIN, STARTUP, normalizeRoutePath } from '../config/routes.js'
+import storage from '../../shared/utils/storage.js'
 import { publicShareUrl } from '../config/sharePublicRoutes.js'
 import { isSurfaceRouteAllowed } from './routeGuard.js'
 import { shareEntryGate } from './shareEntryGate.js'
@@ -14,8 +16,8 @@ export function installSurfaceBrowserGuard(win, surface, gate = shareEntryGate) 
   }
 
   /** 首次打开时同步清除越界路由，保留部署路径和站点查询参数。 */
-  function replaceEntry() {
-    win.history.replaceState(null, '', win.location.pathname + win.location.search + '#' + surface.entry)
+  function replaceEntry(target = surface.entry) {
+    win.history.replaceState(null, '', win.location.pathname + win.location.search + '#' + target)
   }
 
   /** 地址栏修改和前进后退跨越表面时，重载到入口，避免保留旧页面实例。 */
@@ -27,7 +29,12 @@ export function installSurfaceBrowserGuard(win, surface, gate = shareEntryGate) 
   }
 
   // 原始分享码先交给 shareLanding 捕获，不能在这里丢弃访客凭据。
+  const initialRoute = win.location.hash.slice(1)
   if (!isAllowed()) replaceEntry()
+  // 刷新首页或从书签直达时，先由启动页恢复并验证会话，避免直接挂载首页。
+  if (surface.mode === 'dealer' && normalizeRoutePath(initialRoute) === HOME) {
+    replaceEntry(STARTUP)
+  }
   win.addEventListener('hashchange', onHistoryChange, true)
   win.addEventListener('popstate', onHistoryChange, true)
 
@@ -45,9 +52,16 @@ export function installSurfaceRouterGuard(router, surface, gate = shareEntryGate
     const route = to.fullPath || to.path, target = publicShareUrl(route)
     if (target !== route) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#' + target)
   })
-  const stopGuard = router.beforeEach(to => isSurfaceRouteAllowed(to.path, surface)
-    && (surface.mode !== 'share-h5' || gate.allows(to.fullPath || to.path))
-    ? true
-    : { path: surface.entry, replace: true })
+  const stopGuard = router.beforeEach(to => {
+    if (!isSurfaceRouteAllowed(to.path, surface)
+      || (surface.mode === 'share-h5' && !gate.allows(to.fullPath || to.path))) {
+      return { path: surface.entry, replace: true }
+    }
+    // 已启动后，地址栏和历史导航也可能绕开 navigator。
+    if (surface.mode === 'dealer' && normalizeRoutePath(to.path) === HOME && !storage.get('token')) {
+      return { path: LOGIN, replace: true }
+    }
+    return true
+  })
   return () => { stopGuard?.(); stopCanonical?.() }
 }

@@ -76,7 +76,7 @@ import { createOnlineUpdater } from '../../app/bootstrap/onlineUpdater.js'
 import { bootstrapOnce, resetBootstrapState } from '../../app/bootstrap/appBootstrap.js'
 import { STARTUP_CONFIG } from '../../app/config/startupConfig.js'
 import { APP_SURFACE } from '../../app/config/shareSurface.js'
-import { sanitizeRedirect, isRegisteredRoute, HOME } from '../../app/config/routes.js'
+import { sanitizeRedirect, isRegisteredRoute, HOME, LOGIN } from '../../app/config/routes.js'
 import { navigator } from '../../app/navigation/navigator.js'
 
 // ==================== 启动配置 ====================
@@ -506,8 +506,8 @@ async function routeOnce(targetUrl) {
   hasRouted.value = true
   currentScene.value = 'routing'
 
-  // 校验目标路径：sanitizeRedirect 校验注册状态与安全
-  const safeUrl = sanitizeRedirect(targetUrl, HOME)
+  // 启动流程可明确要求登录。外部回跳地址仍禁止跳回登录页形成循环。
+  const safeUrl = targetUrl === LOGIN ? LOGIN : sanitizeRedirect(targetUrl, HOME)
   if (!safeUrl || !isRegisteredRoute(safeUrl)) {
     log(`invalid target, entering error state`)
     hasRouted.value = false
