@@ -78,7 +78,6 @@ export const CREDIT_FLOW = '/subPackages/account/pages/credit-flow/index'
 export const EXPRESS_FEE_PAY = '/subPackages/account/pages/express-fee/pay'
 export const EXPRESS_FEES = '/subPackages/account/pages/express-fee/index'
 export const BILL_LIST = '/subPackages/account/pages/bill/list'
-export const BILL_DETAIL = '/subPackages/account/pages/bill/detail'
 export const INVOICE_TITLES = '/subPackages/account/pages/invoice/titles'
 export const INVOICE = '/subPackages/account/pages/invoice/index'
 export const WITHDRAWAL = '/subPackages/account/pages/withdrawal/index'
@@ -123,7 +122,7 @@ export const REGISTERED_ROUTES = Object.freeze([
   ORDER_LIST, ORDER_DETAIL, ORDER_LOGISTICS, PAY_PAGE, FULFILLMENT_SPLIT, APPLY_AFTER_SALE, APPLY_INVENTORY_AFTER_SALE, AFTER_SALE_LIST, AFTER_SALE_DETAIL, CANCEL_ORDER,
   ACCOUNT_CENTER, ACCOUNT_PROFILE, ADDRESS, ADDRESS_FORM, SUB_ACCOUNT, SUB_ACCOUNT_FORM,
   DEALER_INVENTORY, DEALER_INVENTORY_DETAIL, DEALER_INVENTORY_OVERVIEW, DEALER_INVENTORY_LEDGER, SECURITY,
-  FUND_CENTER, RECHARGE, RECHARGE_RECORDS, FUND_FLOW, CREDIT_FLOW, EXPRESS_FEES, EXPRESS_FEE_PAY, BILL_LIST, BILL_DETAIL, INVOICE, INVOICE_TITLES, WITHDRAWAL, WITHDRAWAL_BANK_CARDS, VOUCHER, LANGUAGE, SETTINGS, NOTIFICATION_SETTINGS,
+  FUND_CENTER, RECHARGE, RECHARGE_RECORDS, FUND_FLOW, CREDIT_FLOW, EXPRESS_FEES, EXPRESS_FEE_PAY, BILL_LIST, INVOICE, INVOICE_TITLES, WITHDRAWAL, WITHDRAWAL_BANK_CARDS, VOUCHER, LANGUAGE, SETTINGS, NOTIFICATION_SETTINGS,
   NEWS, NEWS_DETAIL, MANUAL, MANUAL_PREVIEW, MANUAL_PDF_PREVIEW, MESSAGE, MESSAGE_LIST, MESSAGE_DETAIL, HELP, HELP_DETAIL, ABOUT, COMPANY,
 ])
 
@@ -387,18 +386,10 @@ export const ROUTE_META = Object.freeze({
     requiredPermission: 'BALANCE_VIEW',
     owner: null,
   },
-  [EXPRESS_FEES]: { title: '快递费用', requireAuth: true, requireSign: true, requiredPermission: 'BALANCE_VIEW' },
-  [EXPRESS_FEE_PAY]: { title: '快递费用支付', requireAuth: true, requireSign: true, requiredPermission: 'BALANCE_VIEW' },
+  [EXPRESS_FEES]: { title: '快递费用', requireAuth: true, requireSign: true, requiredPermission: 'BALANCE_VIEW', allowFrozen: false, owner: null },
+  [EXPRESS_FEE_PAY]: { title: '快递费用支付', requireAuth: true, requireSign: true, requiredPermission: 'BALANCE_VIEW', allowFrozen: false, owner: null },
   [BILL_LIST]: {
     title: '账单列表',
-    requireAuth: true,
-    requireSign: true,
-    allowFrozen: true,
-    requiredPermission: 'BALANCE_VIEW',
-    owner: null,
-  },
-  [BILL_DETAIL]: {
-    title: '账单详情',
     requireAuth: true,
     requireSign: true,
     allowFrozen: true,
@@ -505,7 +496,7 @@ export const ROUTE_META = Object.freeze({
     owner: null,
   },
   [CREDIT_FLOW]: {
-    title: '授信流水',
+    title: '实欠变动',
     requireAuth: true,
     requireSign: true,
     allowFrozen: true,
@@ -770,16 +761,18 @@ export const routes = {
       const id = assertValidId(orderId, 'order.detail')
       return withQuery(ORDER_DETAIL, { orderId: id })
     },
-    pay: (orderId, { paymentMode, paymentChannel } = {}) => {
+    pay: (orderId, { paymentMode, paymentChannel, fundingId } = {}) => {
       const id = assertValidId(orderId, 'order.pay')
       return withQuery(PAY_PAGE, {
         orderId: id,
+        ...(fundingId ? { fundingId: assertValidId(fundingId, 'order.funding') } : null),
         ...(paymentMode ? { paymentMode } : null),
         ...(paymentChannel ? { paymentChannel } : null),
       })
     },
-    checkoutPay: (checkoutBatchId) =>
-      withQuery(PAY_PAGE, { checkoutBatchId: assertValidId(checkoutBatchId, 'order.checkoutPay') }),
+    checkoutPay: (checkoutBatchId, { fundingId } = {}) =>
+      withQuery(PAY_PAGE, { checkoutBatchId: assertValidId(checkoutBatchId, 'order.checkoutPay'),
+        ...(fundingId ? { fundingId: assertValidId(fundingId, 'order.funding') } : null) }),
     fulfillmentSplit: (orderId) => {
       const id = assertValidId(orderId, 'order.fulfillmentSplit')
       return withQuery(FULFILLMENT_SPLIT, { orderId: id })
@@ -825,21 +818,7 @@ export const routes = {
     creditFlow: () => CREDIT_FLOW,
     expressFees: ({ status } = {}) => withQuery(EXPRESS_FEES, { status }),
     expressFeePay: feeId => withQuery(EXPRESS_FEE_PAY, { feeId: assertValidId(feeId, 'account.expressFeePay') }),
-    billList: ({ year, month, status, allPeriods } = {}) =>
-      withQuery(BILL_LIST, { year, month, status, allPeriods }),
-    billDetail: (billId) => {
-      const id = assertValidId(billId, 'account.billDetail')
-      return withQuery(BILL_DETAIL, { billId: id })
-    },
-    /**
-     * 账单还款专用路由。
-     * 使用 settlement 子包的支付页面，而非 order.pay（那是订单支付路由）。
-     */
-    billPay: (billId) => {
-      const id = assertValidId(billId, 'account.billPay')
-      // TODO: 待 settlement 支付页就绪后替换为实际路由
-      return withQuery(PAY_PAGE, { billId: id, source: 'bill' })
-    },
+    billList: () => BILL_LIST,
     withdrawal: ({ mode } = {}) => withQuery(WITHDRAWAL, { mode }),
     withdrawalBankCards: (params = {}) => withQuery(WITHDRAWAL_BANK_CARDS, { selectMode: params.selectMode }),
     withdrawalReceiptPreview: (withdrawalId) => withQuery(MANUAL_PDF_PREVIEW, {

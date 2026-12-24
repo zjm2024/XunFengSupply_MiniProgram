@@ -1,0 +1,58 @@
+// 选择渠道、资金来源及直接付款共用行高和文字层级，不让平台覆盖禁用配色。
+@mixin payment-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 56px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--type-body-color, #1b1c20);
+  font-size: var(--type-body-size, 14px);
+  font-weight: var(--font-weight-medium, 500);
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+
+  &::after { border: 0; }
+  &[disabled] {
+    background: transparent;
+    color: var(--type-body-color, #1b1c20);
+    opacity: 1;
+  }
+  &.unavailable, &.unavailable[disabled] {
+    color: var(--type-secondary-color, #62666f);
+  }
+  &:focus-visible { outline: 2px solid var(--color-brand, #d7192d); outline-offset: 2px; }
+  &:active:not([disabled]) { opacity: .72; }
+}
+
+@mixin payment-mark {
+  display: flex;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  margin-left: 12px;
+  border: 1.5px solid var(--type-tertiary-color, #9299a4);
+  border-radius: 50%;
+  color: #fff;
+
+  &.is-selected {
+    background: var(--color-brand, #d7192d);
+    border-color: var(--color-brand, #d7192d);
+  }
+}
+
+@mixin payment-inactive {
+  background: var(--color-brand-soft, #fff1f2);
+  color: #974250;
+  opacity: 1;
+}

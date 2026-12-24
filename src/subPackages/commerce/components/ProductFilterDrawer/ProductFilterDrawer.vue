@@ -1,12 +1,12 @@
 <template>
-  <view v-if="visible" class="drawer-layer">
-    <view class="drawer-mask" @click="$emit('close')"></view>
+  <view v-if="visible" class="filter-dialog-layer">
+    <view class="filter-dialog-mask" @click="$emit('close')"></view>
 
-    <view class="drawer-panel" :style="panelStyle">
-      <view class="drawer-header">
+    <view class="filter-dialog-panel">
+      <view class="filter-dialog-header">
         <view>
-          <text class="drawer-title">{{ title ?? t('commerce.filters.title') }}</text>
-          <text class="drawer-subtitle">{{ hint ?? t('commerce.filters.hint') }}</text>
+          <text class="filter-dialog-title">{{ title ?? t('commerce.filters.title') }}</text>
+          <text class="filter-dialog-subtitle">{{ hint ?? t('commerce.filters.hint') }}</text>
         </view>
         <view class="close-button" hover-class="button--pressed" @click="$emit('close')">
           <AppIcon name="close" :size="18" />
@@ -14,7 +14,7 @@
       </view>
 
       <scroll-view
-        class="drawer-scroll"
+        class="filter-dialog-scroll"
         scroll-y
         enhanced
         :show-scrollbar="false"
@@ -131,10 +131,10 @@
           </view>
         </view>
 
-        <view class="drawer-scroll-spacer"></view>
+        <view class="filter-dialog-scroll-spacer"></view>
       </scroll-view>
 
-      <view class="drawer-footer">
+      <view class="filter-dialog-footer">
         <view class="reset-button" hover-class="button--pressed" @click="resetDraft">
           <text>{{ t('commerce.filters.reset') }}</text>
         </view>
@@ -150,7 +150,7 @@
 <script setup>
 import { t } from '@/shared/i18n/index.js'
 import '@/subPackages/commerce/i18n/register.js'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AppIcon from '../../../../shared/ui/AppIcon/AppIcon.vue'
 
 const props = defineProps({
@@ -243,41 +243,6 @@ function applyFilters() {
   })
 }
 
-const panelHeight = ref('88vh')
-const panelStyle = computed(() => ({ height: panelHeight.value }))
-
-function getWindowSize() {
-  try {
-    if (typeof uni.getWindowInfo === 'function') {
-      return uni.getWindowInfo()
-    }
-    return uni.getSystemInfoSync()
-  } catch (error) {
-    return { windowWidth: 375, windowHeight: 667 }
-  }
-}
-
-function calcPanelHeight() {
-  nextTick(() => {
-    const { windowWidth = 375, windowHeight = 667 } = getWindowSize()
-    panelHeight.value = Number(windowWidth) >= 800
-      ? `${Math.max(1, Number(windowHeight))}px`
-      : `${Math.min(Math.max(1, Number(windowHeight)) * 0.88, 760)}px`
-  })
-}
-
-function handleWindowResize() {
-  if (props.visible) calcPanelHeight()
-}
-
-onMounted(() => {
-  if (typeof uni.onWindowResize === 'function') uni.onWindowResize(handleWindowResize)
-})
-
-onUnmounted(() => {
-  if (typeof uni.offWindowResize === 'function') uni.offWindowResize(handleWindowResize)
-})
-
 watch(() => props.visible, (visible) => {
   if (!visible) return
   draftCategoryPath.value = [...props.categoryPath]
@@ -287,42 +252,46 @@ watch(() => props.visible, (visible) => {
   categoryLevel.value = selected?.children?.length
     ? draftCategoryPath.value.length
     : Math.max(0, draftCategoryPath.value.length - 1)
-  calcPanelHeight()
 })
 </script>
 
 <style lang="scss" scoped>
-.drawer-layer {
+.filter-dialog-layer {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  animation: xf-drawer-layer-in 180ms ease-out both;
+  animation: xf-filter-dialog-layer-in 180ms ease-out both;
 }
 
-.drawer-mask {
+.filter-dialog-mask {
   position: absolute;
   inset: 0;
   background: rgba(17, 18, 22, .38);
-  animation: xf-drawer-mask-in 180ms ease-out both;
+  animation: xf-filter-dialog-mask-in 180ms ease-out both;
 }
 
-.drawer-panel {
+.filter-dialog-panel {
   position: absolute;
+  top: 0;
   right: 0;
   bottom: 0;
   left: 0;
   display: flex;
-  max-height: min(88vh, 760px);
+  width: calc(100% - 32px);
+  max-width: 560px;
+  height: 88vh;
+  max-height: 760px;
+  margin: auto;
+  box-sizing: border-box;
   overflow: hidden;
   flex-direction: column;
-  border-radius: 24px 24px 0 0;
+  border-radius: 20px;
   background: var(--sheet-surface, #FFFFFF);
-  box-shadow: 0 -18px 50px rgba(17, 18, 22, .16);
-  animation: drawer-up 180ms cubic-bezier(.2, .8, .2, 1) both;
+  box-shadow: 0 18px 50px rgba(17, 18, 22, .16);
 }
 
-.drawer-header,
-.drawer-footer,
+.filter-dialog-header,
+.filter-dialog-footer,
 .section-heading,
 .category-breadcrumb,
 .selected-category-card,
@@ -333,24 +302,24 @@ watch(() => props.visible, (visible) => {
   align-items: center;
 }
 
-.drawer-header {
+.filter-dialog-header {
   justify-content: space-between;
   padding: 19px 18px 16px;
   background: var(--sheet-surface, #FFFFFF);
 }
 
-.drawer-title,
-.drawer-subtitle {
+.filter-dialog-title,
+.filter-dialog-subtitle {
   display: block;
 }
 
-.drawer-title {
+.filter-dialog-title {
   color: #17191d;
   font-size: var(--type-page-title-size, 20px);
   font-weight: var(--font-weight-bold, 700);
 }
 
-.drawer-subtitle {
+.filter-dialog-subtitle {
   margin-top: 4px;
   color: #92969f;
   font-size: var(--type-caption-size, 12px);
@@ -367,7 +336,7 @@ watch(() => props.visible, (visible) => {
   background: #fff;
 }
 
-.drawer-scroll {
+.filter-dialog-scroll {
   flex: 1 1 0%;
   width: 100%;
   height: 0;
@@ -594,11 +563,11 @@ watch(() => props.visible, (visible) => {
   line-height: 18px;
 }
 
-.drawer-scroll-spacer {
+.filter-dialog-scroll-spacer {
   height: calc(8px + env(safe-area-inset-bottom));
 }
 
-.drawer-footer {
+.filter-dialog-footer {
   gap: 10px;
   padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
   background: var(--sheet-surface, #FFFFFF);
@@ -634,28 +603,11 @@ watch(() => props.visible, (visible) => {
   opacity: .78;
 }
 
-@keyframes drawer-up {
-  from { transform: translateY(54px); opacity: .35; }
-  to { transform: translateY(0); opacity: 1; }
-}
-
-@keyframes xf-drawer-layer-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes xf-drawer-mask-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes xf-filter-dialog-layer-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes xf-filter-dialog-mask-in { from { opacity: 0; } to { opacity: 1; } }
 
 @media screen and (min-width: 800px) {
-  .drawer-panel {
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: auto;
-    width: min(430px, 46vw);
-    max-height: none;
-    border-radius: 22px 0 0 22px;
-    box-shadow: -18px 0 50px rgba(17, 18, 22, .14);
-    animation-name: drawer-left;
-  }
-
-  .drawer-header {
+  .filter-dialog-header {
     padding: max(24px, env(safe-area-inset-top)) 22px 18px;
   }
 
@@ -664,20 +616,15 @@ watch(() => props.visible, (visible) => {
     padding: var(--module-padding, 16px);
   }
 
-  .drawer-footer {
+  .filter-dialog-footer {
     padding: 14px 18px max(18px, env(safe-area-inset-bottom));
   }
 }
 
-@keyframes drawer-left {
-  from { transform: translateX(54px); opacity: .35; }
-  to { transform: translateX(0); opacity: 1; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .drawer-layer,
-  .drawer-mask,
-  .drawer-panel { animation-duration: 1ms; }
+  .filter-dialog-layer,
+  .filter-dialog-mask,
+  .filter-dialog-panel { animation-duration: 1ms; }
 }
 
 /* 卡片表面统一：外轮廓无描边，状态继续由图标、文字和内容表达。 */

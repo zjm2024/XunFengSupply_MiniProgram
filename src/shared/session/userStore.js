@@ -36,7 +36,6 @@ const emptyFinanceContext = () => ({
   accounts: [],
   credit: {
     totalAmount: 0,
-    reservedAmount: 0,
     usedAmount: 0,
     frozenAmount: 0,
     availableAmount: 0,
@@ -70,17 +69,8 @@ export const useUserStore = defineStore('user', {
     roleIds: storage.get('roleIds', []),
     permissions: storage.get('permissions', []),
     isMainAccount: storage.get('isMainAccount', true),
-    financeContext: storage.get('financeContext', emptyFinanceContext()),
+    financeContext: emptyFinanceContext(),
 
-    // 兼容旧页面字段，数值全部由后端 Finance 上下文驱动。
-    creditScore: 100,
-    totalCreditLimit: 0,
-    reservedCreditLimit: 0,
-    usedCreditLimit: 0,
-    frozenCreditLimit: 0,
-    availableCreditLimit: 0,
-    creditStatus: 0,
-    creditLevel: '',
   }),
 
   getters: {
@@ -90,7 +80,6 @@ export const useUserStore = defineStore('user', {
     canOrder: state => state.dealerStatus === 1
       && state.accountStatus === 1
       && (state.isMainAccount || state.permissions.includes(DEALER_PERMISSIONS.ORDER_CREATE)),
-    canUseCreditPay: state => state.creditStatus === 1 && state.availableCreditLimit > 0,
     displayName: state => state.dealerInfo.storeName
       || state.dealerInfo.contactName
       || state.realName
@@ -131,6 +120,7 @@ export const useUserStore = defineStore('user', {
       }
       const accountId = info.customerId ?? info.adminUserId ?? this.userId
       const accountChanged = String(accountId) !== String(this.userId)
+      if (accountChanged) this.updateFinanceContext()
       this.userId = accountId
       // 只有明确的主账号可用自身ID作为主体，子账号等待服务端主体上下文。
       if (info.dealerId !== undefined && info.dealerId !== null && info.dealerId !== '') {
@@ -154,6 +144,7 @@ export const useUserStore = defineStore('user', {
       }
       if (Array.isArray(info.roles)) this.roleIds = [...info.roles]
       if (Array.isArray(info.permissions)) this.permissions = [...info.permissions]
+      if (!this.hasPermission(DEALER_PERMISSIONS.BALANCE_VIEW)) this.updateFinanceContext()
 
       this.setDealerInfo({
         id: this.dealerId,
@@ -212,7 +203,7 @@ export const useUserStore = defineStore('user', {
       this.signStatus = Number(storage.get('signStatus', 0))
       this.isFrozen = this.dealerStatus !== 1 || this.accountStatus !== 1
       this.dealerInfo = storage.get('dealerInfo', emptyDealerInfo())
-      this.updateFinanceContext(storage.get('financeContext', emptyFinanceContext()), false)
+      this.updateFinanceContext()
       return true
     },
 
@@ -239,6 +230,7 @@ export const useUserStore = defineStore('user', {
     setRoleAndPermissions(roleIds, permissions, isMainAccount = this.isMainAccount) {
       this.roleIds = roleIds || []
       this.permissions = permissions || []
+      if (!this.hasPermission(DEALER_PERMISSIONS.BALANCE_VIEW)) this.updateFinanceContext()
       this.isMainAccount = Boolean(isMainAccount)
       storage.set('roleIds', this.roleIds)
       storage.set('permissions', this.permissions)
@@ -249,44 +241,11 @@ export const useUserStore = defineStore('user', {
       return this.isMainAccount || (permission !== 'SUB_ACCOUNT_MANAGE' && this.permissions.includes(permission))
     },
 
-    updateFinanceContext(data = {}, persist = true) {
-      const credit = data.credit || {}
-      this.financeContext = {
-        ...emptyFinanceContext(),
-        ...data,
-        credit: { ...emptyFinanceContext().credit, ...credit },
-      }
-      this.totalCreditLimit = Number(credit.totalAmount || 0)
-      this.reservedCreditLimit = Number(credit.reservedAmount || 0)
-      this.usedCreditLimit = Number(credit.usedAmount || 0)
-      this.frozenCreditLimit = Number(credit.frozenAmount || 0)
-      this.availableCreditLimit = Number(credit.availableAmount || 0)
-      this.creditStatus = Number(credit.status || 0)
-      this.creditLevel = this.creditStatus === 2 ? '授信冻结' : '主体授信'
-      if (persist) storage.set('financeContext', this.financeContext)
-    },
-
-    updateCreditInfo(data = {}) {
-      this.updateFinanceContext({
-        ...this.financeContext,
-        credit: {
-          ...this.financeContext.credit,
-          totalAmount: data.totalLimit ?? data.totalAmount ?? this.totalCreditLimit,
-          reservedAmount: data.reservedAmount ?? this.reservedCreditLimit,
-          usedAmount: data.usedLimit ?? data.usedAmount ?? this.usedCreditLimit,
-          frozenAmount: data.frozenAmount ?? this.frozenCreditLimit,
-          availableAmount: data.availableAmount
-            ?? Math.max(0, Number(data.totalLimit ?? this.totalCreditLimit)
-              - Number(data.reservedAmount ?? this.reservedCreditLimit)
-              - Number(data.usedLimit ?? this.usedCreditLimit)
-              - Number(data.frozenAmount ?? this.frozenCreditLimit)),
-          status: data.status ?? this.creditStatus,
-        },
-      })
-    },
-
-    updateCreditScore() {
-      // 已废弃：授信不再由前端信誉分推导。
+    /** 资金只留本次登录的内存视图，切换或撤权立即清空。 */
+    updateFinanceContext(data) {
+      const allowed = data?.canViewBalance === true && this.hasPermission(DEALER_PERMISSIONS.BALANCE_VIEW)
+        && String(data.dealerId) === String(this.dealerId)
+      this.financeContext = allowed ? data : emptyFinanceContext()
     },
   },
 })

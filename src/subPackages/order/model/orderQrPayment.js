@@ -1,4 +1,4 @@
-/** 订单内嵌在线充值收银：复用统一渠道，服务端到账后余额结单；原文件名保留扫码调用兼容。 */
+/** 订单内嵌在线充值收银：复用统一渠道，服务端到账后余额结单。 */
 export function createOrderQrPayment({ storage, createIntent, readStatus, confirmOrder, onChange, onPaid, executeAction, getContext, isCurrent = () => true, formatError = error => error?.message || '' }) {
   let state = { phase: 'idle', intent: null, error: '' }
   let opening = null
@@ -71,7 +71,7 @@ export function createOrderQrPayment({ storage, createIntent, readStatus, confir
       let saved = state.phase === 'closed' ? null : storage.get()
       if (saved && (cents(saved.amount) !== cents(context.amount) || saved.accountCustomerId !== context.accountCustomerId
         || saved.fundAccountCode !== context.fundAccountCode
-        || context.channel && (saved.channel || 'wechat_native') !== context.channel)) {
+        || context.channel && saved.channel !== context.channel)) {
         publish({ phase: 'error', intent: saved, error: 'PAYMENT_CONTEXT_CHANGED' }); return
       }
       const intent = saved || { ...context, clientRequestId: 'order-qr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 12) }
@@ -81,16 +81,19 @@ export function createOrderQrPayment({ storage, createIntent, readStatus, confir
         if (!active() || ['paid', 'confirm-error', 'closed', 'error'].includes(state.phase)) return
         if (intent.rechargeNo) return
       }
-      publish({ phase: 'creating', error: '' })
+      if (!intent.channel || !intent.action) {
+      publish({ phase: 'error', intent, error: 'PAYMENT_CONTEXT_CHANGED' }); return
+    }
+    publish({ phase: 'creating', error: '' })
       try {
         const response = await createIntent(intent)
         if (!active()) return
         if (!response?.rechargeNo) { publish({ phase: 'unknown', error: '' }); return }
-        const action = intent.action || response.clientAction?.type || (response.codeUrl ? 'qr_code' : '')
+        const action = intent.action
         const actionMismatch = Boolean(intent.action && response.clientAction?.type && intent.action !== response.clientAction.type)
           || Boolean(intent.channel && response.channel && intent.channel !== response.channel)
         // 保留原选择及原单号供核对；不把不匹配的银行返回变成另一种可付款入口。
-        const next = { ...intent, channel: intent.channel || response.channel, action, actionMismatch, rechargeNo: response.rechargeNo,
+        const next = { ...intent, actionMismatch, rechargeNo: response.rechargeNo,
           codeUrl: action === 'qr_code' && !actionMismatch ? response.codeUrl || response.clientAction?.codeUrl || '' : '', expiresAtUtc: response.expiresAtUtc }
         remember(next)
         if (actionMismatch) { publish({ phase: 'error', error: 'PAYMENT_FACT_MISMATCH' }); return }

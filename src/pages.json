@@ -332,13 +332,6 @@
                     }
                 },
                 {
-                    "path": "pages/bill/detail",
-                    "style": {
-                        "navigationStyle": "custom",
-                        "navigationBarTitleText": ""
-                    }
-                },
-                {
                     "path": "pages/fund-center/index",
                     "style": {
                         "navigationStyle": "custom"

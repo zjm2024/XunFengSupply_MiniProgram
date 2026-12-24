@@ -1,5 +1,5 @@
 <!--
-  付款页面（分包：paySub）
+  订单收银台（订单分包）
   对应业务流程节点：
   购物车&确认订单 → 独立收银台选择支付方式并完成支付
 -->
@@ -9,19 +9,19 @@
       <AppHeader :title="t('order.titles.pay')" :show-back="true" />
     </template>
     <template #content>
-      <AppContent>
+      <AppContent width-mode="standard" padding="12px var(--page-padding-x, 16px) 28px">
         <view class="pay-page">
           <!-- 支付金额与付款时限 -->
           <view class="amount-section">
-            <text class="pay-label">{{ payMode === PAYMENT_MODE.CREDIT ? t('order.pay.creditAmount') : t('order.pay.amountDue') }}</text>
+            <text class="pay-label">{{ t('order.pay.amountDue') }}</text>
             <AmountText class="amount" :text="hasCheckoutSnapshot || !checkoutBatchId ? '¥' + Number(payAmount || 0).toFixed(2) : '—'" />
-            <view v-if="checkoutBatchId">
+            <view v-if="checkoutBatchId" class="order-summary">
               <view v-for="member in checkoutOrders" :key="member.orderId" class="checkout-member">
                 <view class="checkout-member-copy">
                   <text class="checkout-member-number">{{ member.orderNo }}</text>
                   <text v-if="member.warehouseCode" class="checkout-member-warehouse">{{ member.warehouseCode }}</text>
                 </view>
-                <AmountText class="checkout-member-amount" :text="'¥' + Number(member.payableAmount).toFixed(2)" />
+                <AmountText v-if="checkoutOrders.length > 1" class="checkout-member-amount" :text="'¥' + Number(member.payableAmount).toFixed(2)" />
               </view>
               <view v-if="!orderPayable" class="checkout-status" role="status">
                 <view class="checkout-status-copy" :class="{ 'is-retry': canRetryCheckout }"
@@ -61,21 +61,23 @@
 
           <view class="pay-methods mode-panel">
             <view class="method-title">{{ t('order.pay.chooseMethod') }}</view>
-            <text class="method-tip">{{ t('order.pay.methodEffective') }}</text>
             <button
               v-for="method in paymentModeOptions"
               :key="method.value"
               class="payment-mode-option"
-              :class="{ active: payMode === method.value, disabled: method.disabled }"
+              :class="{ unavailable: method.disabled }"
+              :aria-pressed="payMode === method.value && !method.disabled"
               :disabled="method.disabled || paying || paymentExpired || !orderPayable"
               @click="selectPaymentMode(method)"
             >
-              <view class="mode-icon"><AppIcon :name="method.icon" :size="24" use-original-color /></view>
+              <view class="mode-icon"><AppIcon :name="method.icon" :size="28" use-original-color /></view>
               <view class="mode-copy">
                 <text>{{ method.label }}</text>
-                <text>{{ method.description }}</text>
+                <text v-if="method.description" class="mode-detail">{{ method.description }}</text>
               </view>
-              <view class="mode-radio"><text v-if="payMode === method.value">✓</text></view>
+              <view v-if="!method.disabled" class="mode-radio" :class="{ 'is-selected': payMode === method.value }" aria-hidden="true">
+                <AppIcon v-if="payMode === method.value" name="check" :size="14" color="#FFFFFF" />
+              </view>
             </button>
           </view>
 
@@ -86,97 +88,67 @@
             <AppButton v-else-if="methodsError" variant="ghost" @tap="loadOrderPaymentMethods">{{ t('common.retry') }}</AppButton>
             <text v-else-if="!cashPaymentMethods.length" class="method-tip">{{ t('order.pay.onlineUnavailable') }}</text>
             <button
-              v-for="channel in cashPaymentMethods"
+              v-for="channel in displayedChannels"
               :key="channel.key"
               class="payment-mode-option channel-option"
-              :class="{ active: payType === channel.key }"
+              :aria-pressed="payType === channel.key"
               :disabled="paying || paymentExpired || !orderPayable || Boolean(pendingOnlineIntent)"
               @click="payType = channel.key"
             >
-              <view class="mode-icon"><AppIcon :name="channel.icon" :size="24" use-original-color /></view>
+              <view class="mode-icon"><AppIcon :name="channel.icon" :size="28" use-original-color /></view>
               <view class="mode-copy">
                 <text>{{ channel.label }}</text>
-                <text v-if="channel.description">{{ channel.description }}</text>
+                <text v-if="channel.description" class="mode-detail">{{ channel.description }}</text>
               </view>
-              <view class="mode-radio"><text v-if="payType === channel.key">✓</text></view>
+              <view class="mode-radio" :class="{ 'is-selected': payType === channel.key }" aria-hidden="true">
+                <AppIcon v-if="payType === channel.key" name="check" :size="14" color="#FFFFFF" />
+              </view>
             </button>
           </view>
 
-          <!-- 授信赊账信息 -->
-          <view class="credit-info" v-if="payMode === 2">
-            <view class="credit-card-display">
-              <view class="credit-header">
-                <text class="credit-title">{{ t('order.pay.creditAccount') }}</text>
-                <text v-if="userStore.creditLevel" class="credit-level">{{ userStore.creditLevel }}</text>
-              </view>
-              <view class="credit-rows">
-            <view class="credit-row">
-                <text class="cr-label">{{ t('order.pay.creditAmountLabel') }}</text>
-                <AmountText class="cr-value primary" :text="hasCheckoutSnapshot || !checkoutBatchId ? '¥' + Number(payAmount || 0).toFixed(2) : '—'" />
-              </view>
-              <view class="credit-row">
-                <text class="cr-label">{{ t('order.pay.availableCredit') }}</text>
-                <AmountText class="cr-value" :text="'¥' + (availableCreditAmount.toFixed(2))" />
-              </view>
-              <view class="credit-row">
-                <text class="cr-label">{{ t('order.pay.remainingCredit') }}</text>
-                <AmountText class="cr-value warn" :text="'¥' + (Math.max(0, availableCreditAmount - Number(payAmount || 0)).toFixed(2))" />
-              </view>
-              </view>
-              <view class="credit-tips">
-                <AppIcon name="info" :size="14" color="#999" />
-                <text>{{ t('order.pay.creditTip') }}</text>
-              </view>
-            </view>
-          </view>
-
+          <!-- 在线充值入账说明 -->
           <view v-if="payMode === PAYMENT_MODE.CASH" class="channel-notice">
             <AppIcon name="info" :size="16" color="#B76500" />
             <text>{{ t('order.pay.cashUnavailableNotice') }}</text>
           </view>
 
-          <view class="pay-methods" v-if="payMode === PAYMENT_MODE.COMBINATION">
+          <view v-if="payMode === PAYMENT_MODE.COMBINATION" class="pay-methods account-panel">
             <view class="method-title">{{ t('order.pay.balanceAllocation') }}</view>
-            <view
+            <button
               v-for="account in visibleAccounts"
               :key="account.accountId"
               class="balance-source"
-              :class="{ 'is-unavailable': !canFundOrder(account) }"
+              :class="{ unavailable: !canFundOrder(account) }"
+              :aria-pressed="isSelected(account)"
+              :disabled="!canFundOrder(account) || !orderPayable || paying || paymentExpired"
               @tap="toggleAccount(account)"
             >
-              <checkbox :checked="isSelected(account)" :disabled="!canFundOrder(account)" color="#D7192D" />
               <view class="source-copy">
-                <text>{{ account.accountName || account.fundAccountCode }}</text>
-                <AmountText :text="t('order.pay.availableBalance', { amount: Number(account.availableBalance || 0).toFixed(2) })" />
+                <text class="source-name">{{ account.accountName || account.fundAccountCode }}</text>
+                <text class="source-balance">{{ t('order.pay.availableBalance', { amount: Number(account.availableBalance || 0).toFixed(2) }) }}</text>
               </view>
-              <input :placeholder-style="$inputPlaceholderStyle"
-                v-if="isSelected(account)"
-                class="source-input"
-                type="digit"
-                :value="allocationAmounts[account.accountId]"
-                placeholder="0.00"
-                @tap.stop
-                @input="setAllocation(account, $event.detail.value)"
-              />
-            </view>
+              <view v-if="canFundOrder(account)" class="mode-radio" :class="{ 'is-selected': isSelected(account) }" aria-hidden="true">
+                <AppIcon v-if="isSelected(account)" name="check" :size="14" color="#FFFFFF" />
+              </view>
+            </button>
             <button
-              v-if="otherAccounts.length"
+              v-if="hiddenAccountCount > 0"
               class="other-accounts-toggle"
               :aria-expanded="otherAccountsExpanded"
               @tap="otherAccountsExpanded = !otherAccountsExpanded"
             >
-              <text>{{ otherAccountsExpanded ? t('order.pay.collapseOtherAccounts') : t('order.pay.expandOtherAccounts', { count: otherAccounts.length }) }}</text>
-              <AppIcon :name="otherAccountsExpanded ? 'chevron-up' : 'chevron-down'" :size="14" color="#747B86" />
+              <text>{{ otherAccountsExpanded ? t('order.pay.collapseOtherAccounts') : t('order.pay.expandOtherAccounts', { count: hiddenAccountCount }) }}</text>
+              <AppIcon :name="otherAccountsExpanded ? 'chevron-up' : 'chevron-down'" :size="14" color="#62666F" />
             </button>
             <text v-if="!hasSufficientBalance" class="balance-notice">{{ t('order.pay.noSufficientBalance') }}</text>
-            <view class="allocation-summary">
-              <AmountText :text="t('order.pay.allocated', { amount: allocationTotal.toFixed(2) })" />
-              <AmountText :text="t('order.pay.payable', { amount: Number(payAmount || 0).toFixed(2) })" />
+            <text v-else-if="!selectedAccountIds.length && orderPayable" class="balance-notice">{{ t('order.pay.accountRequired') }}</text>
+            <view v-if="paymentRows.length" class="payment-breakdown">
+              <view v-for="part in paymentRows" :key="part.key" class="part-row" :class="{ 'is-debt': part.key === 'confirmedDebt' }">
+                <text>{{ part.label }}</text>
+                <AmountText class="part-amount" :text="'¥' + part.amount.toFixed(2)" />
+              </view>
             </view>
           </view>
-
-          <!-- 底部占位 -->
-          <view class="bottom-space" />
         </view>
       </AppContent>
     </template>
@@ -184,7 +156,7 @@
       <FixedActionBar>
         <button
           class="confirm-pay-btn"
-          :disabled="paying || !orderPayable || paymentExpired || (payMode === PAYMENT_MODE.CASH && !cashPaymentAvailable) || (payMode === PAYMENT_MODE.COMBINATION && !hasSufficientBalance)"
+          :disabled="paying || !orderPayable || paymentExpired || (payMode === PAYMENT_MODE.CASH && !cashPaymentAvailable) || (payMode === PAYMENT_MODE.COMBINATION && (!primaryAccount || !isSelected(primaryAccount) || !canFundOrder(primaryAccount)))"
           @click="handleConfirmPay"
         >
           {{ confirmButtonText }}
@@ -274,10 +246,10 @@ async function loadOrderPaymentMethods() {
   methodsLoading.value = true
   methodsError.value = ''
   try {
-    const result = await getPaymentOptions({ scene: 'recharge', platform: uni.getSystemInfoSync().uniPlatform })
+    const result = await getPaymentOptions({ scene: 'recharge', refresh: true, platform: uni.getSystemInfoSync().uniPlatform })
     if (checkoutDisposed || !checkoutVisible || request !== methodsGeneration || token !== userStore.token) return
     onlineMethods.value = result.methods
-    if (pendingOnlineIntent.value) payType.value = pendingOnlineIntent.value.channel || 'wechat_native'
+    if (pendingOnlineIntent.value) payType.value = pendingOnlineIntent.value.channel || ''
     else if (!payType.value) payType.value = result.methods[0]?.code || ''
   } catch (error) {
     if (checkoutDisposed || !checkoutVisible || request !== methodsGeneration || token !== userStore.token) return
@@ -307,7 +279,7 @@ function readPendingOrderIntent(context) {
 }
 const cashPaymentAvailable = computed(() => Boolean(canUseDefaultQrAccount(finance.value)) && (onlineMethods.value.length > 0 || Boolean(pendingOnlineIntent.value)))
 watch([pendingOnlineIntent, onlineMethods], () => {
-  if (pendingOnlineIntent.value) payType.value = pendingOnlineIntent.value.channel || 'wechat_native'
+  if (pendingOnlineIntent.value) payType.value = pendingOnlineIntent.value.channel || ''
   else if (!payType.value) payType.value = onlineMethods.value[0]?.code || ''
 })
 
@@ -321,7 +293,7 @@ let qrPollCount = 0
 const isQrPayment = computed(() => {
   const intent = qrState.value.intent
   const method = onlineMethods.value.find(item => item.code === (intent?.channel || payType.value))
-  return (intent?.action || method?.action || (intent?.codeUrl ? 'qr_code' : '')) === 'qr_code'
+  return (intent?.action || method?.action) === 'qr_code'
 })
 const qrMatrix = computed(() => {
   // 倒计时让后台返回和二维码有效期同步刷新；过期码只查询原单，不新建第二笔。
@@ -345,7 +317,7 @@ const qrErrorText = computed(() => {
   return key ? t('order.pay.' + key) : paymentFailureMessage(qrState.value.error, t)
 })
 watch([nativeQrVisible, () => qrState.value.phase], syncQrPolling)
-watch(() => userStore.token, () => { methodsGeneration++; onlineMethods.value = []; payType.value = ''; pendingOnlineIntent.value = null; qrPayment?.dispose(); qrPayment = null; nativeQrVisible.value = false; clearTimeout(qrPollTimer); if (checkoutVisible && !checkoutDisposed) void loadOrderPaymentMethods() })
+watch(() => userStore.token, () => { fundingGeneration++; preferredFundingId = 0; finance.value = { accounts: [] }; selectedAccountIds.value = []; allocationAmounts.value = {}; methodsGeneration++; onlineMethods.value = []; payType.value = ''; pendingOnlineIntent.value = null; qrPayment?.dispose(); qrPayment = null; nativeQrVisible.value = false; clearTimeout(qrPollTimer); if (checkoutVisible && !checkoutDisposed) void loadOrderPaymentMethods() })
 
 /** 页面可见且弹层待确认时有限轮询；关闭、离页和终态立即停止。 */
 function syncQrPolling() {
@@ -363,7 +335,7 @@ async function openOrderQr() {
   finance.value = context
   const saved = readPendingOrderIntent(context)
   pendingOnlineIntent.value = saved
-  const method = onlineMethods.value.find(item => item.code === (saved ? saved.channel || 'wechat_native' : payType.value))
+  const method = onlineMethods.value.find(item => item.code === (saved ? saved.channel : payType.value))
   if (!saved && !method) throw localError('onlineUnavailable')
   // 新意图持久化前完成本机预检；能力缺失不会留下锁死渠道的未提交意图。
   if (!saved) {
@@ -376,11 +348,11 @@ async function openOrderQr() {
     qrPayment = createOrderQrPayment({
       storage: { get: () => uni.getStorageSync(key) || null, set: value => uni.setStorageSync(key, value), remove: () => uni.removeStorageSync(key) },
       createIntent: async intent => {
-        // 持久化旧请求按原渠道恢复；只有新意图才使用当前目录选项。
+        if (!intent.channel || !intent.action) throw localError('onlineUnavailable')
         const original = onlineMethods.value.find(item => item.code === intent.channel)
         if (original && saved?.clientRequestId === intent.clientRequestId) await ensurePaymentAvailable(original, t('order.pay.onlineUnavailable'))
         if (userStore.token !== token || checkoutDisposed || !checkoutVisible) throw localError('qrContextChanged')
-        return createAppRecharge({ ...intent, channel: intent.channel || 'wechat_native' })
+        return createAppRecharge({ ...intent, orderTopUp: true, confirmedBonus: 0 })
       }, readStatus: getRechargeStatus,
       executeAction: (action, intent) => executePaymentAction(action, {
         invalidMessage: t('order.pay.failed'), unavailableMessage: t('order.pay.onlineUnavailable'),
@@ -395,16 +367,32 @@ async function openOrderQr() {
       }),
       onChange: value => { qrState.value = value; pendingOnlineIntent.value = ['closed','paid'].includes(value.phase) ? null : value.intent },
       onPaid: result => handlePaid(result),
-      confirmOrder: intent => submitPayment({
-        orderId: orderId.value, clientRequestId: 'order-qr-confirm-' + intent.rechargeNo,
-        paymentMode: PAYMENT_MODE.COMBINATION, fundAccountCode: intent.fundAccountCode,
-        allocations: [{ payMethod: 'balance', accountCustomerId: intent.accountCustomerId, amount: Number(intent.amount) }],
-      }),
+  async confirmOrder(intent) {
+    const token = userStore.token
+    const context = await getDealerFinanceContext()
+    const account = context.currentAccount
+    if (checkoutDisposed || token !== userStore.token || !context.canViewBalance || !account?.isDefault
+      || account.fundAccountCode !== intent.fundAccountCode || account.accountCustomerId !== intent.accountCustomerId) {
+      throw new Error(t('order.pay.financeLoadFailed'))
+    }
+    finance.value = context
+    const parts = paymentParts(account, intent.amount)
+    if (!parts || parts.confirmedDebt > 0 || !(await openAppDialog({
+      title: t('order.pay.confirmParts'), description: describeParts(parts), showCancel: true,
+    })) || checkoutDisposed || token !== userStore.token) {
+      throw new Error(t('order.pay.qrConfirmFailed'))
+    }
+    return submitPayment({
+      orderId: orderId.value, clientRequestId: 'order-qr-confirm-' + intent.rechargeNo,
+      paymentMode: PAYMENT_MODE.COMBINATION, fundAccountCode: intent.fundAccountCode,
+      allocations: [{ payMethod: 'balance', accountCustomerId: intent.accountCustomerId, amount: Number(intent.amount), ...parts }],
+    })
+  },
     })
   }
   qrPollCount = 0
   nativeQrVisible.value = true
-  await qrPayment.open({ amount: Number(payAmount.value), fundAccountCode: account.fundAccountCode, accountCustomerId: account.accountCustomerId, channel: saved ? saved.channel || 'wechat_native' : payType.value, action: saved ? saved.action || 'qr_code' : method?.action })
+  await qrPayment.open({ amount: Number(payAmount.value), fundAccountCode: account.fundAccountCode, accountCustomerId: account.accountCustomerId, channel: saved ? saved.channel : payType.value, action: saved ? saved.action : method?.action })
 }
 /** 弹层重试仍保留错误提示，不制造未处理Promise。 */
 async function retryOrderQr() { try { await openOrderQr() } catch (error) { uni.showToast({ title: paymentFailureMessage(error, t), icon: 'none' }) } }
@@ -441,9 +429,14 @@ const formatRemainTime = computed(() => {
 const availableAccounts = computed(() => (finance.value.accounts || []).filter(item =>
   item.accountStatus === 1 && item.financeStatus === 1 && item.canParticipateCombinationPay,
 ))
-const otherAccounts = computed(() => availableAccounts.value.filter(account => !account.isDefault))
-// 收起时不挂载其他账户行，账户校验与支付仍使用完整列表。
-const visibleAccounts = computed(() => availableAccounts.value.filter(account => account.isDefault || otherAccountsExpanded.value))
+// 收起时始终显示实际选中的付款账户，未选择时优先展示默认户。
+const primaryAccount = computed(() => availableAccounts.value.find(isSelected)
+  || availableAccounts.value.find(account => account.isDefault))
+const hiddenAccountCount = computed(() => primaryAccount.value ? availableAccounts.value.length - 1 : 0)
+const visibleAccounts = computed(() => {
+  if (otherAccountsExpanded.value || !primaryAccount.value) return availableAccounts.value
+  return [primaryAccount.value]
+})
 const hasSufficientBalance = computed(() => availableAccounts.value.some(account => canFundOrder(account)))
 const batchErpRejected = computed(() => checkoutOrders.value.some(order => order.cancelledForErpRejection))
 const batchStatusKey = computed(() => {
@@ -466,20 +459,64 @@ const allocationTotal = computed(() => selectedAccountIds.value.reduce(
   (sum, id) => sum + Number(allocationAmounts.value[id] || 0), 0,
 ))
 const availableCreditAmount = computed(() => Math.max(0, Number(finance.value.credit?.availableAmount || 0)))
+/** 按分计算可用普通本金、活动本金、赠送和实际授信缺口。 */
+function paymentParts(account, amount) {
+  const cents = value => Math.round(value * 100)
+  const due = cents(amount)
+  if (!account || !(due > 0)) return null
+  const available = (total, frozen) => Math.max(0, cents(total) - cents(frozen))
+  const cash = Math.min(due, available(account.cashBalance, account.cashFrozen))
+  const promo = Math.min(due - cash, available(account.promoPrincipalBalance, account.promoPrincipalFrozen))
+  const credit = account.isDefault && account.accountId === finance.value.currentAccount?.accountId && availableCreditAmount.value > 0
+  const gift = cash + promo > 0 || credit ? Math.min(due - cash - promo, available(account.giftBalance, account.giftFrozen)) : 0
+
+
+
+  const debt = due - gift - promo - cash
+  if (![gift, promo, cash, debt].every(n => Number.isSafeInteger(n) && n >= 0)
+    || debt !== Math.max(0, due - cents(account.availableBalance))) return null
+  return { confirmedGift: gift / 100, confirmedPromo: promo / 100, confirmedCash: cash / 100, confirmedDebt: debt / 100 }
+}
+function describeParts(parts) {
+  return t('order.pay.parts', {
+    gift: parts.confirmedGift.toFixed(2), promo: parts.confirmedPromo.toFixed(2),
+    cash: parts.confirmedCash.toFixed(2), debt: parts.confirmedDebt.toFixed(2),
+  })
+}
+const selectedParts = computed(() => paymentParts(availableAccounts.value.find(isSelected), payAmount.value))
+const selectedDebt = computed(() => selectedParts.value?.confirmedDebt ?? 0)
+// 页面只列本次实际使用的分量，提交仍按原四项完整确认。
+const paymentRows = computed(() => {
+  const parts = selectedParts.value
+  if (!parts) return []
+  return [
+    { key: 'confirmedGift', label: t('order.pay.giftPart') },
+    { key: 'confirmedPromo', label: t('order.pay.promoPart') },
+    { key: 'confirmedCash', label: t('order.pay.cashPart') },
+    { key: 'confirmedDebt', label: t('order.pay.debtPart') },
+  ].filter(item => parts[item.key] > 0).map(item => ({ ...item, amount: parts[item.key] }))
+})
+
 const paymentModeOptions = computed(() => [
   { value: PAYMENT_MODE.CASH, label: t('order.pay.cash'), description: t(!canUseDefaultQrAccount(finance.value) ? 'order.pay.qrAccountUnavailable' : methodsLoading.value ? 'common.loading' : cashPaymentAvailable.value ? 'order.pay.cashDescription' : 'order.pay.onlineUnavailable'), icon: 'pay-cash', disabled: !cashPaymentAvailable.value },
-  { value: PAYMENT_MODE.CREDIT, label: t('order.pay.credit'), description: t('order.pay.creditDescription'), icon: 'pay-credit', disabled: Number(finance.value.credit?.status) !== 1 },
-  { value: PAYMENT_MODE.COMBINATION, label: t('order.pay.balance'), description: t('order.pay.balanceDescription'), icon: 'pay-combine', disabled: availableAccounts.value.length === 0 },
+  { value: PAYMENT_MODE.COMBINATION, label: t('order.pay.balance'), description: '', icon: 'pay-combine', disabled: availableAccounts.value.length === 0 },
 ])
 const cashPaymentMethods = computed(() => onlineMethods.value.map(method => ({ ...method, label: method.name, icon: method.icon || 'pay-cash' })))
+// 已有付款单时保留原渠道，查单按钮和支付能力仍由原逻辑决定。
+const displayedChannels = computed(() => pendingOnlineIntent.value
+  ? cashPaymentMethods.value.filter(channel => channel.key === pendingOnlineIntent.value.channel)
+  : cashPaymentMethods.value)
 const confirmButtonText = computed(() => {
   if (paying.value) return t('order.pay.paying')
   if (paymentExpired.value) return t('order.pay.paymentEnded')
   if (payMode.value === PAYMENT_MODE.CASH && pendingOnlineIntent.value) return t('order.pay.qrCheck')
   if (payMode.value === PAYMENT_MODE.CASH && !cashPaymentAvailable.value) return t('order.pay.cashUnavailable')
-  return payMode.value === PAYMENT_MODE.CREDIT ? t('order.pay.confirmCredit') : t('order.pay.confirm')
+  return selectedDebt.value > 0 && payMode.value === PAYMENT_MODE.COMBINATION ? t('order.pay.confirmShortage', { amount: selectedDebt.value.toFixed(2) }) : t('order.pay.confirm')
 })
+let preferredFundingId = 0
+let fundingGeneration = 0
 onLoad(async (options) => {
+  preferredFundingId = Number(options.fundingId) || 0
   orderId.value = Number(options.orderId) || null
   checkoutBatchId.value = Number(options.checkoutBatchId) || null
   if (checkoutBatchId.value) {
@@ -554,7 +591,6 @@ async function handlePaymentExpired() {
   })
   if (confirmed) navigator.redirectTo(routes.order.detail(orderId.value))
 }
-
 /**
  * 订单已离开待付款状态时停止支付，并引导用户查看后端最终状态。
  */
@@ -576,15 +612,13 @@ function syncPaymentCountdown(order) {
   const reviewStatus = Number(order.erpReviewStatus)
   confirmationPending.value = reviewStatus === ERP_REVIEW_STATUS.PENDING
   const explicitExpiryAt = order.paymentExpiresAt ? parseUtcToLocal(order.paymentExpiresAt).getTime() : Number.NaN
-  const createdAt = order.createdAt ? parseUtcToLocal(order.createdAt).getTime() : Number.NaN
-  if (Number.isNaN(explicitExpiryAt) && reviewStatus !== ERP_REVIEW_STATUS.LEGACY_UNTRACKED) {
+  if (Number.isNaN(explicitExpiryAt)) {
     paymentExpiryAtMs = Number.NaN
     remainTime.value = 0
     paymentExpired.value = false
     return
   }
-  paymentExpiryAtMs = Number.isNaN(explicitExpiryAt) ? createdAt + 15 * 60 * 1000 : explicitExpiryAt
-  if (Number.isNaN(paymentExpiryAtMs)) return
+  paymentExpiryAtMs = explicitExpiryAt
   const serverAt = order.serverTime ? parseUtcToLocal(order.serverTime).getTime() : Number.NaN
   if (!Number.isNaN(serverAt)) serverTimeOffsetMs = serverAt - Date.now()
   remainTime.value = Math.max(0, Math.ceil((paymentExpiryAtMs - (Date.now() + serverTimeOffsetMs)) / 1000))
@@ -703,21 +737,21 @@ async function readCheckoutInfo(background) {
     const result = await getCheckoutPayment(checkoutBatchId.value)
     if (checkoutDisposed || paidResult || checkoutConfirmationTimedOut.value || version !== checkoutConfirmationVersion) return
     hasCheckoutSnapshot.value = true
-    checkoutOrders.value = (result.orders ?? result.Orders ?? []).map(order => ({
-      orderId: order.orderId ?? order.OrderId,
-      orderNo: order.orderNo ?? order.OrderNo,
-      warehouseCode: order.warehouseCode ?? order.WarehouseCode,
-      payableAmount: order.payableAmount ?? order.PayableAmount,
-      erpReady: order.erpReady ?? order.ErpReady,
-      erpPending: order.erpPending ?? order.ErpPending,
-      cancelledForErpRejection: order.cancelledForErpRejection ?? order.CancelledForErpRejection,
-      isPaymentExpired: order.isPaymentExpired ?? order.IsPaymentExpired,
-      hasActivePayment: order.hasActivePayment ?? order.HasActivePayment,
-      isPaid: order.isPaid ?? order.IsPaid,
+    checkoutOrders.value = (result.orders ?? []).map(order => ({
+      orderId: order.orderId,
+      orderNo: order.orderNo,
+      warehouseCode: order.warehouseCode,
+      payableAmount: order.payableAmount,
+      erpReady: order.erpReady,
+      erpPending: order.erpPending,
+      cancelledForErpRejection: order.cancelledForErpRejection,
+      isPaymentExpired: order.isPaymentExpired,
+      hasActivePayment: order.hasActivePayment,
+      isPaid: order.isPaid,
     }))
-    payAmount.value = Number(result.totalPayable ?? result.TotalPayable ?? 0)
-    batchPaid.value = Boolean(result.isPaid ?? result.IsPaid)
-    orderPayable.value = Boolean(result.canPay ?? result.CanPay) && !batchPaid.value && !batchErpRejected.value
+    payAmount.value = Number(result.totalPayable ?? 0)
+    batchPaid.value = Boolean(result.isPaid)
+    orderPayable.value = Boolean(result.canPay) && !batchPaid.value && !batchErpRejected.value
     if (batchPaid.value) { handlePaid(result); return }
     if (payMode.value === PAYMENT_MODE.COMBINATION) autoAllocate()
   } catch (error) {
@@ -748,23 +782,25 @@ function submitPayment(params) {
 }
 
 async function loadFinanceContext() {
+  const generation = ++fundingGeneration
+  const token = userStore.token
   try {
-    const token = userStore.token
     const context = await getDealerFinanceContext()
-    if (token !== userStore.token || checkoutDisposed) return
+    if (token !== userStore.token || checkoutDisposed || generation !== fundingGeneration) return
     finance.value = context
     pendingOnlineIntent.value = readPendingOrderIntent(context)
     if (payMode.value === PAYMENT_MODE.COMBINATION) autoAllocate()
   } catch (error) {
-    console.error('加载收银台资金信息失败:', error)
+    if (token !== userStore.token || checkoutDisposed || generation !== fundingGeneration) return
     uni.showToast({ title: error?.message || t('order.pay.financeLoadFailed'), icon: 'none' })
   }
 }
 
 async function selectPaymentMode(method) {
   if (method.disabled || paying.value || paymentExpired.value || !orderPayable.value) return
+  if (method.value === payMode.value && selectedAccountIds.value.length) return
   payMode.value = method.value
-  if (method.value === PAYMENT_MODE.CREDIT || method.value === PAYMENT_MODE.COMBINATION) {
+  if (method.value === PAYMENT_MODE.COMBINATION) {
     await loadFinanceContext()
   }
 }
@@ -774,6 +810,7 @@ async function selectPaymentMode(method) {
  * 授信与账户余额走内部确定性支付；现款支付等待外部支付渠道回调。
  */
 async function handleConfirmPay() {
+  if (paying.value) return
   if (!orderPayable.value) {
     handlePaymentUnavailable()
     return
@@ -785,17 +822,6 @@ async function handleConfirmPay() {
   paying.value = true
 
   try {
-    if (payMode.value === PAYMENT_MODE.CREDIT) {
-      if (Number(finance.value.credit?.status) !== 1) throw localError('creditUnavailable')
-      const result = await submitPayment({
-        orderId: orderId.value,
-        clientRequestId: `credit-pay-${orderId.value}-${Date.now()}`,
-        paymentMode: PAYMENT_MODE.CREDIT,
-        fundAccountCode: finance.value.credit?.fundAccountCode || null,
-        allocations: [{ payMethod: 'credit', accountCustomerId: null, amount: payAmount.value }],
-      })
-      return handlePaid(result)
-    }
     if (payMode.value === PAYMENT_MODE.COMBINATION) {
       if (selectedAccountIds.value.length === 0) throw localError('accountRequired')
       for (const id of selectedAccountIds.value) {
@@ -803,7 +829,7 @@ async function handleConfirmPay() {
         const amount = Number(allocationAmounts.value[id])
         if (!account) throw localError('accountUnavailable')
         if (!Number.isFinite(amount) || amount <= 0) throw localError('amountRequired')
-        if (amount - Number(account.availableBalance || 0) > 0.005) {
+        if (!canFundOrder(account)) {
           throw new AppError('', ErrorKind.UNKNOWN, { messageKey: 'order.pay.exceedsBalance', messageParameters: { name: account.accountName || account.fundAccountCode } })
         }
       }
@@ -819,6 +845,7 @@ async function handleConfirmPay() {
           payMethod: 'balance',
           accountCustomerId: availableAccounts.value.find(item => item.accountId === id)?.accountCustomerId,
           amount: Number(allocationAmounts.value[id] || 0),
+          ...selectedParts.value,
         })),
       })
       return handlePaid(result)
@@ -840,22 +867,24 @@ async function handleConfirmPay() {
 }
 
 function isSelected(account) { return selectedAccountIds.value.includes(account.accountId) }
-function setAllocation(account, value) {
-  allocationAmounts.value = { ...allocationAmounts.value, [account.accountId]: value }
+/** 按分求账户实际差额。只有默认户可以在确认后增加未清货款。 */
+function debtFor(account) {
+  const due = Math.round(Number(payAmount.value) * 100)
+  const available = Math.round(Number(account.availableBalance) * 100)
+  return Math.max(0, due - available) / 100
 }
-/** 单一账户必须能覆盖整笔应付金额，才可选为付款来源。 */
 function canFundOrder(account) {
-  return Number(payAmount.value) > 0 && Number(account.availableBalance || 0) >= Number(payAmount.value)
+  if (!paymentParts(account, payAmount.value)) return false
+  const debt = debtFor(account)
+  if (debt === 0) return true
+  return account.isDefault && account.accountId === finance.value.currentAccount?.accountId
+    && availableCreditAmount.value >= debt
 }
 function toggleAccount(account) {
   if (!orderPayable.value || paying.value || paymentExpired.value || !canFundOrder(account)) return
   const id = account.accountId
-  if (isSelected(account)) {
-    selectedAccountIds.value = selectedAccountIds.value.filter(item => item !== id)
-    const next = { ...allocationAmounts.value }; delete next[id]; allocationAmounts.value = next
-    return
-  }
-  // 当前后端规则是单一资金账户；切换账户时替换原选择，避免前端提交组合分摊。
+  if (isSelected(account)) return
+  preferredFundingId = id
   selectedAccountIds.value = [id]
   allocationAmounts.value = { [id]: Number(payAmount.value).toFixed(2) }
 }
@@ -863,12 +892,11 @@ function autoAllocate() {
   selectedAccountIds.value = []
   allocationAmounts.value = {}
   const amount = Number(payAmount.value)
-  const account = availableAccounts.value.find(canFundOrder)
+  const account = availableAccounts.value.find(item =>
+    (preferredFundingId ? item.accountId === preferredFundingId : item.isDefault) && canFundOrder(item))
   if (!account) return
   selectedAccountIds.value = [account.accountId]
   allocationAmounts.value[account.accountId] = amount.toFixed(2)
-  // 默认账户不足而自动选中备用账户时，展示实际付款来源。
-  if (!account.isDefault) otherAccountsExpanded.value = true
 }
 /** 仅接受订单确认响应或已付款快照；立即停止收银并打开本次订单详情。 */
 function handlePaid(result) {
@@ -884,8 +912,8 @@ function handlePaid(result) {
   clearInterval(countdownTimer)
   countdownTimer = null
   if (!checkoutVisible) return
-  const members = paidResult.orders ?? paidResult.Orders ?? checkoutOrders.value
-  const targetId = paidResult.orderId ?? paidResult.OrderId ?? members[0]?.orderId ?? members[0]?.OrderId ?? orderId.value
+  const members = paidResult.orders ?? checkoutOrders.value
+  const targetId = paidResult.orderId ?? members[0]?.orderId ?? orderId.value
   if (!targetId) return
   paidRedirected = true
   uni.showToast({ title: t('order.pay.paid'), icon: 'success' })

@@ -178,7 +178,6 @@
     "cancel": "取消订单",
     "cancelConfirm": "确认取消本单？已付款项将在仓储确认后原路退回。",
     "confirmCancel": "确认取消",
-    "refresh": "刷新订单",
     "query": "查询付款状态",
     "pay": "微信支付",
     "paying": "正在处理…",

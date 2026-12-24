@@ -28,12 +28,12 @@
         </view>
       </view>
 
-      <view v-if="!userStore.isAccountNormal || finance.credit?.isFrozen" class="account-notice">
+      <view v-if="!userStore.isAccountNormal" class="account-notice">
         <AppIcon name="alert-circle" :size="16" color="#000000" />
         <text>{{ accountNoticeText }}</text>
       </view>
 
-      <view class="profile-metrics">
+      <view v-if="metricEntries.length" class="profile-metrics">
         <view v-for="item in metricEntries" :key="item.key" class="profile-metric" @tap="item.action && item.action()">
           <AmountText v-if="item.key === 'credit' || item.key === 'balance'" class="metric-value" :text="item.value" /><text v-else class="metric-value">{{ item.value }}<text v-if="item.unit" class="metric-unit">{{ item.unit }}</text></text>
           <text class="metric-label">{{ item.label }}</text>
@@ -107,8 +107,8 @@ import AppImage from '@/shared/ui/AppImage/AppImage.vue'
 
 const props = defineProps({ active: { type: Boolean, default: false } })
 const userStore = useUserStore()
-const { feeCount, billCount, refresh: refreshTodos, invalidate: invalidateTodos } = useFinanceTodos(() => props.active)
-const financeTodoCount = computed(() => (feeCount.value ?? 0) + (billCount.value ?? 0))
+const { feeCount, hasOutstandingDebt, refresh: refreshTodos, invalidate: invalidateTodos } = useFinanceTodos(() => props.active)
+const financeTodoCount = computed(() => (feeCount.value ?? 0) + (hasOutstandingDebt.value ? 1 : 0))
 const hasFinanceTodo = computed(() => financeTodoCount.value > 0)
 const finance = ref(userStore.financeContext)
 const inventoryOverview = ref(null)
@@ -130,15 +130,12 @@ const accountCopy = computed(() => ({
   roles: { main: t('main.accountPanel.main'), sub: t('main.accountPanel.sub') },
   notice: {
     abnormal: t('main.accountPanel.abnormal'),
-    frozen: t('main.accountPanel.frozen'),
   },
   metrics: {
     credit: t('main.accountPanel.credit'),
     balance: t('main.accountPanel.balance'),
     inventory: t('main.accountPanel.inventory'),
-    score: t('main.accountPanel.score'),
     inventoryUnit: t('main.accountPanel.items'),
-    scoreUnit: t('main.accountPanel.points'),
   },
   sections: { orders: t('main.accountPanel.orders'), functions: t('main.accountPanel.functions') },
   actions: { allOrders: t('main.accountPanel.allOrders') },
@@ -153,16 +150,13 @@ const accountCopy = computed(() => ({
 }))
 
 const displayName = computed(() => userStore.displayName || userStore.realName || userStore.username || accountCopy.value.fallback.displayName)
-const dealerLevel = computed(() => userStore.creditLevel || accountCopy.value.fallback.dealerLevel)
-const accountNoticeText = computed(() => (
-  !userStore.isAccountNormal ? accountCopy.value.notice.abnormal : accountCopy.value.notice.frozen
-))
+const dealerLevel = computed(() => accountCopy.value.fallback.dealerLevel)
+const accountNoticeText = computed(() => accountCopy.value.notice.abnormal)
 const showInitialLoading = computed(() => props.active && dashboardLoading.value && !dashboardInitialized.value)
 const metricEntries = computed(() => [
-  { key: 'credit', value: formatFinanceAmount(finance.value?.credit?.availableAmount), label: accountCopy.value.metrics.credit, action: goToCreditFlow, permission: 'BALANCE_VIEW' },
+  { key: 'credit', value: finance.value?.canViewBalance ? formatFinanceAmount(finance.value.credit.availableAmount) : '••••••', label: accountCopy.value.metrics.credit, action: goToCreditFlow, permission: 'BALANCE_VIEW' },
   { key: 'balance', value: finance.value?.canViewBalance ? formatFinanceAmount(finance.value.subjectAvailableBalance) : '••••••', label: accountCopy.value.metrics.balance, action: goToFundCenter, permission: 'BALANCE_VIEW' },
   { key: 'inventory', value: formatQuantity(inventoryOverview.value?.availableQuantity), unit: accountCopy.value.metrics.inventoryUnit, label: accountCopy.value.metrics.inventory, action: goToInventory, permission: 'INVENTORY_VIEW' },
-  { key: 'score', value: String(userStore.creditScore), unit: accountCopy.value.metrics.scoreUnit, label: accountCopy.value.metrics.score },
 ].filter(item => !item.permission || userStore.hasPermission(item.permission)))
 const serviceEntries = computed(() => [
   ...(['PUBLIC_STOCK_SHARE', 'RETAIL_SHARE_CREATE', 'RETAIL_SHARE_VIEW', 'RETAIL_SHARE_REVOKE'].some(code => userStore.hasPermission(code)) ? [{ key: 'share', label: t('main.accountPanel.share'), description: t('main.accountPanel.shareDescription'), icon: 'profile-sharing', action: goToShare }] : []),
@@ -249,7 +243,7 @@ async function loadDashboard(force) {
       userStore.setDealerInfo({ dealerCode: dealerCode.value,
         storeName: result.value?.companyName || userStore.dealerInfo?.storeName,
         contactName: result.value?.contactName || result.value?.realName || userStore.dealerInfo?.contactName })
-    } else if (key === 'finance') { finance.value = result.value; userStore.updateFinanceContext(result.value) }
+    } else if (key === 'finance') { userStore.updateFinanceContext(result.value); finance.value = userStore.financeContext }
     else if (key === 'inventory') inventoryOverview.value = result.value
     else if (key === 'orders') Object.assign(orderCounts, result.value)
     if (key !== 'finance') { loaded[key] = Date.now(); applied[key] = version }
@@ -304,9 +298,30 @@ const functionEntries = computed(() => [
 .identity-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; }.level-tag, .account-role { max-width: 100%; padding: 4px 7px; border-radius: var(--radius-small, 8px); overflow-wrap: anywhere; font-size: var(--type-micro-size, 11px); line-height: var(--type-micro-line-height, 16px); font-weight: var(--font-weight-semibold, 600); }.level-tag { color: #7C5824; background: #F5E2B9; }.account-role { color: #536A81; background: rgba(255,255,255,.62); }
 .account-identity { display: block; margin-top: 6px; overflow: hidden; color: var(--type-secondary-color, #62666F); font-size: var(--type-micro-size, 11px); line-height: var(--type-micro-line-height, 16px); text-overflow: ellipsis; white-space: nowrap; }
 .account-notice { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 7px; margin-top: 12px; padding: 9px 10px; border: 1px solid rgba(201,91,82,.16); border-radius: var(--radius-control, 10px); color: #873B35; background: rgba(255,255,255,.62); font-size: var(--type-caption-size, 12px); line-height: var(--type-caption-line-height, 18px); }
-/* 手机端使用两列资产概览，让完整名称及放大后的文字自然换行。 */
-.profile-metrics { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 12px; margin-top: 19px; }
-.profile-metric { position: relative; min-width: 0; padding: 6px 10px; text-align: center; }.profile-metric:nth-child(odd)::after { content: ''; position: absolute; top: 9px; bottom: 9px; right: 0; width: 1px; background: rgba(87,108,130,.13); }
+/* 资产项按权限均分一行，分隔线只出现在相邻项之间。 */
+.profile-metrics {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin-top: 19px;
+}
+.profile-metric {
+  position: relative;
+  min-width: 0;
+  padding: 6px 4px;
+  text-align: center;
+}
+.profile-metric:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  right: 0;
+  width: 1px;
+  background: rgba(87, 108, 130, .13);
+}
 .metric-value, .metric-label { display: block; min-width: 0; white-space: normal; overflow-wrap: anywhere; }.metric-value { color: var(--type-title-color, #1B1C20); font-size: var(--type-label-size, 15px); font-weight: var(--font-weight-bold, 700); font-variant-numeric: tabular-nums; }.metric-unit { display: inline-block; margin-left: 4px; font-size: var(--type-micro-size, 11px); font-weight: var(--font-weight-semibold, 600); }.metric-label { margin-top: 5px; color: var(--type-secondary-color, #62666F); font-size: var(--type-caption-size, 12px); line-height: var(--type-caption-line-height, 18px); }
 .core-grid { display: flex; flex-direction: column; margin-top: 14px; }
 /* 固定纵向卡片用相邻外边距，旧内核不支持 gap 时仍保留分区。 */
@@ -328,7 +343,7 @@ const functionEntries = computed(() => [
 .account-service-card { margin-bottom: 4px; }.updating-text { color: var(--type-muted-color, #969AA3); font-size: var(--type-micro-size, 11px); }.account-service-grid { display: grid; grid-template-columns: 1fr; margin-top: 11px; }.account-service-item { display: grid; grid-template-columns: 30px minmax(0,1fr) 16px; align-items: center; gap: 10px; min-height: 62px; border-top: 1px solid #EFF0F2; }.account-service-icon { display: grid; width: 30px; height: 30px; place-items: center; color: var(--icon-primary, #303238); }.account-service-copy { min-width: 0; }.account-service-copy text { display: block; }.account-service-copy text:first-child { color: var(--type-title-color, #1B1C20); font-size: var(--type-body-small-size, 13px); font-weight: var(--font-weight-semibold, 600); }.account-service-copy text:last-child { margin-top: 2px; color: var(--type-muted-color, #969AA3); font-size: var(--type-micro-size, 11px); }
 .item--pressed { opacity: .65; }.function-card, .function-grid { transition: opacity .18s ease, transform .18s ease; }
 @media screen and (min-width: 600px) {
-  .profile-metrics { grid-template-columns: repeat(4,minmax(0,1fr)); }.profile-metric:not(:last-child)::after { content: ''; position: absolute; top: 9px; bottom: 9px; right: 0; width: 1px; background: rgba(87,108,130,.13); }
+  .profile-metric { padding: 6px 10px; }
   .core-grid > view + view { margin-top: 14px; }.function-grid { row-gap: 12px; }.account-service-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1px; background: #EFF0F2; }.account-service-item { padding: 0 11px; border-top: 0; background: #FFF; }
 }
 @media screen and (min-width: 820px) {
@@ -386,6 +401,16 @@ const functionEntries = computed(() => [
 @media (min-width: 600px) {
   .function-grid { gap: 10px; }
   .function-item { min-height: 74px; font-size: var(--type-body-small-size, 13px); }
+}
+
+/* 窄屏给四列入口留出完整词宽，保持原有触摸高度。 */
+@media (max-width: 355px) {
+  .profile-hero, .order-card, .function-card { padding-left: 10px; padding-right: 10px; }
+  .order-status, .function-item { padding-left: 0; padding-right: 0; }
+  .order-status { font-size: var(--type-caption-size, 12px); }
+  .function-grid { column-gap: 0; margin-left: -4px; margin-right: -4px; }
+  .function-item { letter-spacing: -.2px; }
+  .metric-unit { margin-left: 2px; }
 }
 
 /* 已核对本容器方向与子节点的Chrome58间距回退。 */

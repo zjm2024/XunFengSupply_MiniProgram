@@ -3,7 +3,7 @@
     <template #header><AppHeader :title="t('order.afterSaleDetail.title')" :show-back="true" /></template>
     <template #content>
       <AppContent width-mode="standard" padding="16px var(--page-padding-x, 16px) 28px"
-        :refresher-enabled="!saving && !canceling" :refresher-triggered="isRefreshing"
+        :refresher-enabled="!saving" :refresher-triggered="isRefreshing"
         @refresherrefresh="handleRefresh" @refresherrestore="handleRefresherRestore" @refresherabort="handleRefresherRestore">
     <AppPageState page-loading v-if="loading && !detail" state="loading" :title="t('common.loading')" compact />
     <AppPageState v-else-if="error && !detail" state="error" :title="t('order.afterSaleDetail.loadFailed')" :description="error" :action-text="t('common.retry')" compact @retry="loadDetail" />
@@ -20,10 +20,16 @@
           <button class="number-copy" :disabled="!detail.afterSaleNo" :aria-label="t('order.afterSaleDetail.copyNumber')" @tap="copyAfterSaleNo">{{ detail.afterSaleNo || '—' }}</button>
         </view>
         <view class="detail-row refund-row">
-          <text>{{ t('order.afterSaleList.refundRequested') }}</text>
+          <text>{{ detail.sourceType === 2 ? t('order.afterSale.inventoryApply.erpPrice') : t('order.afterSaleList.refundRequested') }}</text>
           <text v-if="awaitingPrice || closedUnpricedAmount" class="awaiting-price">{{ closedUnpricedAmount ? '—' : t('order.afterSaleList.awaitingPrice') }}</text>
-          <AmountText v-else class="summary-amount" :text="'¥' + detail.refundAmount.toFixed(2)" />
+          <AmountText v-else class="summary-amount" :text="refundText(detail.refundAmount)" />
         </view>
+          <template v-if="detail.funding">
+            <view v-for="key in fundingKeys" :key="key" class="detail-row">
+              <text>{{ t('order.afterSaleDetail.' + key) }}</text>
+              <AmountText :text="refundText(detail.funding[key])" />
+            </view>
+          </template>
       </view>
       <view v-if="detail.workflowVersion === 2" class="detail-card workflow-block">
         <text class="section-title">{{ t('order.afterSaleDetail.workflow.title') }}</text>
@@ -31,6 +37,11 @@
           <view class="progress-track"><view class="progress-dot" /></view>
           <text class="progress-label">{{ t('order.afterSaleDetail.workflow.reviewLabel') }}</text>
           <text class="progress-badge">{{ workflowLabel('review', detail.erpReviewStatus) }}</text>
+        </view>
+        <view v-if="detail.sourceType === 2 && detail.status !== 7" class="progress-step" :class="{ 'is-current': awaitingPrice, 'is-complete': detail.pricingStatus === 1 }">
+          <view class="progress-track"><view class="progress-dot" /></view>
+          <text class="progress-label">{{ t('order.afterSaleDetail.workflow.inventoryPriceLabel') }}</text>
+          <text class="progress-badge">{{ workflowLabel('pricingStatus', detail.pricingStatus) }}</text>
         </view>
         <view v-if="detail.status !== 7" class="progress-step is-last" :class="{ 'is-current': detail.erpReviewStatus === 1 && detail.receiptStatus < 2, 'is-complete': detail.receiptStatus === 2, 'is-alert': detail.receiptStatus === 3 }">
           <view class="progress-track"><view class="progress-dot" /></view>
@@ -48,7 +59,7 @@
             <text>{{ t('order.afterSaleDetail.itemQuantity', { quantity: item.applyQuantity, received: item.receivedQuantity }) }}</text>
           </view>
           <text v-if="awaitingPrice || closedUnpricedAmount" class="product-amount awaiting-price">{{ closedUnpricedAmount ? '—' : t('order.afterSaleList.awaitingPrice') }}</text>
-          <AmountText v-else class="product-amount" :text="'¥' + item.refundAmount.toFixed(2)" />
+          <AmountText v-else class="product-amount" :text="refundText(item.refundAmount)" />
         </view>
       </view>
       <view v-if="detail.reason" class="detail-card reason-card">
@@ -60,7 +71,11 @@
         <text class="note-content">{{ detail.auditRemark }}</text>
       </view>
       <view class="detail-card time-block">
-        <view class="detail-row"><text>{{ detail.orderId > 0 ? t('order.afterSaleList.orderNo') : t('order.afterSaleList.inventorySource') }}</text><text>{{ detail.orderId > 0 ? detail.orderNo : '—' }}</text></view>
+        <view v-if="detail.sourceType === 2" class="detail-row">
+          <text>{{ t('order.afterSaleList.inventorySource') }}</text>
+          <text>{{ t('order.afterSale.inventoryApply.defaultPrincipal') }}</text>
+        </view>
+        <view v-else class="detail-row"><text>{{ t('order.afterSaleList.orderNo') }}</text><text>{{ detail.orderNo }}</text></view>
         <view class="detail-row"><text>{{ t('order.afterSaleDetail.createdAt') }}</text><text>{{ formatDateTimeSec(detail.createdAt) }}</text></view>
         <view v-if="detail.auditedAt" class="detail-row"><text>{{ t('order.afterSaleDetail.auditedAt') }}</text><text>{{ formatDateTimeSec(detail.auditedAt) }}</text></view>
         <view v-if="detail.receivedAt" class="detail-row"><text>{{ t('order.afterSaleDetail.receivedAt') }}</text><text>{{ formatDateTimeSec(detail.receivedAt) }}</text></view>
@@ -70,7 +85,7 @@
         <text class="section-title">{{ t('order.afterSaleDetail.returnLogistics') }}</text>
         <text class="note-content">{{ [detail.returnCarrierCode, detail.returnTrackingNo].filter(Boolean).join(' · ') }}</text>
       </view>
-      <view v-if="detail.status === 2 && detail.afterSaleType === 2" class="detail-card return-form">
+      <view v-if="canAddTracking(detail)" class="detail-card return-form">
         <text class="note-title">{{ t('order.afterSaleDetail.returnLogistics') }}</text>
         <text class="return-note">{{ t('order.afterSaleDetail.returnNote') }}</text>
         <text class="field-label">{{ t('order.afterSaleDetail.carrier') }}</text>
@@ -102,14 +117,13 @@
 import { computed, ref, reactive } from 'vue'
 import { navigator } from '@/app/navigation/navigator.js'
 import { routes } from '@/app/config/routes.js'
-import { openAppDialog } from '@/shared/composables/useAppDialog.js'
 import FixedActionBar from '@/shared/ui/FixedActionBar/FixedActionBar.vue'
 import ActionRow from '@/shared/ui/ActionRow.vue'
 import ActionOverflowMenu from '@/shared/ui/ActionOverflowMenu.vue'
 import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { t, getLocale } from '@/shared/i18n/index.js'
 import '@/subPackages/order/i18n/register.js'
-import { getAfterSaleDetail, getAfterSaleCarriers, submitReturnLogistics, cancelAfterSale } from '../../api/afterSaleApi.js'
+import { getAfterSaleDetail, getAfterSaleCarriers, submitReturnLogistics } from '../../api/afterSaleApi.js'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
 import AppContent from '@/shared/ui/AppContent/AppContent.vue'
@@ -141,16 +155,28 @@ const selectedCarrierName = computed(() => carriers.value.find(item => item.code
 const canSave = computed(() => Boolean(selectedCarrierName.value) && logistics.trackingNo.trim())
 const statusName = computed(() => (getLocale() === 'en-US' ? detail.value?.statusNameEn || detail.value?.statusName : detail.value?.statusName) || t('order.afterSaleDetail.statusUpdating'))
 
+const fundingKeys = ['cash', 'promo', 'gift', 'debtCancelled', 'repaid', 'cashChange']
+const refundText = value => Number.isFinite(value) ? '¥' + value.toFixed(2) : '—'
+
 /** 用服务端售后状态展示对应说明，不把退款中描述为已到账。 */
 const statusDescription = computed(() => {
   const item = detail.value
   const key = ['applied', 'review', 'toReturn', 'returning', 'received', 'refunding', 'completed', 'rejected', 'failed', 'closed'][item?.status] || 'unknown'
+  if (item?.sourceType === 2 && item.pricingStatus === 1) {
+    if (item.status === 6) return t(item.refundAmount === 0
+      ? 'order.afterSaleDetail.workflow.inventoryZero' : 'order.afterSaleDetail.workflow.inventoryPosted')
+    if (item.status === 5) return t('order.afterSaleDetail.workflow.inventoryProcessing')
+  }
   if (!item || item.workflowVersion !== 2 || [6, 7, 8, 9].includes(item.status)) return t('order.afterSaleDetail.help.' + key)
   if (item.inventoryStatus === 4) return t('order.afterSaleDetail.workflow.inventoryFailed')
   if (item.erpSubmissionStatus === 4) return t('order.afterSaleDetail.workflow.resultUnknown')
   if (item.erpSubmissionStatus === 3) return t('order.afterSaleDetail.workflow.createFailed')
   if (item.inventoryStatus === 0 || item.erpSubmissionStatus === 0) return t('order.afterSaleDetail.workflow.reserving')
   if (item.erpSubmissionStatus === 1) return t('order.afterSaleDetail.workflow.creating')
+  if (item.sourceType === 2 && item.pricingStatus === 0 && item.erpReviewStatus !== 2) {
+    return t(item.receiptStatus === 2 ? 'order.afterSaleDetail.workflow.receivedAwaitingPrice'
+      : 'order.afterSaleDetail.workflow.awaitingInventoryPrice')
+  }
   if (item.erpReviewStatus === 0) return t('order.afterSaleDetail.workflow.erpReview')
   if (item.erpReviewStatus === 2) return t('order.afterSaleDetail.workflow.erpRejected')
   if (item.receiptStatus === 3) return t('order.afterSaleDetail.workflow.receiptDifference')
@@ -182,9 +208,9 @@ onLoad(options => {
   const id = Number(options?.afterSaleId)
   afterSaleId.value = Number.isSafeInteger(id) && id > 0 ? id : 0
 })
-onShow(() => { if (!saving.value && !canceling.value) return loadDetail() })
+onShow(() => { if (!saving.value) return loadDetail() })
 onUnload(() => { disposed = true; readRevision++; isRefreshing.value = false; actionMenu.value = null })
-const unconfirmedAmount = computed(() => detail.value?.workflowVersion === 2 && detail.value?.sourceType === 2 && detail.value?.pricingStatus === 0)
+const unconfirmedAmount = computed(() => detail.value?.sourceType === 2 && detail.value?.pricingStatus === 0)
 const closedUnpricedAmount = computed(() => unconfirmedAmount.value && [6, 7, 8, 9].includes(detail.value?.status))
 const awaitingPrice = computed(() => unconfirmedAmount.value && !closedUnpricedAmount.value)
 
@@ -197,7 +223,7 @@ function loadDetail() {
 
 /** 下拉刷新读取最新业务进度，成功或失败均收回统一刷新指示器。 */
 async function handleRefresh() {
-  if (disposed || saving.value || canceling.value || refreshInFlight) return
+  if (disposed || saving.value || refreshInFlight) return
   const startedAt = Date.now()
   refreshInFlight = true
   isRefreshing.value = true
@@ -233,7 +259,7 @@ async function fetchDetail() {
       logistics.trackingNo = result.returnTrackingNo || ''
       logisticsInitialized = true
     }
-    if (result.status === 2 && result.afterSaleType === 2 && !carriers.value.length) await loadCarriers()
+    if (canAddTracking(result) && !carriers.value.length) await loadCarriers()
   } catch (failure) {
     if (!disposed && revision === readRevision) error.value = failure?.message || t('order.afterSaleDetail.loadFailed')
   } finally { loading.value = false }
@@ -257,8 +283,15 @@ function chooseCarrier(code) {
 }
 
 /** 待退货时提交承运商编码和运单号，等待服务端状态迁移后刷新列表与详情。 */
+function canAddTracking(item) {
+  if (!item || item.workflowVersion !== 2 || item.afterSaleType !== 2) return false
+  if (item.status === 2) return true
+  return item.sourceType === 2 && [5, 6].includes(item.status) && item.erpReviewStatus === 1
+    && item.receiptStatus === 0 && !item.returnTrackingNo
+}
+
 async function saveLogistics() {
-  if (disposed || loading.value || saving.value || !canSave.value || detail.value?.status !== 2 || detail.value?.afterSaleType !== 2) return
+  if (disposed || loading.value || saving.value || !canSave.value || !canAddTracking(detail.value)) return
   const payload = { afterSaleId: afterSaleId.value, carrierCode: logistics.carrierCode.trim(), trackingNo: logistics.trackingNo.trim() }
   saving.value = true
   saveError.value = ''
@@ -266,7 +299,7 @@ async function saveLogistics() {
     await submitReturnLogistics(payload)
     if (disposed) return
     // 写入已成功即收起表单；详情补查失败时也不能再次提交同一份物流。
-    detail.value = { ...detail.value, status: 3, returnCarrierCode: payload.carrierCode, returnTrackingNo: payload.trackingNo }
+    detail.value = { ...detail.value, status: detail.value.status === 2 ? 3 : detail.value.status, returnCarrierCode: payload.carrierCode, returnTrackingNo: payload.trackingNo }
     uni.showToast({ title: t('order.afterSaleDetail.logisticsSaved'), icon: 'success' })
     await loadDetail()
   } catch (failure) {
@@ -278,8 +311,7 @@ const actionMenu = ref(null)
 const detailActions = computed(() => {
   if (!detail.value) return []
   const actions = []
-  if (detail.value.orderId > 0) actions.push({ key: 'viewOrder', label: t('order.afterSaleList.viewOrder'), type: 'default', disabled: saving.value || canceling.value, priority: 0 })
-  if (canCancel.value) actions.push({ key: 'cancel', label: t('order.afterSaleList.cancel'), type: 'default', disabled: saving.value || canceling.value || loading.value || Boolean(error.value), priority: 1 })
+  if (detail.value.orderId > 0) actions.push({ key: 'viewOrder', label: t('order.afterSaleList.viewOrder'), type: 'default', disabled: saving.value, priority: 0 })
   return actions
 })
 const overflowActions = computed(() => detailActions.value.filter(action => actionMenu.value?.keys.includes(action.key)))
@@ -288,26 +320,8 @@ function selectDetailAction(key) {
   const action = detailActions.value.find(item => item.key === key)
   if (!action || action.disabled) return
   if (key === 'viewOrder') viewOrder()
-  else if (key === 'cancel') confirmCancel()
 }
-const canceling = ref(false)
-const canCancel = computed(() => detail.value && detail.value.workflowVersion !== 2 && [0, 1].includes(detail.value.status))
 function viewOrder() { if (detail.value?.orderId > 0) navigator.navigateTo(routes.order.detail(detail.value.orderId)) }
-async function confirmCancel() {
-  if (!canCancel.value || canceling.value || saving.value || loading.value || error.value) return
-  canceling.value = true
-  const id = afterSaleId.value
-  try {
-    if (!await openAppDialog({ title: t('order.afterSaleList.cancelTitle'), description: t('order.afterSaleList.cancelContent', { number: detail.value.afterSaleNo }), confirmText: t('order.afterSaleList.confirmCancel') })) return
-    if (disposed || id !== afterSaleId.value) return
-    await cancelAfterSale({ afterSaleId: id, reason: '经销商主动取消' })
-    if (disposed || id !== afterSaleId.value) return
-    uni.showToast({ title: t('order.afterSaleList.cancelled'), icon: 'success' })
-    await loadDetail()
-  } catch (failure) {
-    if (!disposed) uni.showToast({ title: failure?.message || t('order.afterSaleList.cancelFailed'), icon: 'none' })
-  } finally { canceling.value = false }
-}
 </script>
 
 <style lang="scss" scoped>

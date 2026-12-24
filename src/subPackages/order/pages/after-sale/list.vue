@@ -54,7 +54,7 @@
                   <text class="amount-label">{{ t('order.afterSaleList.refundRequested') }}</text>
                   <text v-if="isClosedUnpricedAmount(item)" class="awaiting-price">—</text>
                   <text v-else-if="isAwaitingPrice(item)" class="awaiting-price">{{ t('order.afterSaleList.awaitingPrice') }}</text>
-                  <AmountText v-else class="refund-amount" :text="'¥' + formatMoney(item.refundAmount)" />
+                  <AmountText v-else class="refund-amount" :text="item.refundAmount == null ? '—' : '¥' + formatMoney(item.refundAmount)" />
                 </view>
               </view>
             </view>
@@ -221,9 +221,9 @@ function formatMoney(value) {
 /** 列表详情使用独立路由，返回后由onShow重新读取状态。 */
 function viewAfterSale(item) { navigator.navigateTo(routes.order.afterSaleDetail(item.afterSaleId)) }
 /** 进行中的库存售后尚无确认金额时，不把零价占位显示为退款金额。 */
-function isAwaitingPrice(item) { return item.workflowVersion === 2 && item.sourceType === 2 && item.pricingStatus === 0 && !isTerminal(item.status) }
+function isAwaitingPrice(item) { return item.sourceType === 2 && item.pricingStatus === 0 && !isTerminal(item.status) }
 /** 已结束且未确认金额的申请显示空值，不继续提示客户等待确认或误写成零元退款。 */
-function isClosedUnpricedAmount(item) { return item.workflowVersion === 2 && item.sourceType === 2 && item.pricingStatus === 0 && isTerminal(item.status) }
+function isClosedUnpricedAmount(item) { return item.sourceType === 2 && item.pricingStatus === 0 && isTerminal(item.status) }
 </script>
 
 <style lang="scss" scoped>

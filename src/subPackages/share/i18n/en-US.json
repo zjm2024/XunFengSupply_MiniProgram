@@ -178,7 +178,6 @@
     "cancel": "Cancel order",
     "cancelConfirm": "Cancel this order? Any payment will be refunded to the original payment method after warehouse confirmation.",
     "confirmCancel": "Confirm cancellation",
-    "refresh": "Refresh order",
     "query": "Check payment",
     "pay": "Pay with WeChat",
     "paying": "Processing…",

@@ -6,7 +6,7 @@
       <AppCard v-if="payment" padding="md" class="payment-card" :class="{ 'success-card': paid }">
         <template v-if="paid">
           <view class="success-result" role="status" aria-live="polite">
-            <view class="success-icon" aria-hidden="true"><AppIcon name="check" :size="34" color="#FFFFFF" /></view>
+            <view class="success-icon" aria-hidden="true"><AppIcon name="check" :size="40" color="#FFFFFF" /></view>
             <text class="success-title">{{ t('expressFee.paySuccess') }}</text>
           </view>
           <view class="success-total">
@@ -34,8 +34,14 @@
           <text v-if="pending" class="status" role="status">{{ t('expressFee.confirming') }}</text>
           <text v-if="error" class="error" role="alert">{{ error }}</text>
           <template v-if="!pending">
-            <AppButton v-for="channel in channels" :key="channel.code" block :disabled="busy" :loading="busy"
-              @tap="pay(channel)">{{ channel.title }}</AppButton>
+            <view v-if="channels.length" class="fee-methods">
+              <AppButton v-for="channel in channels" :key="channel.code" block variant="secondary"
+                :disabled="busy" :loading="busy && lastPaymentMethod?.code === channel.code" @tap="pay(channel)">
+                <AppIcon :name="channel.icon || 'pay-cash'" :size="28" use-original-color />
+                <text class="fee-channel-title">{{ channel.title }}</text>
+                <AppIcon v-if="!busy" name="chevron-right" :size="16" />
+              </AppButton>
+            </view>
             <text v-if="!channels.length" class="error">{{ t('expressFee.noChannel') }}</text>
           </template>
           <AppButton v-if="pending && payment.clientAction?.type !== 'qr_code' && paymentActionReady(payment.clientAction)" block :disabled="busy || requestingPayment" @tap="resumePayment(payment)">{{ t('expressFee.continuePayment') }}</AppButton>
@@ -91,7 +97,7 @@ let querying = false
 let lastCode = ''
 const paid = computed(() => payment.value?.feeStatus === 2)
 const pending = computed(() => !paid.value && !!payment.value?.paymentNo && [0, 1, 5].includes(payment.value?.paymentStatus))
-const channels = computed(() => normalizePaymentMethods(payment.value?.methods || [], uniPlatform).map(method => ({ ...method, title: getLocale() === 'en' ? method.nameEn || method.name : method.name })))
+const channels = computed(() => normalizePaymentMethods(payment.value?.methods || [], uniPlatform).map(method => ({ ...method, title: getLocale() === 'en-US' ? method.nameEn || method.name : method.name })))
 const model = createOnlineFeePayment({
   read: () => queryExpressFeeOnline(props.feeId),
   create: (version, channel) => createExpressFeeOnline(props.feeId, version, channel),
@@ -202,13 +208,20 @@ onShow(resume)
 onHide(suspend)
 onBeforeUnmount(suspend)
 </script>
-<style scoped>
+<style scoped lang="scss">
+@import '@/shared/payments/payment-choice.scss';
+
+.online-fee .fee-methods :deep(.app-button) { @include payment-row; }
+.fee-methods :deep(.app-button + .app-button) { border-top: 1px solid var(--border-light, #eef0f3); }
+.fee-methods :deep(.loading-dot) { order: 1; margin: 0 5px; }
+.fee-channel-title { flex: 1; min-width: 0; margin: 0 10px; }
+.online-fee :deep(.app-button[disabled]) { @include payment-inactive; }
 .online-fee {
-  max-width: 480px;
+  max-width: 660px;
   box-sizing: border-box;
   --payment-success-color: #07c160;
   margin: 0 auto;
-  padding: 20px 16px;
+  padding: 12px var(--page-padding-x, 16px);
 }
 .tracking {
   display: block;
@@ -264,9 +277,13 @@ onBeforeUnmount(suspend)
 .success-details .field-label { margin: 0 0 8px; font-size: var(--type-body-small-size, 12px); }
 .success-details .tracking { font-size: var(--type-body-size, 14px); line-height: 22px; font-weight: var(--font-weight-medium, 500); }
 .success-card :deep(.app-button) { margin-top: 0; }
-.payment-card:not(.success-card) { box-sizing: border-box; padding: 28px 24px 24px; border-radius: var(--radius-panel, 24px); }
-.payment-summary { padding: 4px 0 24px; border-bottom: 1px solid var(--border-light, #eef0f3); margin-bottom: 20px; }
-.payment-summary .amount { --type-money-size: 32px; font-weight: var(--font-weight-bold, 700); margin: 0 auto 20px; }
+.payment-card:not(.success-card) { box-sizing: border-box; padding: 20px 16px 16px; border-radius: var(--radius-card, 16px); overflow: hidden; }
+.payment-summary {
+  margin: -20px -16px 16px;
+  padding: 20px 16px 16px;
+  background: linear-gradient(115deg, #fcfdfe 5%, #f4f6f9 58%, #e8edf3);
+}
+.payment-summary .amount { font-size: var(--type-money-display-size, 28px); font-weight: var(--font-weight-bold, 700); margin: 0 auto 12px; }
 .payment-reference .field-label { margin: 0 0 6px; font-size: var(--type-body-small-size, 12px); }
 .payment-reference .tracking { font-size: var(--type-body-size, 14px); line-height: 22px; font-weight: var(--font-weight-medium, 500); }
 </style>

@@ -51,6 +51,7 @@ export async function getWithdrawalList(params) {
     accountName: text(row, 'accountName'), bankName: text(row, 'bankName'),
     accountLast4: text(row, 'accountLast4'), auditRemark: text(row, 'auditRemark'),
     createdAt: text(row, 'createdAt'), auditedAt: text(row, 'auditedAt'), amount: Number(pick(row, 'amount')),
+    returnedAmount: Number(pick(row, 'returnedAmount')),
     status: Number(pick(row, 'status')), hasReceipt: Boolean(pick(row, 'hasReceipt')),
   }))
 }

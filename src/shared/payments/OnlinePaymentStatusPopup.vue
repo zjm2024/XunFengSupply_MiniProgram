@@ -22,7 +22,10 @@ const props = defineProps({ modelValue: Boolean, phase: { type: String, default:
 defineEmits(['update:modelValue', 'retry', 'check'])
 const presentation = computed(() => onlinePaymentPresentation(props))
 </script>
-<style scoped>
+<style scoped lang="scss">
+@import './payment-choice.scss';
+
+.online-payment-status :deep(.app-button[disabled]) { @include payment-inactive; }
 .online-payment-status { display: flex; flex-direction: column; gap: 16px; padding: 4px 0; }
 .online-payment-channel, .online-payment-message { text-align: center; font-size: var(--type-body-size, 14px); line-height: 22px; color: var(--text-secondary, #667085); overflow-wrap: anywhere; }
 .online-payment-amount { align-self: center; justify-content: center; text-align: center; --type-money-size: var(--type-display-size, 28px); color: var(--text-primary, #1b1c20); }

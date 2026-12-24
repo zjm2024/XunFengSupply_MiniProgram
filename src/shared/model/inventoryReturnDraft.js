@@ -1,13 +1,13 @@
 import { reactive } from 'vue'
 import { registerSessionCleanup } from '@/shared/session/sessionCleanup.js'
 
-const state = reactive({ owner: '', items: [], requestFingerprint: '', clientRequestId: '', reason: '', expressNo: '', refundAccountId: 0, pendingIntent: null })
+const state = reactive({ owner: '', items: [], requestFingerprint: '', clientRequestId: '', reason: '', expressNo: '', pendingIntent: null })
 export const INVENTORY_RETURN_LIMIT = 500
 
 /** Bind the in-memory selection to one signed-in account; never persist stock or drafts across accounts. */
 export function useInventoryReturnDraft(owner) {
   const key = String(owner || '')
-  if (state.owner !== key) { state.owner = key; state.items = []; state.requestFingerprint = ''; state.clientRequestId = ''; state.reason = ''; state.expressNo = ''; state.refundAccountId = 0; state.pendingIntent = null }
+  if (state.owner !== key) { state.owner = key; state.items = []; state.requestFingerprint = ''; state.clientRequestId = ''; state.reason = ''; state.expressNo = ''; state.pendingIntent = null }
   /** Refuse a stale page attempting to edit another account's draft. */
   function owns() { return Boolean(key && state.owner === key) }
   /** Keep one row per SKU, preserving edits when searching or paging. */
@@ -24,7 +24,7 @@ export function useInventoryReturnDraft(owner) {
   /** Remove a SKU without clearing other products. */
   function remove(skuId) { if (owns() && !state.pendingIntent) state.items = state.items.filter(item => item.skuId !== skuId) }
   /** Clear selection after successful submission or explicit user cancellation. */
-  function clear() { if (owns() && !state.pendingIntent) { state.items = []; state.requestFingerprint = ''; state.clientRequestId = ''; state.reason = ''; state.expressNo = ''; state.refundAccountId = 0 } }
+  function clear() { if (owns() && !state.pendingIntent) { state.items = []; state.requestFingerprint = ''; state.clientRequestId = ''; state.reason = ''; state.expressNo = '' } }
   /** Reuse the exact submission key after a timeout, including a return to the selection page. */
   function requestId(payload) {
     if (!owns()) return ''
@@ -39,5 +39,5 @@ export function useInventoryReturnDraft(owner) {
 }
 
 registerSessionCleanup('inventory-return-draft', async () => {
-  state.owner = ''; state.items = []; state.requestFingerprint = ''; state.clientRequestId = ''; state.reason = ''; state.expressNo = ''; state.refundAccountId = 0; state.pendingIntent = null
+  state.owner = ''; state.items = []; state.requestFingerprint = ''; state.clientRequestId = ''; state.reason = ''; state.expressNo = ''; state.pendingIntent = null
 })

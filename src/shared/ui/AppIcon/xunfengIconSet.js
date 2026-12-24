@@ -64,6 +64,7 @@ import noRevenueSvg from '../../assets/illustrations/no-revenue.svg?raw'
 import cashPaySvg from '../../assets/illustrations/pay/icon-cash-pay.svg?raw'
 import combinePaySvg from '../../assets/illustrations/pay/icon-combine-pay.svg?raw'
 import creditPaySvg from '../../assets/illustrations/pay/credit-pay.svg?raw'
+import paymentBankTransferSvg from '../../assets/illustrations/pay/payment-bank-transfer.svg?raw'
 import paymentAlipaySvg from '../../assets/illustrations/pay/payment-alipay.svg?raw'
 import paymentWechatPaySvg from '../../assets/illustrations/pay/payment-wechat-pay.svg?raw'
 
@@ -210,6 +211,7 @@ const paymentIconPaths = Object.freeze({
   'pay-cash': createSvgAssetIcon(cashPaySvg),
   'pay-combine': createSvgAssetIcon(combinePaySvg),
   'pay-credit': createSvgAssetIcon(creditPaySvg),
+  'pay-bank-transfer': createSvgAssetIcon(paymentBankTransferSvg),
   'pay-alipay': createSvgAssetIcon(paymentAlipaySvg),
   'pay-wechat': createSvgAssetIcon(paymentWechatPaySvg),
 })

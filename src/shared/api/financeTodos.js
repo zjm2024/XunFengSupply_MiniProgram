@@ -15,9 +15,10 @@ export function getFinanceTodos(identity, { force = false } = {}) {
   const entry = { identity, loadedAt: 0, value: null, request: null }
   cache = entry
   entry.request = dispatch('Finance', 'Mini.ExpressFeeController', 'GetTodoSummary', {}).then(result => {
+    if (typeof result?.hasOutstandingDebt !== 'boolean') throw new Error('未清货款状态无效')
     const value = {
-      feeCount: validCount(result?.unpaidFeeCount ?? result?.UnpaidFeeCount),
-      billCount: validCount(result?.openBillCount ?? result?.OpenBillCount),
+      feeCount: validCount(result.unpaidFeeCount),
+      hasOutstandingDebt: result.hasOutstandingDebt,
     }
     if (own === generation && cache === entry) { entry.value = value; entry.loadedAt = Date.now() }
     return value

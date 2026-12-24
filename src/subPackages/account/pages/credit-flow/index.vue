@@ -48,7 +48,6 @@
                   <view class="flow-meta">
                     <text>{{ formatDateTime(item.createdAt) }}</text>
                     <AmountText :text="t('account.creditFlow.usedAmount', { amount: formatMoney(item.afterUsedAmount) })" />
-                    <AmountText :text="t('account.creditFlow.reservedAmount', { amount: formatMoney(item.afterReservedAmount) })" />
                   </view>
                   <text v-if="item.businessNo" class="flow-no">{{ item.businessNo }}</text>
                 </view>
@@ -85,12 +84,11 @@ import { waitForRefreshAnimation } from '../../../../shared/utils/refreshAnimati
 
 const filters = computed(() => [
   { label: t('account.creditFlow.all'), value: '' },
-  { label: t('account.creditFlow.orderReservation'), value: 1 },
   { label: t('account.creditFlow.release'), value: 2 },
   { label: t('account.creditFlow.repaymentFilter'), value: 3 },
   { label: t('account.creditFlow.settledFilter'), value: 4 },
 ])
-const usageMap = computed(() => ({ 1: t('account.creditFlow.orderReservation'), 2: t('account.creditFlow.release'), 3: t('account.creditFlow.repayment'), 4: t('account.creditFlow.settlement') }))
+const usageMap = computed(() => ({ 2: t('account.creditFlow.release'), 3: t('account.creditFlow.repayment'), 4: t('account.creditFlow.settlement') }))
 const flows = ref([])
 const currentType = ref('')
 const pageState = ref(PageStatus.LOADING)
@@ -116,7 +114,7 @@ onLoad(resetAndLoad)
 let paginationRequestId = 0
 onBeforeUnmount(() => { paginationRequestId++ })
 
-/** 按原分页读取授信流水，不监听语言重发请求。 */
+/** 按原分页读取实欠变动明细，不监听语言重发请求。 */
 async function resetAndLoad() {
   loadingMore.value = false
   pageNum.value = 1
@@ -141,7 +139,7 @@ function handleRefresherRestore() {
   if (!loadingMore.value && pageState.value !== PageStatus.LOADING) isRefreshing.value = false
 }
 
-/** 保留授信使用类型和分页，只本地化错误。 */
+/** 保留实欠变动类型和分页，只本地化错误。 */
 async function fetchPage(append) {
   const requestId = ++paginationRequestId
   try {
@@ -178,13 +176,12 @@ function changeFilter(value) {
   resetAndLoad()
 }
 
-/** 仅翻译既有授信流水类型的显示名称。 */
+/** 按订单实际欠款变化显示业务名称。 */
 function usageTitle(type) { return usageMap.value[type] || t('account.creditFlow.change') }
 function signedValue(item) {
-  if (item.usageType === 1 || item.usageType === 4) return -Math.abs(item.changedAmount)
-  return Math.abs(item.changedAmount)
+  return item.afterUsedAmount - item.beforeUsedAmount
 }
-function amountClass(item) { return signedValue(item) > 0 ? 'positive' : signedValue(item) < 0 ? 'negative' : 'neutral' }
+function amountClass(item) { return signedValue(item) > 0 ? 'negative' : signedValue(item) < 0 ? 'positive' : 'neutral' }
 function formatChange(item) {
   const value = signedValue(item)
   return `${value > 0 ? '+' : value < 0 ? '−' : ''}¥${formatMoney(Math.abs(value))}`

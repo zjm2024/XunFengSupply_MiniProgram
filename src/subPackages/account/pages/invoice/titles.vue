@@ -196,11 +196,11 @@ async function selectTitle(item) {
 <style scoped>
 .title-list { width:100%; }
 .title-list :deep(.app-load-more) { grid-column:1 / -1; }
-.title-card { margin-bottom:12px; border:0; border-radius:var(--radius-card,14px); background:var(--glass-card-background,rgba(255,255,255,.74)); box-shadow:var(--glass-card-shadow,0 10px 28px rgba(55,65,80,.07)); backdrop-filter:var(--glass-card-blur,blur(16px)); overflow-wrap:anywhere; }
-.title-copy { padding:16px 16px 8px; }
+.title-card { margin-bottom:12px; border:0; border-radius:var(--radius-card,16px); background:var(--glass-card-background,#fff); box-shadow:0 4px 14px rgba(32,53,84,.035); backdrop-filter:var(--glass-card-blur,blur(16px)); overflow-wrap:anywhere; }
+.title-copy { overflow-wrap:anywhere; padding:16px 16px 8px; }
 .selectable { cursor:pointer; }
 .title-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-.company-name { font-size:var(--type-card-title-size,16px); line-height:24px; font-weight:var(--font-weight-semibold,600); }
+.company-name { min-width:0; overflow-wrap:anywhere; font-size:var(--type-card-title-size,16px); line-height:24px; font-weight:var(--font-weight-semibold,600); }
 .tax-no { display:block; margin-top:8px; color:var(--text-secondary,#666); font-size:var(--type-body-small-size,13px); line-height:20px; }
 .default-tag { display:inline-block; margin-left:8px; padding:2px 6px; border-radius:6px; background:#FCEBEE; color:var(--primary-color,#D7192D); font-size:var(--type-caption-size,12px); line-height:18px; vertical-align:middle; }
 .card-actions :deep(.app-button) { margin:0; }
@@ -210,5 +210,5 @@ async function selectTitle(item) {
 .field-label { display:block; margin:12px 0 8px; font-size:var(--type-body-size,14px); }
 .title-form input { min-height:44px; padding:0 12px; border-radius:var(--radius-control,10px); background:var(--bg-secondary,#f6f6f6); font-size:var(--type-body-size,14px); }
 .form-error { display:block; margin-top:10px; color:var(--primary-color,#D7192D); font-size:var(--type-caption-size,12px); }
-@media screen and (min-width:1000px) { .title-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; } .title-card { margin:0; } }
+@media screen and (min-width:760px) { .title-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; } .title-card { margin:0; } }
 </style>

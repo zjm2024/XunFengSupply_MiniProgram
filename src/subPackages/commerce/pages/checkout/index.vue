@@ -150,6 +150,16 @@
                     </view>
                     <text class="fixed-label">{{ t('commerce.checkout.default') }}</text>
                   </view>
+                  <view v-if="fundingAccounts.length > 1">
+                    <text class="choice-title">{{ t('commerce.checkout.fundingAccount') }}</text>
+                    <button v-for="account in fundingAccounts" :key="account.accountId"
+                      class="carrier-selector" :disabled="submitting || previewing"
+                      :aria-pressed="account.accountId === fundingId" @tap="chooseFunding(account)">
+                      <text class="choice-title">{{ account.accountName }}</text>
+                      <text class="fixed-label">{{ account.accountId === fundingId
+                        ? t('commerce.checkout.fundingSelected') : t('commerce.checkout.select') }}</text>
+                    </button>
+                  </view>
                   <button v-if="expressCompanyOptions.length" class="carrier-selector" @tap="expressPickerVisible = true">
                     <view class="carrier-selector-copy">
                       <text class="choice-title">{{ t('commerce.checkout.carrier') }}</text>
@@ -282,8 +292,9 @@ import '@/subPackages/commerce/i18n/register.js'
 import AmountText from '@/shared/ui/AmountText/AmountText.vue'
 import { getPriceDisplay } from '@/shared/utils/priceDisplay.js'
 import { AppError, ErrorKind } from '@/shared/api/appError.js'
-import { computed, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { computed, ref, onBeforeUnmount, watch } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import { getDealerFinanceContext } from '@/shared/api/dealerFinance.js'
 import { createCheckout, createOrder, generateClientRequestId, getExpressCompanies, previewOrder } from '../../api/checkoutApi.js'
 import { getAddressList } from '../../../account/api/addressApi.js'
 import { useCart } from '@/shared/composables/useCart.js'
@@ -727,6 +738,100 @@ function openConfirmedCheckout() {
   confirmModalVisible.value = true
 }
 
+const fundingAccounts = ref([])
+const fundingId = ref(0)
+let fundingVersion = 0
+let fundCode = ''
+
+/** 只显示本人已授权的账户，切换时不沿用此前校验结果。 */
+function permittedAccounts(context) {
+  if (!context.canViewBalance) return []
+  const options = context.accounts?.length ? context.accounts : [context.currentAccount]
+  return options.filter(item => item?.accountId && item.financeStatus === 1 && item.accountStatus === 1
+    && item.canParticipateCombinationPay && item.fundAccountCode && item.accountCustomerId === context.dealerId)
+}
+
+async function refreshFunding() {
+  const token = userStore.token
+  const version = ++fundingVersion
+  try {
+    const context = await getDealerFinanceContext()
+    if (version !== fundingVersion || token !== userStore.token) return
+    fundingAccounts.value = permittedAccounts(context)
+    if (!fundingId.value) fundingId.value = context.currentAccount?.accountId || 0
+  } catch {
+    if (version === fundingVersion) fundingAccounts.value = []
+  }
+}
+
+/** 换户只重算价格和可用金额，保留配送信息和购物车。 */
+async function chooseFunding(account) {
+  if (previewing.value || submitting.value || account.accountId === fundingId.value) return
+  fundingId.value = account.accountId
+  clientRequestId.value = ''
+  confirmModalVisible.value = false
+  await Promise.all([refreshPreview(), refreshFunding()])
+}
+
+onBeforeUnmount(() => { fundingVersion++; previewSequence++ })
+watch(() => userStore.token, () => {
+  fundingVersion++
+  fundingId.value = 0
+  fundingAccounts.value = []
+  fundCode = ''
+  previewSequence++
+  previewData.value = null
+  confirmModalVisible.value = false
+})
+let returningFromRecharge = false
+onShow(() => {
+  refreshFunding()
+  if (!returningFromRecharge) return
+  returningFromRecharge = false
+  refreshPreview()
+})
+
+/** 按最新报价和选定账户核对全单，专户不可借用默认户授信。 */
+async function checkOrderFunding() {
+  const due = Math.round(payableAmount.value * 100)
+  const quote = previewData.value
+  const token = userStore.token
+  const version = ++fundingVersion
+  fundCode = ''
+  if (due === 0) return true
+  const context = await getDealerFinanceContext()
+  if (version !== fundingVersion || token !== userStore.token || quote !== previewData.value
+    || due !== Math.round(payableAmount.value * 100)) {
+    throw localError('commerce.checkout.quoteFailedRetry')
+  }
+  if (!context.canViewBalance) throw localError('commerce.checkout.fundingHidden')
+  const id = fundingId.value || context.currentAccount?.accountId
+  const account = permittedAccounts(context).find(item => item.accountId === id)
+  const funds = Math.round(account?.availableBalance * 100)
+  const credit = account?.isDefault ? Math.round(context.credit?.availableAmount * 100) : 0
+  if (!account || (account.isDefault && id !== context.currentAccount?.accountId) ||
+      ![funds, credit, due, funds + credit].every(n => Number.isSafeInteger(n) && n >= 0)) {
+    throw localError('commerce.checkout.fundingUnavailable')
+  }
+  if (due <= funds + credit) {
+    fundCode = account.fundAccountCode
+    fundingId.value = id
+    return true
+  }
+  if (!account.isDefault) throw localError('commerce.checkout.specialShort')
+  const confirmed = await openAppDialog({
+    title: t('commerce.checkout.fundingShort'),
+    description: t('commerce.checkout.fundingGap', { amount: formatMoney((due - funds - credit) / 100) }),
+    confirmText: t('commerce.checkout.rechargeNow'),
+    cancelText: t('commerce.checkout.stayHere'),
+  })
+  if (confirmed && version === fundingVersion && token === userStore.token) {
+    returningFromRecharge = true
+    await navigator.navigateTo(routes.account.recharge())
+  }
+  return false
+}
+
 /** 提交结算快照，由服务端在订单事务内校验并清理共享购物车。 */
 async function confirmSubmit() {
   if (submitting.value || !canSubmit.value) return
@@ -739,7 +844,9 @@ async function confirmSubmit() {
     .filter(Boolean)
   let createdOrders = []
 
+  const token = userStore.token
   try {
+    if (!await checkOrderFunding() || token !== userStore.token) return
     const useCheckout = Boolean(previewData.value?.warehouseQuoteFingerprint)
     const payload = {
       ClientRequestId: clientRequestId.value,
@@ -749,6 +856,7 @@ async function confirmSubmit() {
       QuoteFingerprint: previewData.value?.quoteFingerprint || null,
       // 创建阶段不选择支付方式；收银台确认支付时才写入最终支付模式。
       PaymentMode: PAYMENT_MODE.CASH,
+      ...(fundCode ? { FundAccountCode: fundCode } : {}),
       DeliveryType: deliveryType.value,
       ExpressCompanyCode: expressCompanyCode.value || null,
       CustomerRemark: customerRemark.value.trim() || null,
@@ -759,14 +867,16 @@ async function confirmSubmit() {
         ...payload,
         WarehouseQuoteFingerprint: previewData.value.warehouseQuoteFingerprint,
       })
+      if (token !== userStore.token) return
       const batchId = valueOf(response, 'checkoutBatchId', 'CheckoutBatchId')
       if (!batchId) throw localError('commerce.checkout.missingCreatedId')
       createdOrders = valueOf(response, 'orders', 'Orders', []) || []
       cartStore.optimisticRemove(orderedCartIds)
-      await navigator.redirectTo(routes.order.checkoutPay(batchId))
+      await navigator.redirectTo(routes.order.checkoutPay(batchId, { fundingId: fundingId.value }))
       return
     }
     const response = await createOrder(payload)
+    if (token !== userStore.token) return
     const orderId = valueOf(response, 'orderId', 'OrderId')
     if (!orderId) throw localError('commerce.checkout.missingCreatedId')
 
@@ -781,7 +891,7 @@ async function confirmSubmit() {
     // 服务端已原子消费本次购物车快照，本地仅同步显示结果。
     cartStore.optimisticRemove(orderedCartIds)
 
-    navigator.redirectTo(routes.order.pay(orderId))
+    navigator.redirectTo(routes.order.pay(orderId, { fundingId: fundingId.value }))
   } catch (error) {
     if (createdOrders.length) {
       uni.showToast({ title: t('commerce.checkout.createdUnpaid'), icon: 'none', duration: 2600 })

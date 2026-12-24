@@ -42,14 +42,25 @@
                         <text class="finance-meta">{{ record.createdAt ? formatDateTime(record.createdAt, 'YYYY-MM-DD HH:mm') : '—' }}</text>
                       </view>
                       <view class="status-wrap">
-                        <StatusTag variant="dot" :type="statusType(record.status)" :text="statusText(record.status)" />
-                        <AppIcon :name="expandedId === record.rechargeId ? 'chevron-down' : 'chevron-right'" :size="15" color="#727983" />
+                        <StatusTag variant="dot" :type="statusType(record.status)" :text="record.payMethod === 'offline' && record.status === 3 ? t('account.recharge.rejectedTransfer') : statusText(record.status)" />
+                        <AppIcon :name="expandedId === record.rechargeId ? 'chevron-down' : 'chevron-right'" :size="16" color="#727983" />
                       </view>
                     </button>
                     <view v-if="expandedId === record.rechargeId" class="record-details">
                       <text class="finance-title">{{ payMethodText(record.payMethod) }}</text>
                       <view class="detail-row"><text>{{ t('account.rechargeRecords.number') }}</text><text>{{ record.rechargeNo || '-' }}</text></view>
                       <view class="detail-row"><text>{{ t('account.rechargeRecords.account') }}</text><text>{{ record.accountId ? t('account.rechargeRecords.accountRef', { id: record.accountId }) : '-' }}</text></view>
+                      <view v-if="record.auditRemark" class="detail-row"><text>{{ record.auditRemark }}</text></view>
+                      <view v-if="record.payMethod === 'offline' && record.status === 3" class="detail-row">
+                        <text>{{ t('account.recharge.resubmitTransfer') }}</text>
+                      </view>
+                      <view v-if="record.bonusAmount > 0" class="detail-row"><text>{{ t('account.recharge.tierGift', { gift: record.bonusAmount }) }}</text></view>
+              <view v-if="record.repaidAmount != null" class="detail-row">
+                <text>{{ t('account.rechargeRecords.repaid') }}</text><text>{{ money(record.repaidAmount) }}</text>
+              </view>
+              <view v-if="record.remainingCash != null" class="detail-row">
+                <text>{{ t('account.rechargeRecords.remainingCash') }}</text><text>{{ money(record.remainingCash) }}</text>
+              </view>
                       <view v-if="record.transactionId" class="detail-row"><text>{{ t('account.rechargeRecords.transaction') }}</text><text>{{ record.transactionId }}</text></view>
                       <view v-if="isConfirming(record)" class="recovery-note">
                         <AppIcon name="refresh" :size="14" />
@@ -86,7 +97,7 @@ import { formatFinanceAmount as money } from '../../model/financeDisplay.js'
 import '@/subPackages/account/i18n/register.js'
 import AmountText from '@/shared/ui/AmountText/AmountText.vue'
 import { computed, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppContent from '@/shared/ui/AppContent/AppContent.vue'
@@ -119,6 +130,13 @@ const loadMoreStatus = computed(() => {
   return 'idle'
 })
 
+function invalidateRecords() {
+  requestSequence++
+  records.value = []
+  loadingMore.value = false
+}
+onHide(invalidateRecords)
+onUnload(invalidateRecords)
 onShow(() => { reload() })
 
 function toggleRecord(id) { expandedId.value = expandedId.value === id ? null : id }
@@ -185,6 +203,7 @@ async function fetchPage(append) {
 function statusType(status) { return ({ 0: 'default', 1: 'info', 2: 'success', 3: 'error', 4: 'error', 5: 'default' })[status] || 'default' }
 
 function statusText(status) {
+  if (Number(status) === 6) return t('account.recharge.pendingAudit')
   return t(Number(status) === 3 ? 'account.rechargeRecords.creditException'
     : Number(status) === 1 ? 'account.rechargeRecords.creditProcessing'
       : Number(status) === 2 ? 'account.fundCenter.rechargeStatus.2' : 'account.recharge.confirmingPayment')
@@ -194,7 +213,7 @@ function isConfirming(record) { return Number(record?.status) === 1 }
 
 /** 仅翻译已存在的充值渠道显示名，未知渠道使用通用标题。 */
 function payMethodText(method) {
-  return ({ abc_wechat_app: t('account.recharge.wechat'), abc_wechat_native: t('account.recharge.wechat'), abc_cashier: t('account.recharge.bank'), wechat_native: t('account.recharge.wechatNative'), offline: t('account.rechargeRecords.offline'), wechat: t('account.rechargeRecords.wechat'), alipay: t('account.rechargeRecords.alipay') })[String(method || '').toLowerCase()] || t('account.rechargeRecords.fallback')
+  return ({ wechat_native: t('account.recharge.wechatNative'), offline: t('account.rechargeRecords.offline'), wechat: t('account.rechargeRecords.wechat'), alipay: t('account.rechargeRecords.alipay') })[String(method || '').toLowerCase()] || t('account.rechargeRecords.fallback')
 }
 
 
@@ -206,18 +225,19 @@ function payMethodText(method) {
 .record-summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .record-summary > .status-tab-bar { flex: 1; min-width: 0; width: 0; }
 .record-summary > .finance-meta { flex: none; }
-.record-summary text { font-size: var(--type-body-small-size, 13px); line-height: 1.5; }
-.record-grid { padding: 0 14px; border-radius: var(--radius-card, 14px); background: var(--glass-card-background, #fff); }
+.record-summary .finance-title { @include finance-heading; }
+.record-summary .finance-meta { font-size: var(--type-body-small-size, 13px); line-height: 1.5; }
+.record-grid { padding: 0 16px; border-radius: var(--radius-card, 16px); box-shadow: 0 4px 14px rgba(32, 53, 84, .035); background: var(--glass-card-background, #fff); }
 .record-card + .record-card { border-top: 1px solid var(--border-color, #eceef1); }
-.record-trigger { display: flex; align-items: center; justify-content: space-between; min-height: 80px; width: 100%; margin: 0; padding: 16px 0; gap: 8px; text-align: left; background: transparent; line-height: 1.45; }
+.record-trigger { display: flex; align-items: center; justify-content: space-between; min-height: 72px; width: 100%; margin: 0; padding: 14px 0; gap: 8px; text-align: left; background: transparent; line-height: 1.45; }
 .record-trigger::after { border: 0; }
-.method-copy { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.method-copy { display: grid; gap: 5px; min-width: 0; flex: 1; }
 .record-channel { color: var(--type-secondary-color, #62666f); font-size: var(--type-body-small-size, 13px); line-height: 1.5; }
 .amount-value { font-size: var(--type-money-size, 18px); font-weight: var(--font-weight-bold, 700); font-variant-numeric: tabular-nums; }
-.amount-value.is-received { color: #00A870; }
+.amount-value.is-received { color: #087853; }
 .status-wrap { display: flex; align-items: center; flex: 0 1 auto; gap: 6px; min-width: 0; }
-.record-details { display: grid; gap: 9px; margin-bottom: 12px; padding: 12px; border-radius: var(--radius-control, 10px); background: var(--surface-page, #f4f5f8); }
-.detail-row { display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); gap: 8px; color: var(--type-secondary-color, #62666f); font-size: var(--type-body-size, 14px); line-height: 1.45; overflow-wrap: anywhere; }
+.record-details { display: grid; gap: 10px; margin-bottom: 14px; padding: 12px; border-radius: var(--radius-control, 10px); background: var(--surface-page, #f4f5f8); }
+.detail-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; color: var(--type-secondary-color, #62666f); font-size: var(--type-body-size, 14px); line-height: 1.45; overflow-wrap: anywhere; }
 .detail-row > :last-child { color: var(--type-body-color, #1b1c20); text-align: right; }
 .recovery-note { display: flex; align-items: flex-start; gap: 6px; color: #775020; font-size: var(--type-body-small-size, 13px); line-height: 1.5; overflow-wrap: anywhere; }
 .recovery-note.is-failure { color: #a4142c; }

@@ -6,7 +6,6 @@ export function normalizeMessage(item = {}) {
   let params = pick(item, 'templateParams', 'TemplateParams', {})
   if (typeof params === 'string') { try { params = JSON.parse(params) } catch { params = {} } }
   const orderId = params?.orderId ?? params?.OrderId
-  const billId = params?.billId ?? params?.BillId
   return {
     messageId: String(pick(item, 'messageId', 'MessageId', '')),
     title: String(pick(item, 'title', 'Title', '')),
@@ -14,8 +13,8 @@ export function normalizeMessage(item = {}) {
     type: Number(pick(item, 'msgType', 'MsgType', 0)),
     isRead: [true, 1, '1'].includes(pick(item, 'isRead', 'IsRead', false)),
     createdAt: pick(item, 'createdAt', 'CreatedAt', ''),
-    relatedKind: pick(item, 'targetType', 'TargetType', null) || (orderId ? 'order' : billId ? 'bill' : null),
-    relatedId: String(pick(item, 'targetId', 'TargetId', '') || orderId || billId || ''),
+    relatedKind: pick(item, 'targetType', 'TargetType', null) || (orderId ? 'order' : null),
+    relatedId: String(pick(item, 'targetId', 'TargetId', '') || orderId || ''),
     notificationKind: pick(item, 'notificationKind', 'NotificationKind', null),
   }
 }

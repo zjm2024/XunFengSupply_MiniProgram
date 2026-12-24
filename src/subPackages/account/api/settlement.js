@@ -1,17 +1,14 @@
 /**
- * 经销商财务只读接口：充值记录、月度账单与账单明细。
+ * 经销商结算接口，负责充值、流水查询和当前结转汇总。
  * 金额字段统一使用“元”，禁止再做 / 100 换算。
  */
 import { dispatch } from '../../../shared/api/dispatchClient.js'
-import {
-  getDealerFinanceContext,
-  repayDealerCreditFromBalance,
-} from '../../../shared/api/dealerFinance.js'
+import { invalidateFinanceTodos } from '../../../shared/api/financeTodos.js'
 
 const FINANCE_CONTROLLER = 'Mini.DealerStatementController'
 
-function pick(source, camelKey, pascalKey, fallback = undefined) {
-  return source?.[camelKey] ?? source?.[pascalKey] ?? fallback
+function pick(source, camelKey, fallback = undefined) {
+  return source?.[camelKey] ?? fallback
 }
 
 function numberOf(value) {
@@ -19,97 +16,85 @@ function numberOf(value) {
   return Number.isFinite(number) ? number : 0
 }
 
+export async function submitBankRecharge(amount, content) {
+  try {
+    return await dispatch('Finance', FINANCE_CONTROLLER, 'SubmitBankRecharge', { amount, content })
+  } finally {
+    invalidateFinanceTodos()
+  }
+}
+
 export function normalizeRechargeRecord(source = {}) {
   return {
-    rechargeId: String(pick(source, 'rechargeId', 'RechargeId', '') || ''),
-    rechargeNo: String(pick(source, 'rechargeNo', 'RechargeNo', '') || ''),
-    accountId: String(pick(source, 'accountId', 'AccountId', '') || ''),
-    amount: numberOf(pick(source, 'amount', 'Amount', 0)),
-    payMethod: String(pick(source, 'payMethod', 'PayMethod', '') || ''),
-    merchantConfigId: String(pick(source, 'merchantConfigId', 'MerchantConfigId', '') || ''),
-    productCode: String(pick(source, 'productCode', 'ProductCode', '') || ''),
-    transactionId: String(pick(source, 'transactionId', 'TransactionId', '') || ''),
-    status: numberOf(pick(source, 'status', 'Status', 0)),
-    resultCertainty: numberOf(pick(source, 'resultCertainty', 'ResultCertainty', 0)),
-    expiresAt: pick(source, 'expiresAt', 'ExpiresAt', null),
-    nextQueryAt: pick(source, 'nextQueryAt', 'NextQueryAt', null),
-    failureCode: String(pick(source, 'failureCode', 'FailureCode', '') || ''),
-    failureMessage: String(pick(source, 'failureMessage', 'FailureMessage', '') || ''),
-    voucherUrl: String(pick(source, 'voucherUrl', 'VoucherUrl', '') || ''),
-    auditedAt: pick(source, 'auditedAt', 'AuditedAt', null),
-    completedAt: pick(source, 'completedAt', 'CompletedAt', null),
-    createdAt: pick(source, 'createdAt', 'CreatedAt', null),
-  }
-}
-
-export function normalizeBill(source = {}) {
-  return {
-    billId: numberOf(pick(source, 'billId', 'BillId', 0)),
-    billNo: String(pick(source, 'billNo', 'BillNo', '') || ''),
-    billPeriod: String(pick(source, 'billPeriod', 'BillPeriod', '') || ''),
-    totalAmount: numberOf(pick(source, 'totalAmount', 'TotalAmount', 0)),
-    paidAmount: numberOf(pick(source, 'paidAmount', 'PaidAmount', 0)),
-    outstandingAmount: numberOf(pick(source, 'outstandingAmount', 'OutstandingAmount', 0)),
-    status: numberOf(pick(source, 'status', 'Status', 0)),
-    generatedAt: pick(source, 'generatedAt', 'GeneratedAt', null),
-    settledAt: pick(source, 'settledAt', 'SettledAt', null),
-    closedAt: pick(source, 'closedAt', 'ClosedAt', null),
-    createdAt: pick(source, 'createdAt', 'CreatedAt', null),
-  }
-}
-
-export function normalizeBillItem(source = {}) {
-  return {
-    billItemId: numberOf(pick(source, 'billItemId', 'BillItemId', 0)),
-    businessType: String(pick(source, 'businessType', 'BusinessType', '') || ''),
-    businessNo: String(pick(source, 'businessNo', 'BusinessNo', '') || ''),
-    orderId: numberOf(pick(source, 'orderId', 'OrderId', 0)),
-    amount: numberOf(pick(source, 'amount', 'Amount', 0)),
-    createdAt: pick(source, 'createdAt', 'CreatedAt', null),
+    rechargeId: String(pick(source, 'rechargeId', '') || ''),
+    auditRemark: String(source.auditRemark || ''),
+    bonusAmount: numberOf(source.bonusAmount),
+    repaidAmount: source.repaidAmount == null ? null : numberOf(source.repaidAmount),
+    remainingCash: source.remainingCash == null ? null : numberOf(source.remainingCash),
+    rechargeNo: String(pick(source, 'rechargeNo', '') || ''),
+    accountId: String(pick(source, 'accountId', '') || ''),
+    amount: numberOf(pick(source, 'amount', 0)),
+    payMethod: String(pick(source, 'payMethod', '') || ''),
+    merchantConfigId: String(pick(source, 'merchantConfigId', '') || ''),
+    productCode: String(pick(source, 'productCode', '') || ''),
+    transactionId: String(pick(source, 'transactionId', '') || ''),
+    status: numberOf(pick(source, 'status', 0)),
+    resultCertainty: numberOf(pick(source, 'resultCertainty', 0)),
+    expiresAt: pick(source, 'expiresAt', null),
+    nextQueryAt: pick(source, 'nextQueryAt', null),
+    failureCode: String(pick(source, 'failureCode', '') || ''),
+    failureMessage: String(pick(source, 'failureMessage', '') || ''),
+    voucherUrl: String(pick(source, 'voucherUrl', '') || ''),
+    auditedAt: pick(source, 'auditedAt', null),
+    completedAt: pick(source, 'completedAt', null),
+    createdAt: pick(source, 'createdAt', null),
   }
 }
 
 export function normalizeFundFlow(source = {}) {
   return {
-    transactionId: numberOf(pick(source, 'transactionId', 'TransactionId', 0)),
-    transactionNo: String(pick(source, 'transactionNo', 'TransactionNo', '') || ''),
-    accountId: numberOf(pick(source, 'accountId', 'AccountId', 0)),
-    customerId: numberOf(pick(source, 'customerId', 'CustomerId', 0)),
-    businessType: String(pick(source, 'businessType', 'BusinessType', '') || ''),
-    businessNo: String(pick(source, 'businessNo', 'BusinessNo', '') || ''),
-    balanceDelta: numberOf(pick(source, 'balanceDelta', 'BalanceDelta', 0)),
-    frozenDelta: numberOf(pick(source, 'frozenDelta', 'FrozenDelta', 0)),
-    balanceAfter: numberOf(pick(source, 'balanceAfter', 'BalanceAfter', 0)),
-    frozenAfter: numberOf(pick(source, 'frozenAfter', 'FrozenAfter', 0)),
-    remark: String(pick(source, 'remark', 'Remark', '') || ''),
-    createdAt: pick(source, 'createdAt', 'CreatedAt', null),
+    transactionId: numberOf(pick(source, 'transactionId', 0)),
+    transactionNo: String(pick(source, 'transactionNo', '') || ''),
+    accountId: numberOf(pick(source, 'accountId', 0)),
+    customerId: numberOf(pick(source, 'customerId', 0)),
+    businessType: String(pick(source, 'businessType', '') || ''),
+    businessNo: String(pick(source, 'businessNo', '') || ''),
+    balanceDelta: numberOf(pick(source, 'balanceDelta', 0)),
+    cashBalanceDelta: numberOf(source.cashBalanceDelta),
+    promoPrincipalDelta: numberOf(source.promoPrincipalDelta),
+    giftBalanceDelta: numberOf(source.giftBalanceDelta),
+    debtDelta: numberOf(source.debtDelta),
+    debtAfter: numberOf(source.debtAfter),
+    entrySeq: numberOf(source.entrySeq),
+    frozenDelta: numberOf(pick(source, 'frozenDelta', 0)),
+    balanceAfter: numberOf(pick(source, 'balanceAfter', 0)),
+    frozenAfter: numberOf(pick(source, 'frozenAfter', 0)),
+    remark: String(pick(source, 'remark', '') || ''),
+    createdAt: pick(source, 'createdAt', null),
   }
 }
 
 export function normalizeCreditUsage(source = {}) {
   return {
-    usageId: numberOf(pick(source, 'usageId', 'UsageId', 0)),
-    creditAccountId: numberOf(pick(source, 'creditAccountId', 'CreditAccountId', 0)),
-    orderId: numberOf(pick(source, 'orderId', 'OrderId', 0)),
-    businessNo: String(pick(source, 'businessNo', 'BusinessNo', '') || ''),
-    usageType: numberOf(pick(source, 'usageType', 'UsageType', 0)),
-    changedAmount: numberOf(pick(source, 'changedAmount', 'ChangedAmount', 0)),
-    beforeUsedAmount: numberOf(pick(source, 'beforeUsedAmount', 'BeforeUsedAmount', 0)),
-    afterUsedAmount: numberOf(pick(source, 'afterUsedAmount', 'AfterUsedAmount', 0)),
-    beforeReservedAmount: numberOf(pick(source, 'beforeReservedAmount', 'BeforeReservedAmount', 0)),
-    afterReservedAmount: numberOf(pick(source, 'afterReservedAmount', 'AfterReservedAmount', 0)),
-    createdAt: pick(source, 'createdAt', 'CreatedAt', null),
+    usageId: numberOf(pick(source, 'usageId', 0)),
+    orderId: numberOf(pick(source, 'orderId', 0)),
+    businessNo: String(pick(source, 'businessNo', '') || ''),
+    usageType: numberOf(pick(source, 'usageType', 0)),
+    changedAmount: numberOf(pick(source, 'changedAmount', 0)),
+    beforeUsedAmount: numberOf(pick(source, 'beforeUsedAmount', 0)),
+    afterUsedAmount: numberOf(pick(source, 'afterUsedAmount', 0)),
+    createdAt: pick(source, 'createdAt', null),
   }
 }
 
 function normalizePaged(result, mapper) {
-  const rawItems = pick(result, 'items', 'Items', [])
+  const rawItems = pick(result, 'items', [])
   return {
     items: (Array.isArray(rawItems) ? rawItems : []).map(mapper),
-    totalCount: numberOf(pick(result, 'totalCount', 'TotalCount', 0)),
-    pageNum: numberOf(pick(result, 'pageNum', 'PageNum', 1)) || 1,
-    pageSize: numberOf(pick(result, 'pageSize', 'PageSize', 20)) || 20,
-    totalPages: numberOf(pick(result, 'totalPages', 'TotalPages', 0)),
+    totalCount: numberOf(pick(result, 'totalCount', 0)),
+    pageNum: numberOf(pick(result, 'pageNum', 1)) || 1,
+    pageSize: numberOf(pick(result, 'pageSize', 20)) || 20,
+    totalPages: numberOf(pick(result, 'totalPages', 0)),
   }
 }
 
@@ -124,30 +109,6 @@ export async function getRechargeList(params = {}) {
     ...(params.payMethod ? { PayMethod: params.payMethod } : {}),
   })
   return normalizePaged(result, normalizeRechargeRecord)
-}
-
-export async function getBillList(params = {}) {
-  const result = await dispatch('Finance', FINANCE_CONTROLLER, 'GetBillList', {
-    PageNum: numberOf(params.pageNum || params.page || 1) || 1,
-    PageSize: numberOf(params.pageSize || 20) || 20,
-    ...(params.billPeriod ? { BillPeriod: params.billPeriod } : {}),
-    ...(params.status === undefined || params.status === null || params.status === ''
-      ? {}
-      : { Status: numberOf(params.status) }),
-  })
-  return normalizePaged(result, normalizeBill)
-}
-
-export async function getBillDetail(billId) {
-  const result = await dispatch('Finance', FINANCE_CONTROLLER, 'GetBillDetail', {
-    BillId: numberOf(billId),
-  })
-  const bill = normalizeBill(result || {})
-  const rawItems = pick(result, 'items', 'Items', [])
-  return {
-    ...bill,
-    items: (Array.isArray(rawItems) ? rawItems : []).map(normalizeBillItem),
-  }
 }
 
 export async function getFundFlowList(params = {}) {
@@ -176,32 +137,17 @@ export async function getCreditUsageList(params = {}) {
   return normalizePaged(result, normalizeCreditUsage)
 }
 
-export { applyInvoice } from './invoice.js'
+export const getCurrentSettlement = () => dispatch('Finance', 'Mini.SettlementController', 'Current', {})
 
-function unavailable(feature) {
-  return Promise.reject(new Error(`${feature}尚未开放，请联系财务人员`))
+export function allowedAmount(value, limit) {
+  const text = String(value).trim()
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return false
+  const amount = Number(text)
+  const [whole, fraction = ''] = text.split('.')
+  const exact = whole.replace(/^0+(?=\d)/, '') + '.' + fraction.padEnd(2, '0')
+  // JSON 的最短数字写法也须保留输入的每一分。
+  const canonical = exact.replace(/\.?0+$/, '')
+  return amount > 0 && String(amount) === canonical && amount.toFixed(2) === exact
+    && Number.isSafeInteger(Math.round(amount * 100))
+    && Number.isFinite(Number(limit)) && amount <= Number(limit)
 }
-
-export function payBill(_billId, params = {}) {
-  return repayDealerCreditFromBalance({
-    accountCustomerId: params.accountCustomerId,
-    fundAccountCode: params.fundAccountCode,
-    amount: params.amount,
-    clientRequestId: params.clientRequestId,
-  })
-}
-export function repayCredit(params = {}) { return repayDealerCreditFromBalance(params) }
-export function exportBillVoucher() { return unavailable('账单导出') }
-export function getBillDownloadUrl() { return unavailable('账单下载') }
-export async function getSettlementOverview() {
-  const [finance, bills] = await Promise.all([
-    getDealerFinanceContext(),
-    getBillList({ pageNum: 1, pageSize: 100, status: 0 }),
-  ])
-  return {
-    totalOutstanding: bills.items.reduce((sum, item) => sum + item.outstandingAmount, 0),
-    unpaidBillCount: bills.totalCount,
-    subjectAvailableBalance: finance.subjectAvailableBalance,
-  }
-}
-export function getCreditInfo() { return getDealerFinanceContext().then(result => result.credit) }

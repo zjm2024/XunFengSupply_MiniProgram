@@ -2,52 +2,52 @@ import { dispatch } from './dispatchClient.js'
 
 function normalizeAccount(item = {}) {
   return {
-    accountId: Number(item.accountId ?? item.AccountId ?? 0),
-    accountName: item.accountName ?? item.AccountName ?? item.fundAccountCode ?? item.FundAccountCode ?? '',
-    isDefault: Boolean(item.isDefault ?? item.IsDefault),
-    accountCustomerId: Number(item.accountCustomerId ?? item.AccountCustomerId ?? 0),
-    fundAccountCode: item.fundAccountCode ?? item.FundAccountCode ?? '',
-    username: item.username ?? item.Username ?? '',
-    realName: item.realName ?? item.RealName ?? '',
-    isMaster: Boolean(item.isMaster ?? item.IsMaster),
-    accountStatus: Number(item.accountStatus ?? item.AccountStatus ?? 0),
-    financeStatus: Number(item.financeStatus ?? item.FinanceStatus ?? 0),
-    balance: Number(item.balance ?? item.Balance ?? 0),
-    frozenBalance: Number(item.frozenBalance ?? item.FrozenBalance ?? 0),
-    availableBalance: Number(item.availableBalance ?? item.AvailableBalance ?? 0),
+    accountId: Number(item.accountId ?? 0),
+    accountName: item.accountName ?? item.fundAccountCode ?? '',
+    isDefault: Boolean(item.isDefault),
+    accountCustomerId: Number(item.accountCustomerId ?? 0),
+    fundAccountCode: item.fundAccountCode ?? '',
+    username: item.username ?? '',
+    realName: item.realName ?? '',
+    isMaster: Boolean(item.isMaster),
+    accountStatus: Number(item.accountStatus ?? 0),
+    financeStatus: Number(item.financeStatus ?? 0),
+    balance: Number(item.balance ?? 0),
+    frozenBalance: Number(item.frozenBalance ?? 0),
+    cashBalance: Number(item.cashBalance),
+    promoPrincipalBalance: Number(item.promoPrincipalBalance),
+    giftBalance: Number(item.giftBalance),
+    availableCashBalance: Number(item.availableCashBalance),
+    promoPrincipalFrozen: Number(item.promoPrincipalFrozen),
+    cashFrozen: Number(item.cashFrozen),
+    giftFrozen: Number(item.giftFrozen),
+    availableBalance: Number(item.availableBalance ?? 0),
     canParticipateCombinationPay: Boolean(
-      item.canParticipateCombinationPay ?? item.CanParticipateCombinationPay
+      item.canParticipateCombinationPay
     ),
   }
 }
 
 export function normalizeFinanceContext(result = {}) {
-  const credit = result.credit ?? result.Credit ?? {}
-  const rawAccounts = result.accounts ?? result.Accounts ?? []
+  const credit = result.canViewBalance === true ? result.credit ?? {} : {}
+  const rawAccounts = result.canViewBalance === true ? result.accounts ?? [] : []
   const accounts = rawAccounts.map(normalizeAccount)
   const uniqueAccounts = Array.from(new Set(accounts.filter(item => item.accountId > 0).map(item => item.accountId)))
     .map(id => accounts.find(item => item.accountId === id && item.isMaster) || accounts.find(item => item.accountId === id))
   return {
-    dealerId: Number(result.dealerId ?? result.DealerId ?? 0),
-    canViewBalance: Boolean(result.canViewBalance ?? result.CanViewBalance ?? true),
-    subjectTotalBalance: Number(result.subjectTotalBalance ?? result.SubjectTotalBalance ?? 0),
-    subjectFrozenBalance: Number(result.subjectFrozenBalance ?? result.SubjectFrozenBalance ?? 0),
-    subjectAvailableBalance: Number(result.subjectAvailableBalance ?? result.SubjectAvailableBalance ?? 0),
-    currentAccount: result.currentAccount || result.CurrentAccount
-      ? normalizeAccount(result.currentAccount ?? result.CurrentAccount)
+    dealerId: Number(result.dealerId ?? 0),
+    canViewBalance: result.canViewBalance === true,
+    subjectTotalBalance: result.canViewBalance === true ? Number(result.subjectTotalBalance) : null,
+    subjectFrozenBalance: result.canViewBalance === true ? Number(result.subjectFrozenBalance) : null,
+    subjectAvailableBalance: result.canViewBalance === true ? Number(result.subjectAvailableBalance) : null,
+    currentAccount: result.canViewBalance === true && result.currentAccount
+      ? normalizeAccount(result.currentAccount)
       : null,
     accounts: uniqueAccounts,
     credit: {
-      fundAccountCode: credit.fundAccountCode ?? credit.FundAccountCode ?? '',
-      creditAccountId: Number(credit.creditAccountId ?? credit.CreditAccountId ?? 0),
-      totalAmount: Number(credit.totalAmount ?? credit.TotalAmount ?? 0),
-      reservedAmount: Number(credit.reservedAmount ?? credit.ReservedAmount ?? 0),
-      usedAmount: Number(credit.usedAmount ?? credit.UsedAmount ?? 0),
-      frozenAmount: Number(credit.frozenAmount ?? credit.FrozenAmount ?? 0),
-      availableAmount: Number(credit.availableAmount ?? credit.AvailableAmount ?? 0),
-      status: Number(credit.status ?? credit.Status ?? 0),
-      isFrozen: Boolean(credit.isFrozen ?? credit.IsFrozen)
-        || Number(credit.status ?? credit.Status ?? 0) === 2,
+      totalAmount: Number(credit.totalAmount ?? 0),
+      usedAmount: Number(credit.usedAmount ?? 0),
+      availableAmount: Number(credit.availableAmount ?? 0),
     },
   }
 }
@@ -55,49 +55,6 @@ export function normalizeFinanceContext(result = {}) {
 export function getDealerFinanceContext() {
   return dispatch('Finance', 'Mini.DealerFinanceController', 'GetContext', {})
     .then(normalizeFinanceContext)
-}
-
-export function transferDealerBalance(params = {}) {
-  return dispatch('Finance', 'Mini.DealerFinanceController', 'TransferBalance', {
-    FromAccountCustomerId: params.fromAccountCustomerId,
-    ToAccountCustomerId: params.toAccountCustomerId,
-    Amount: Number(params.amount || 0),
-    ClientRequestId: params.clientRequestId,
-    Remark: params.remark || null,
-  })
-}
-
-export function changeDealerFrozenBalance(params = {}) {
-  return dispatch('Finance', 'Mini.DealerFinanceController', 'ChangeFrozenBalance', {
-    AccountCustomerId: params.accountCustomerId,
-    Amount: Number(params.amount || 0),
-    Freeze: Boolean(params.freeze),
-    ClientRequestId: params.clientRequestId,
-    Remark: params.remark || null,
-  })
-}
-
-/**
- * 创建或复用微信 APP 充值意图。
- * 仅返回服务端签发的短期 SDK 调起数据；客户端支付回调不能作为余额到账依据。
- */
-export async function createWeChatAppRecharge(params = {}) {
-  const result = await dispatch('Finance', 'Mini.DealerFinanceController', 'CreateWeChatAppRecharge', {
-    Amount: Number(params.amount || 0),
-    ClientRequestId: params.clientRequestId,
-    FundAccountCode: params.fundAccountCode || null,
-  })
-  return {
-    rechargeNo: String(result?.rechargeNo ?? result?.RechargeNo ?? ''),
-    status: Number(result?.status ?? result?.Status ?? 0),
-    resultCertainty: Number(result?.resultCertainty ?? result?.ResultCertainty ?? 0),
-    clientAction: result?.clientAction ?? result?.ClientAction ?? null,
-    clientPayload: result?.clientPayload ?? result?.ClientPayload ?? null,
-    expiresAtUtc: result?.expiresAtUtc ?? result?.ExpiresAtUtc ?? null,
-    nextQueryAtUtc: result?.nextQueryAtUtc ?? result?.NextQueryAtUtc ?? null,
-    failureCode: result?.failureCode ?? result?.FailureCode ?? null,
-    failureMessage: result?.failureMessage ?? result?.FailureMessage ?? null,
-  }
 }
 
 /**
@@ -109,44 +66,40 @@ export async function createAppRecharge(params = {}) {
     Channel: params.channel,
     Amount: Number(params.amount || 0),
     ClientRequestId: params.clientRequestId,
+    OrderTopUp: params.orderTopUp,
+    ConfirmedBonus: params.confirmedBonus,
     FundAccountCode: params.fundAccountCode || null,
   })
+  return normalizeRechargeAction(result, params.channel)
+}
+
+/** 续付和取消只携带原充值单身份，不传入可替换的金额或渠道。 */
+export async function handlePendingRecharge({ rechargeNo, clientRequestId, cancel }) {
+  const action = cancel ? 'CancelAppRecharge' : 'ResumeAppRecharge'
+  const result = await dispatch('Finance', 'Mini.DealerFinanceController', action, {
+    RechargeNo: rechargeNo,
+    ClientRequestId: clientRequestId,
+  })
+  if (!result || result.status == null || result.rechargeNo !== rechargeNo) throw new Error('Invalid recharge response')
+  return { ...normalizeRechargeAction(result), channelClosed: result.channelClosed === true }
+}
+
+function normalizeRechargeAction(result, fallbackChannel) {
   return {
-    rechargeNo: String(result?.rechargeNo ?? result?.RechargeNo ?? ''),
-    channel: String(result?.channel ?? result?.Channel ?? params.channel ?? ''),
-    status: Number(result?.status ?? result?.Status ?? 0),
-    resultCertainty: Number(result?.resultCertainty ?? result?.ResultCertainty ?? 0),
-    clientAction: result?.clientAction ?? result?.ClientAction ?? null,
-    clientPayload: result?.clientPayload ?? result?.ClientPayload ?? null,
-    expiresAtUtc: result?.expiresAtUtc ?? result?.ExpiresAtUtc ?? null,
-    nextQueryAtUtc: result?.nextQueryAtUtc ?? result?.NextQueryAtUtc ?? null,
-    failureCode: result?.failureCode ?? result?.FailureCode ?? null,
-    failureMessage: result?.failureMessage ?? result?.FailureMessage ?? null,
-    codeUrl: result?.codeUrl ?? result?.CodeUrl ?? null,
+    rechargeNo: String(result?.rechargeNo ?? ''),
+    channel: String(result?.channel ?? fallbackChannel ?? ''),
+    status: Number(result?.status ?? 0),
+    resultCertainty: Number(result?.resultCertainty ?? 0),
+    clientAction: result?.clientAction ?? null,
+    clientPayload: result?.clientPayload ?? null,
+    expiresAtUtc: result?.expiresAtUtc ?? null,
+    nextQueryAtUtc: result?.nextQueryAtUtc ?? null,
+    failureCode: result?.failureCode ?? null,
+    failureMessage: result?.failureMessage ?? null,
+    codeUrl: result?.codeUrl ?? null,
   }
 }
 
-/** 创建或复用微信 Native 扫码充值意图；只返回二维码链接，不调用手机支付 SDK。 */
-export async function createNativeRecharge(params = {}) {
-  const result = await dispatch('Finance', 'Mini.DealerFinanceController', 'CreateNativeRecharge', {
-    Amount: Number(params.amount || 0),
-    ClientRequestId: params.clientRequestId,
-    FundAccountCode: params.fundAccountCode || null,
-  })
-  return {
-    rechargeNo: String(result?.rechargeNo ?? result?.RechargeNo ?? ''),
-    channel: 'wechat_native',
-    status: Number(result?.status ?? result?.Status ?? 0),
-    resultCertainty: Number(result?.resultCertainty ?? result?.ResultCertainty ?? 0),
-    clientAction: result?.clientAction ?? result?.ClientAction ?? null,
-    clientPayload: result?.clientPayload ?? result?.ClientPayload ?? null,
-    codeUrl: result?.codeUrl ?? result?.CodeUrl ?? null,
-    expiresAtUtc: result?.expiresAtUtc ?? result?.ExpiresAtUtc ?? null,
-    nextQueryAtUtc: result?.nextQueryAtUtc ?? result?.NextQueryAtUtc ?? null,
-    failureCode: result?.failureCode ?? result?.FailureCode ?? null,
-    failureMessage: result?.failureMessage ?? result?.FailureMessage ?? null,
-  }
-}
 
 /** 只读查询当前登录经销商的本地充值结果；不预支付、不触发支付机构查单。 */
 export async function getRechargeStatus(rechargeNo) {
@@ -154,11 +107,21 @@ export async function getRechargeStatus(rechargeNo) {
     RechargeNo: String(rechargeNo || ''),
   })
   return {
-    rechargeNo: String(result?.rechargeNo ?? result?.RechargeNo ?? ''),
-    status: Number(result?.status ?? result?.Status ?? 0),
-    amount: Number(result?.amount ?? result?.Amount ?? 0),
-    completedAtUtc: result?.completedAtUtc ?? result?.CompletedAtUtc ?? null,
-    failureCode: result?.failureCode ?? result?.FailureCode ?? null,
+    rechargeNo: String(result?.rechargeNo ?? ''),
+    status: Number(result?.status ?? 0),
+    amount: Number(result?.amount ?? 0),
+    completedAtUtc: result?.completedAtUtc ?? null,
+    failureCode: result?.failureCode ?? null,
+  }
+}
+
+/** 原样提交收银台已展示的四项金额，缺项交由服务端拒绝。 */
+function confirmedParts(item) {
+  return {
+    ConfirmedDebt: item.confirmedDebt,
+    ConfirmedGift: item.confirmedGift,
+    ConfirmedPromo: item.confirmedPromo,
+    ConfirmedCash: item.confirmedCash,
   }
 }
 
@@ -167,13 +130,14 @@ export function confirmDealerOrderPayment(params = {}) {
     OrderId: Number(params.orderId || 0),
     ClientRequestId: params.clientRequestId,
     PaymentMode: Number(params.paymentMode || 0),
-    FundAccountCode: params.fundAccountCode ?? params.FundAccountCode ?? null,
+    FundAccountCode: params.fundAccountCode ?? null,
     Allocations: (params.allocations || []).map(item => ({
       PayMethod: item.payMethod,
       AccountCustomerId: item.payMethod === 'balance'
         ? Number(item.accountCustomerId)
         : null,
       Amount: Number(item.amount || 0),
+      ...confirmedParts(item),
     })),
   })
 }
@@ -194,23 +158,7 @@ export function confirmCheckoutPayment({ checkoutBatchId, clientRequestId, payme
       PayMethod: allocation.payMethod,
       AccountCustomerId: allocation.accountCustomerId,
       Amount: allocation.amount,
+      ...confirmedParts(allocation),
     },
   })
-}
-
-export function repayDealerCreditFromBalance(params = {}) {
-  return dispatch('Finance', 'Mini.DealerFinanceController', 'RepayCreditFromBalance', {
-    AccountCustomerId: Number(params.accountCustomerId || 0),
-    FundAccountCode: params.fundAccountCode || null,
-    Amount: Number(params.amount || 0),
-    ClientRequestId: params.clientRequestId,
-  })
-}
-
-/** 读取充值页面公开业务设置。 */
-export async function getRechargeUiSettings() {
-  const result = await dispatch('System', 'Mini.RechargeUiSettingsController', 'GetSettings', {})
-  const values = result?.quickAmounts
-  if (!Array.isArray(values) || values.some(value => !Number.isFinite(Number(value)) || Number(value) <= 0)) throw new Error('充值设置无效')
-  return { quickAmounts: values.map(Number) }
 }

@@ -8,12 +8,12 @@
         <view v-if="applyMode" class="finance-panel apply-panel">
           <text class="finance-title">{{ t('account.fundCenter.withdrawTo') }}</text>
           <button class="input-surface payee-picker" :disabled="submitting" @tap="chooseCard">
-            <view class="bank-mark"><AppIcon name="bank" :size="20" /></view>
+            <view class="bank-mark"><AppIcon name="finance-bank-card" :size="20" color="#000000" /></view>
             <view class="picker-copy">
               <text>{{ selectedCard?.bankName || t('account.withdrawal.selectCard') }}</text>
               <text v-if="selectedCard" class="finance-meta">{{ selectedCard.accountHolder }} · <text class="card-tail">•••• {{ selectedCard.accountLast4 }}</text></text>
             </view>
-            <AppIcon name="chevron-right" :size="16" color="#727983" />
+            <AppIcon name="chevron-right" :size="16" color="#000000" />
           </button>
           <text class="finance-title">{{ t('account.withdrawal.amount') }}</text>
           <view class="input-surface amount-field">
@@ -53,11 +53,14 @@
                 @tap="toggleRecord(item.withdrawalId)">
                 <view class="record-copy">
                   <AmountText class="record-amount" :text="money(item.amount)" />
+                  <text v-if="item.returnedAmount > 0" class="finance-meta">
+                    {{ t('account.withdrawal.returned') }} {{ money(item.returnedAmount) }}
+                  </text>
                   <text class="finance-meta">{{ displayDate(item.createdAt) }}</text>
                 </view>
                 <view class="record-status">
                   <StatusTag variant="dot" :type="statusType(item.status)" :text="statusLabel(item.status)" />
-                  <AppIcon :name="expandedId === item.withdrawalId ? 'chevron-down' : 'chevron-right'" :size="15" color="#727983" />
+                  <AppIcon :name="expandedId === item.withdrawalId ? 'chevron-down' : 'chevron-right'" :size="16" color="#000000" />
                 </view>
               </button>
               <view v-if="expandedId === item.withdrawalId" class="record-detail">
@@ -83,7 +86,7 @@
 <script setup>
 import StatusTag from '@/shared/ui/StatusTag/StatusTag.vue'
 import { computed, ref } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import { t } from '@/shared/i18n/index.js'
 import '@/subPackages/account/i18n/register.js'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
@@ -125,6 +128,13 @@ const submitting = ref(false)
 let choosing = false
 let lastRequest = null
 let accountSequence = 0
+function clearPaymentAccount() {
+  accountSequence++
+  accounts.value = []
+  accountId.value = ''
+}
+onHide(clearPaymentAccount)
+onUnload(clearPaymentAccount)
 
 onLoad(options => { applyMode.value = options?.mode === 'apply' })
 onShow(() => {
@@ -142,8 +152,8 @@ async function loadAccounts() {
   try {
     const [result, context] = await Promise.all([getWithdrawalAccounts(), getDealerFinanceContext()])
     if (sequence !== accountSequence) return
-    accounts.value = result
-    accountId.value = result.find(item => item.accountId === String(context.currentAccount?.accountId))?.accountId || ''
+    accounts.value = result.filter(item => item.accountId === String(context.currentAccount?.accountId))
+    accountId.value = accounts.value.length === 1 ? accounts.value[0].accountId : ''
     if (!selectedAccount.value) accountError.value = t('account.withdrawal.defaultAccountUnavailable')
   } catch (failure) {
     if (sequence !== accountSequence) return
@@ -226,24 +236,25 @@ function displayDate(value) { return formatDateTime(value, 'YYYY-MM-DD HH:mm') |
 </script>
 
 <style lang="scss" scoped>
-@import '../finance-ui.scss';
 @import './withdrawal.scss';
 
-.apply-panel { display: grid; gap: 12px; max-width: 540px; margin: 0 auto; }
-.apply-panel > .finance-title:not(:first-child) { margin-top: 7px; }
+.apply-panel { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); max-width: 660px; margin: 0 auto; }
+.apply-panel > .finance-title { @include finance-heading; }
+.apply-panel > .finance-title:not(:first-child) { margin-top: 12px; }
 .input-surface { min-height: 52px; box-sizing: border-box; border-radius: var(--radius-control, 10px); background: var(--surface-page, #f4f5f8); }
-.payee-picker { width: 100%; display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; text-align: left; line-height: 1.45; }
+.payee-picker { @include finance-silver; width: 100%; display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; text-align: left; line-height: 1.45; }
 .payee-picker::after, .record-toggle::after { border: 0; }
-.picker-copy { display: grid; flex: 1; min-width: 0; gap: 3px; color: var(--type-body-color, #1b1c20); font-size: var(--type-body-size, 14px); overflow-wrap: anywhere; }
+.picker-copy { display: grid; flex: 1; min-width: 0; gap: 5px; color: var(--type-body-color, #1b1c20); font-size: var(--type-body-size, 14px); overflow-wrap: anywhere; }
 .amount-field { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; }
 .amount-field input { flex: 1; min-width: 0; height: 44px; font-size: var(--type-money-total-size, 24px); font-weight: var(--font-weight-bold, 700);  font-variant-numeric: tabular-nums; }
 .amount-prefix { font-size: var(--type-money-total-size, 24px); font-weight: var(--font-weight-bold, 700);  font-variant-numeric: tabular-nums; }
 .available-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
-.available-value { font-size: var(--type-body-size, 14px); }
+.available-value { margin-left: auto; font-size: var(--type-card-title-size, 16px); }
+.amount-field:focus-within { outline: 2px solid var(--color-brand, #d7192d); outline-offset: -2px; }
 .apply-panel > :last-child { margin-top: 5px; }
 .withdrawal-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .withdrawal-tools > .status-tab-bar { flex: 1; min-width: 0; width: 0; }
-.records-panel { padding: 0 14px; }
+.records-panel { padding: 0 16px; }
 .withdrawal-record + .withdrawal-record { border-top: 1px solid var(--border-color, #eceef1); }
 .record-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 67px; margin: 0; padding: 10px 0; text-align: left; background: transparent; line-height: 1.45; }
 .record-copy { display: grid; min-width: 0; flex: 1; gap: 3px; }

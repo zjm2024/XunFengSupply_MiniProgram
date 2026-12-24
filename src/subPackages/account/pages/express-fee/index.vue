@@ -214,8 +214,8 @@ onUnmounted(() => { disposed = true; invalidate() })
 <style scoped>
 .fee-header, .filter-panel { background: var(--surface-page, #F4F5F8); }
 .filter-frame { width: 100%; box-sizing: border-box; padding: 7px var(--page-padding-x, 16px) 12px; }
-.fee-filter-content { width: 100%; max-width: var(--content-max-width, 1120px); margin: 0 auto; box-sizing: border-box; }
-.fees { width: 100%; max-width: var(--content-max-width, 1120px); margin: 0 auto; padding-bottom: env(safe-area-inset-bottom); }
+.fee-filter-content { width: 100%; max-width: var(--page-content-max-width, 820px); margin: 0 auto; box-sizing: border-box; }
+.fees { width: 100%; max-width: var(--page-content-max-width, 820px); margin: 0 auto; padding-bottom: env(safe-area-inset-bottom); }
 .fee-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--module-gap, 12px); margin-top: var(--spacing-md, 12px); }
 .fee {
   min-width: 0;
@@ -224,7 +224,7 @@ onUnmounted(() => { disposed = true; invalidate() })
   border: 0;
   border-radius: var(--radius-card, 16px);
   background: var(--surface-card, #fff);
-  box-shadow: var(--glass-card-shadow);
+  box-shadow: 0 4px 14px rgba(32, 53, 84, .035);
 
 }
 .fee-order-heading--interactive { cursor: pointer; }
@@ -237,7 +237,7 @@ onUnmounted(() => { disposed = true; invalidate() })
 .order-option { display: flex; min-height: 44px; align-items: center; justify-content: space-between; margin: 0; padding: 10px 12px; border: 0; background: transparent; color: var(--text-primary); font-size: var(--type-body-size); line-height: var(--type-body-line-height); text-align: left; }
 .order-option > text { min-width: 0; overflow-wrap: anywhere; word-break: break-all; }
 .order-option::after { border: 0; }
-.fee-dates { display: flex; flex-wrap: wrap; margin-top: 6px; }
+.fee-dates { display: flex; flex-wrap: wrap; margin-top: 8px; }
 .fee-dates > .date { margin-right: 12px; }
 .fee-heading { display: flex; align-items: flex-start; justify-content: space-between; min-height: 24px; margin-bottom: 8px; }
 .fee-status { margin-left: auto; max-width: 34%; }
@@ -251,12 +251,13 @@ onUnmounted(() => { disposed = true; invalidate() })
 .fee-label, .date { color: var(--text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-line-height); }
 .date { display: block; margin-top: 2px; overflow-wrap: anywhere; }
 .fee-reason { margin-top: 12px; }
-.fee-footer { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 16px; padding-top: 10px;  }
+.fee-footer { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 12px;
+  border-top: 1px solid #eceef1; padding-top: 10px;  }
 .fee-amount { display: flex; flex: 1; min-width: 0; align-items: baseline; }
 .fee-amount > * + * { margin-left: 4px; }
 .fee-actions { flex: 0 0 96px; max-width: 45%; min-width: 0; margin-left: 12px; }
 .fee-actions { --list-action-radius: 999px; --list-action-font-size: var(--type-body-small-size, 13px); }
-.amount { min-width: 0; color: var(--color-brand); font-size: var(--type-section-title-size); font-weight: 700; font-variant-numeric: tabular-nums; }
+.amount { min-width: 0; color: var(--color-brand); font-size: var(--type-money-size, 18px); font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (min-width: 720px) {
   .filter-frame { padding-top: 9px; padding-bottom: 14px; }
   .fee { padding: 16px 18px; }

@@ -13,7 +13,7 @@
         </AppPageState>
         <view v-for="item in items" :key="item.bankCardId" class="withdrawal-card">
           <view class="card-row">
-            <view class="bank-mark"><AppIcon name="bank" :size="20" /></view>
+            <view class="bank-mark"><AppIcon name="finance-bank-card" :size="20" color="#000000" /></view>
             <view class="card-copy">
               <text class="finance-title">{{ item.bankName }}</text>
               <text class="finance-meta">{{ item.accountHolder }} · <text class="card-tail">•••• {{ item.accountLast4 }}</text></text>
@@ -151,6 +151,5 @@ async function selectCard(card) {
 </script>
 
 <style lang="scss" scoped>
-@import '../finance-ui.scss';
 @import './withdrawal.scss';
 </style>

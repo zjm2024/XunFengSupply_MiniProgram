@@ -61,9 +61,11 @@ export async function executePaymentAction(action, { invalidMessage, unavailable
     await new Promise((resolve, reject) => uni.requestPayment({ provider, orderInfo, success: resolve, fail: reject }))
     return { type: action.type }
   }
-  if (!['app', 'h5'].includes(platform) || typeof action.url !== 'string' || !/^https:\/\/[^\s/@]+(?:[/?#]|$)/i.test(action.url)) throw paymentError('PAYMENT_ACTION_INVALID', invalidMessage)
+  if (!['app', 'h5'].includes(platform) || typeof action.url !== 'string' || /[\s\\\u0000-\u001f\u007f]/.test(action.url) || !/^https:\/\/[^/?#@]+(?:[/?#]|$)/i.test(action.url)) throw paymentError('PAYMENT_ACTION_INVALID', invalidMessage)
   if (!isCurrent()) return null
-  if (platform === 'app' && globalThis.plus?.runtime?.openURL) globalThis.plus.runtime.openURL(action.url)
+  if (platform === 'app' && globalThis.plus?.runtime?.openURL) globalThis.plus.runtime.openURL(action.url, () => {
+    if (isCurrent()) uni.showToast({ title: unavailableMessage || invalidMessage, icon: 'none' })
+  })
   else if (platform === 'h5' && globalThis.location?.assign) globalThis.location.assign(action.url)
   else throw paymentError('PAYMENT_PROVIDER_UNAVAILABLE', unavailableMessage)
   return { type: 'web_redirect' }

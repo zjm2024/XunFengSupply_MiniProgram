@@ -22,7 +22,7 @@
         
       </view>
       <ShareCatalogBrowser v-else-if="state.phase === 'catalog' && state.view === 'catalog'" :mode="browseMode" :categories="state.categories" :products="state.products" :total="state.total" :category-id="state.query.categoryId" :keyword="state.query.keyword" :has-image="!!state.query.hasImage" :loading="state.busy" :refreshing="refreshing" :has-more="state.products.length < state.total" :failed="!!state.error" show-price :load-products="loadPreviews" @product="controller.detail" @more="more" @refresh="refresh" @search="suggestedSearch" @results="openSearchPage($event)" />
-      <AppContent v-else :padding="boundOrder ? '10px var(--page-padding-x,16px) 22px' : ['cart','checkout'].includes(state.view) ? '16px var(--page-padding-x,16px) 24px' : '0'" no-max-width :refresher-enabled="state.view !== 'checkout'" :refresher-triggered="refreshing" @refresherrefresh="refresh" @scrolltolower="more">
+      <AppContent v-else :padding="boundOrder ? '10px var(--page-padding-x,16px) 22px' : ['cart','checkout'].includes(state.view) ? '16px var(--page-padding-x,16px) 24px' : '0'" no-max-width :refresher-enabled="state.view !== 'checkout'" :refresher-triggered="refreshing" @refresherrefresh="refresh" @refresherrestore="restore" @refresherabort="restore" @scrolltolower="more">
         <AppPageState :state="pageStatus" :title="state.error ? t('share.retail.errors.' + state.error) : t('share.retail.unavailable')" :action-text="['retry','limited'].includes(state.error) ? t('share.retail.retry') : ''" @retry="controller.resume()">
           <ShareOrderDetail v-if="boundOrder" :detail="boundOrder" :payment="state.payment" :payment-state="paymentState" :countdown="paymentCountdown" />
           <view v-else-if="state.phase === 'bound'" class="share-cart"><AppPageState state="empty" title="该分享已生成订单" description="仅原下单浏览器可查看订单详情" /></view>
@@ -56,6 +56,7 @@ import { computed, shallowRef, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppImageViewer from '@/shared/ui/AppImageViewer/AppImageViewer.vue'
+import { waitForRefreshAnimation } from '@/shared/utils/refreshAnimation.js'
 import AppContent from '@/shared/ui/AppContent/AppContent.vue'
 import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
 import AppCatalogHeader from '@/shared/ui/AppCatalogHeader/AppCatalogHeader.vue'
@@ -106,7 +107,6 @@ const queryOnly = false, checkoutEnabled = true
 const controller = createShareRetail({ landing: shareLanding, enabled: APP_SURFACE.mode === 'share-h5', queryOnly, checkoutEnabled, onChange: value => { state.value = value } })
 const itemCount = computed(() => state.value.cart?.items.reduce((sum, item) => sum + item.quantity, 0) || 0)
 const boundOrder = computed(() => state.value.phase === 'bound' && !state.value.error ? state.value.order : null)
-const hasFooter = computed(() => Boolean(boundOrder.value) || (state.value.phase === 'catalog' && ['detail','cart','checkout'].includes(state.value.view)))
 const orderActionMenu = ref(null)
 const paymentSeconds = ref(0)
 const paymentOrder = computed(() => boundOrder.value?.order)
@@ -138,7 +138,6 @@ const orderActions = computed(() => {
   const blocked = state.value.busy || payment.busy
   const actions = []
   if (boundOrder.value.canCancel === true) actions.push({ key: 'cancel', label: t('share.orderDetail.cancel'), disabled: blocked, priority: 3 })
-  actions.push({ key: 'refresh', label: t('share.orderDetail.refresh'), disabled: blocked, priority: 4 })
   if (['payable', 'expired'].includes(paymentState.value)) {
     if (payment.codeUrl || ['pending', 'error', 'cancelled'].includes(payment.status)) {
       actions.push({ key: 'query', label: t('share.orderDetail.query'), disabled: blocked, priority: 2 })
@@ -149,6 +148,8 @@ const orderActions = computed(() => {
   }
   return actions
 })
+const hasFooter = computed(() => orderActions.value.length > 0 ||
+  (state.value.phase === 'catalog' && ['detail', 'cart', 'checkout'].includes(state.value.view)))
 const orderOverflowActions = computed(() => orderActions.value.filter(action => orderActionMenu.value?.keys.includes(action.key)))
 watch(() => paymentOrder.value?.orderNo, () => { orderActionMenu.value = null })
 
@@ -159,7 +160,6 @@ async function selectOrderAction(key) {
   if (!action || action.disabled) return
   if (key === 'pay') return controller.pay()
   if (key === 'query') return controller.paymentQuery()
-  if (key === 'refresh') return controller.resume()
   const orderNo = paymentOrder.value?.orderNo
   const confirmed = await openAppDialog({
     title: t('share.orderDetail.cancel'),
@@ -180,14 +180,21 @@ const checkoutItems=computed(()=>cartRows.value.filter(item=>item.selected&&item
 let firstShow = true, active = true
 /** 根据当前视图刷新独立数据，不跨到经销商页面。 */
 async function refresh() {
- if (refreshing.value || state.value.busy) return
+ if (refreshing.value || state.value.busy || (boundOrder.value && state.value.payment?.busy)) return
+ const startedAt = Date.now()
  refreshing.value = true
  try {
   if (state.value.error || state.value.phase !== 'catalog') await controller.resume()
   else if (state.value.view === 'detail' && state.value.detail) await controller.detail(state.value.detail.product.productId)
   else if (state.value.view === 'cart') await controller.basket()
   else await controller.catalog(state.value.query)
- } finally { refreshing.value = false }
+ } finally {
+  await waitForRefreshAnimation(startedAt)
+  refreshing.value = false
+ }
+}
+function restore() {
+ if (!state.value.busy && !state.value.payment?.busy) refreshing.value = false
 }
 /** 商品搜索仅缩小当前分享目录，不传主体或金额。 */
 function search() { if (state.value.busy) return; browseMode.value = 'results'; return controller.catalog({ ...state.value.query, keyword: keyword.value.trim(), categoryId: state.value.query.categoryId }) }

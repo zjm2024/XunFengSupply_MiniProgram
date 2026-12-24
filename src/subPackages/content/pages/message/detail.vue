@@ -171,7 +171,7 @@ function openRelatedBusiness() {
   if (relatedAction.value.kind === 'afterSale') { navigator.navigateTo(routes.order.afterSaleDetail(detail.value.relatedId)); return }
   if (relatedAction.value.kind === 'invoice') { navigator.navigateTo(routes.account.invoice()); return }
   if (relatedAction.value.kind === 'bill') {
-    navigator.navigateTo(routes.account.billDetail(detail.value.relatedId))
+    navigator.navigateTo(routes.account.billList())
     return
   }
   navigator.navigateTo(routes.order.detail(detail.value.relatedId))

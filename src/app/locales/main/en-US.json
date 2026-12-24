@@ -68,7 +68,6 @@
     "main": "Main account",
     "sub": "Subaccount",
     "abnormal": "Some purchasing features are unavailable due to your account status.",
-    "frozen": "Your dealer credit is frozen. Purchase orders cannot be submitted.",
     "credit": "Available credit",
     "balance": "Available balance",
     "inventory": "Available stock",
@@ -99,7 +98,7 @@
     "recharge": "Top up",
     "bill": "Statements",
     "fundFlow": "Transactions",
-    "creditFlow": "Credit activity",
+    "creditFlow": "Debt movements",
     "address": "Shipping addresses",
     "subAccount": "Subaccounts",
     "orderFilters": {

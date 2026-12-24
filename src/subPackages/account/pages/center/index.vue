@@ -22,16 +22,16 @@
               </view>
             </view>
 
-            <view v-if="!userStore.isAccountNormal || finance.credit.isFrozen" class="risk-notice">
+            <view v-if="!userStore.isAccountNormal" class="risk-notice">
               <AppIcon name="alert-circle" :size="18" color="#9B2C25" />
-              <text>{{ !userStore.isAccountNormal ? t('account.center.abnormal') : t('account.center.frozen') }}</text>
+              <text>{{ t('account.center.abnormal') }}</text>
             </view>
 
             <view class="finance-summary">
               <view class="finance-primary">
                 <text class="metric-label">{{ t('account.center.availableCredit') }}</text>
-                <AmountText class="metric-value" :text="'¥' + (formatMoney(finance.credit.availableAmount))" />
-                <view class="credit-line">
+              <AmountText class="metric-value" :text="finance.canViewBalance ? '¥' + formatMoney(finance.credit.availableAmount) : '••••••'" />
+                <view v-if="finance.canViewBalance" class="credit-line">
                   <view class="progress-track"><view class="progress-value" :style="{ width: `${creditUsage}%` }" /></view>
                   <text>{{ t('account.center.used', { percent: creditUsage.toFixed(0) }) }}</text>
                 </view>
@@ -121,8 +121,8 @@
 import { t } from '@/shared/i18n/index.js'
 import '../../i18n/register.js'
 import AmountText from '@/shared/ui/AmountText/AmountText.vue'
-import { computed, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { onShow, onHide } from '@dcloudio/uni-app'
 import { useUserStore } from '@/shared/session/userStore.js'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
@@ -138,28 +138,44 @@ const userStore = useUserStore()
 const finance = ref(userStore.financeContext)
 const inventoryOverview = ref(null)
 const dealerName = computed(() => userStore.displayName)
-const dealerLevel = computed(() => userStore.creditLevel || t('account.center.creditFallback'))
+const dealerLevel = computed(() => t('account.center.creditFallback'))
 const accountType = computed(() => userStore.isMainAccount ? t('account.center.main') : t('account.center.sub'))
 const avatarText = computed(() => String(dealerName.value || '经').trim().slice(0, 1))
 const creditUsage = computed(() => {
   const total = Number(finance.value.credit?.totalAmount || 0)
-  const occupied = Number(finance.value.credit?.usedAmount || 0) + Number(finance.value.credit?.frozenAmount || 0)
+  const occupied = Number(finance.value.credit?.usedAmount || 0)
   return total > 0 ? Math.min(100, Math.max(0, occupied / total * 100)) : 0
 })
 
-onShow(loadDashboard)
+let generation = 0
+let visible = false
+const accountScope = () => JSON.stringify([userStore.token, userStore.userId, userStore.dealerId,
+  userStore.isMainAccount, userStore.permissions])
+function clearDashboard() {
+  generation++
+  finance.value = { canViewBalance: false, credit: {} }
+  inventoryOverview.value = null
+}
+watch(accountScope, () => {
+  clearDashboard()
+  if (visible && userStore.token) loadDashboard()
+}, { flush: 'sync' })
+onShow(() => { visible = true; loadDashboard() })
+onHide(() => { visible = false; clearDashboard() })
+onBeforeUnmount(clearDashboard)
 
 async function loadDashboard() {
+  const request = ++generation
   const tasks = [getDealerFinanceContext()]
   const canViewInventory = userStore.hasPermission('INVENTORY_VIEW')
   if (canViewInventory) tasks.push(getDealerInventoryOverview())
   const [financeResult, inventoryResult] = await Promise.allSettled(tasks)
-
+  if (!visible || request !== generation) return
   if (financeResult.status === 'fulfilled') {
-    finance.value = financeResult.value
     userStore.updateFinanceContext(financeResult.value)
+    finance.value = userStore.financeContext
   } else {
-    console.error('[AccountCenter] 加载财务上下文失败:', financeResult.reason)
+    finance.value = { canViewBalance: false, credit: {} }
   }
   if (canViewInventory && inventoryResult?.status === 'fulfilled') {
     inventoryOverview.value = inventoryResult.value
@@ -271,17 +287,17 @@ async function handleLogout() {
 .profile-entry { display: grid; width: 36px; height: 36px; place-items: center; border-radius: var(--radius-card, 14px); background: #F0F3F5; }
 .pressed { opacity: .62; }
 .risk-notice { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; padding: 10px 12px; border: 1px solid #F0DAD7; border-radius: var(--radius-card, 14px); color: #8D3731; background: #FFF8F7; font-size: var(--type-caption-size, 12px); line-height: 1.5; }
-.finance-summary { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 18px; padding-top: 17px; border-top: 1px solid #E7E8EA; }
+.finance-summary { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid #E7E8EA; }
 .metric-label, .metric-value { display: block; }
-.metric-label { color: #777E88; font-size: var(--type-caption-size, 12px); }
+.metric-label { color: var(--type-secondary-color, #62666f); font-size: var(--type-caption-size, 12px); }
 .metric-value { margin-top: 6px; color: #171A20; font-size: var(--type-display-size, 28px); font-weight: var(--font-weight-bold, 700); font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
-.credit-line { display: flex; align-items: center; gap: 10px; margin-top: 13px; color: #8C9199; font-size: var(--type-caption-size, 12px); }
+.credit-line { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--type-secondary-color, #62666f); font-size: var(--type-caption-size, 12px); }
 .progress-track { flex: 1; max-width: 180px; height: 5px; overflow: hidden; border-radius: 999px; background: #E5E7EA; }
 .progress-value { height: 100%; border-radius: inherit; background: #D7192D; transition: width .25s ease; }
 .finance-secondary { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); overflow: hidden; border-radius: var(--radius-card, 14px); background: rgba(255,255,255,.36); gap: 1px; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 .finance-secondary > view { min-width: 0; padding: 11px 9px; background: rgba(255,255,255,.48); }
-.finance-secondary text { display: block; color: #8B9098; font-size: var(--type-caption-size, 12px); }
-.finance-secondary .amount-text { margin-top: 5px; color: #282D34; font-size: var(--type-caption-size, 12px); font-weight: var(--font-weight-semibold, 600); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.finance-secondary text { display: block; color: var(--type-secondary-color, #62666f); font-size: var(--type-caption-size, 12px); }
+.finance-secondary .amount-text { margin-top: 5px; color: #282D34; font-size: var(--type-body-size, 14px); font-weight: var(--font-weight-semibold, 600); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .business-section, .service-section { margin-top: 24px; }
 .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin: 0 2px 11px; }
 .section-title, .section-desc { display: block; }
