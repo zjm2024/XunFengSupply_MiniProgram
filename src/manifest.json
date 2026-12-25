@@ -2,8 +2,8 @@
     "name" : "薰风云订货",
     "appid" : "__UNI__A231FFD",
     "description" : "薰风云订货：经销商采购、对账与售后服务平台",
-    "versionName" : "1.0.9",
-    "versionCode" : 109,
+    "versionName" : "1.0.10",
+    "versionCode" : 1010,
     "transformPx" : false,
     "app-plus" : {
         "usingComponents" : true,
@@ -91,7 +91,7 @@
                 "android" : {
                     "hdpi" : "",
                     "xhdpi" : "",
-                    "xxhdpi" : ""
+                    "xxhdpi" : "src/static/images/kumpoo-splash.9.png"
                 }
             }
         }

@@ -13,5 +13,8 @@ function selectAll(){if(props.busy)return;const selected=!allSelected.value;for(
 </script><style scoped lang="scss">
 @use '@/shared/styles/disabledButton.scss' as *;
 @import '../../commerce/pages/cart/presentation.scss';
+.select-all { min-height: 44px; flex-shrink: 0; }
+.footer-label { color: var(--type-secondary-color); }
+.checkout-btn { flex-shrink: 0; margin: 0; }
 .checkout-btn[disabled] { @include app-disabled-button; }
 </style>

@@ -1,13 +1,14 @@
 <template>
-  <view class="cart-layout">
+  <view class="cart-layout" :class="{ 'is-empty': !rows.length }">
     <view class="cart-main">
       <view v-if="rows.length" class="cart-toolbar">
         <text class="toolbar-title">{{ t('commerce.checkout.products') }}</text>
-        <button class="outline-btn button-center" @click="emit('browse')">继续选购</button>
+        <button class="outline-btn button-center" @click="emit('browse')">{{ t('commerce.cart.continue') }}</button>
       </view>
       <AppPageState
         :state="busy && !rows.length ? 'loading' : !rows.length ? 'empty' : 'content'"
-        title="购物车暂无商品"
+        :title="t('share.retail.emptyCart')"
+        :description="t('commerce.cart.emptyHint')"
         icon-type="cart"
         :action-text="t('commerce.cart.browse')"
         @action="emit('browse')"
@@ -134,6 +135,18 @@ const amount = computed(() => selectionAmount(props.rows))
 @import '../../commerce/pages/cart/presentation.scss';
 @import '../../commerce/pages/cart/product-rows.scss';
 
+/* 底栏限宽包含两侧内边距，正文限宽只计算卡片区域。 */
+.cart-layout {
+  max-width: calc(var(--content-max-width, 1120px) - 2 * var(--page-padding-x, 16px));
+}
+.cart-layout.is-empty {
+  display: block;
+  padding: 0;
+}
+.cart-toolbar .outline-btn {
+  height: 44px;
+  margin: 0;
+}
 .cart-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .toolbar-title { display: flex; align-items: center; gap: 8px; }
 .toolbar-title::before { width: 3px; height: 16px; flex: 0 0 3px; border-radius: 2px; background: var(--color-brand, #D7192D); content: ""; }

@@ -5,7 +5,7 @@
       <view v-if="!isSearchPage && state.view === 'catalog'"><AppStatusBarSpacer /><HomeTopBar active-tab="category" @search="openSearchPage()" /></view>
       <AppCatalogHeader v-else-if="state.view === 'catalog'" v-model:keyword="keyword" :search-entry="!isSearchPage" @search-entry="openSearchPage()" :keyword-committed="browseMode === 'results' && !!state.query.keyword" :auto-focus="isSearchPage && browseMode === 'search'" :show-tools="isSearchPage && browseMode === 'results'" :show-result-count="true" :total="state.total" :show-sort="true" :sort-keys="['default']" @sort="controller.catalog(state.query)" :filter-count="Number(!!state.query.categoryId)+Number(!!state.query.hasImage)" @filter="filterVisible=true" :show-cart="isSearchPage" :cart-count="itemCount" :placeholder="t('share.retail.search')" @edit-keyword="browseMode = 'search'" @search="search" @clear-keyword="clearSearch" @back="leave" @cart="controller.basket()" />
       </template>
-      <AppHeader v-else-if="(state.phase === 'bound' && !!state.order) || (state.phase === 'catalog' && ['cart','checkout','detail'].includes(state.view))" :show-back="state.view !== 'order'" custom-back :title="state.view === 'cart' ? '购物车' : state.view === 'checkout' ? '确认订单' : state.view === 'order' ? t('share.orderDetail.title') : '商品详情'" :show-cart="false" :cart-count="itemCount" :show-language="false" @back="leave" @cart="controller.basket()" />
+      <AppHeader v-else-if="(state.phase === 'bound' && !!state.order) || (state.phase === 'catalog' && ['cart','checkout','detail'].includes(state.view))" :show-back="state.view !== 'order'" custom-back :title="state.view === 'cart' ? t('commerce.titles.cart') : state.view === 'checkout' ? '确认订单' : state.view === 'order' ? t('share.orderDetail.title') : '商品详情'" :show-cart="false" :cart-count="itemCount" :show-language="false" @back="leave" @cart="controller.basket()" />
     </template>
     <template #content>
       <view v-if="state.phase === 'loading' || state.phase === 'unavailable'" class="share-entry-state">
@@ -22,7 +22,7 @@
         
       </view>
       <ShareCatalogBrowser v-else-if="state.phase === 'catalog' && state.view === 'catalog'" :mode="browseMode" :categories="state.categories" :products="state.products" :total="state.total" :category-id="state.query.categoryId" :keyword="state.query.keyword" :has-image="!!state.query.hasImage" :loading="state.busy" :refreshing="refreshing" :has-more="state.products.length < state.total" :failed="!!state.error" show-price :load-products="loadPreviews" @product="controller.detail" @more="more" @refresh="refresh" @search="suggestedSearch" @results="openSearchPage($event)" />
-      <AppContent v-else :padding="boundOrder ? '10px var(--page-padding-x,16px) 22px' : ['cart','checkout'].includes(state.view) ? '16px var(--page-padding-x,16px) 24px' : '0'" no-max-width :refresher-enabled="state.view !== 'checkout'" :refresher-triggered="refreshing" @refresherrefresh="refresh" @refresherrestore="restore" @refresherabort="restore" @scrolltolower="more">
+      <AppContent v-else :class="{ 'empty-cart-content': emptyCart }" :padding="emptyCart ? '0 var(--page-padding-x,16px)' : boundOrder ? '10px var(--page-padding-x,16px) 22px' : ['cart','checkout'].includes(state.view) ? '16px var(--page-padding-x,16px) 24px' : '0'" no-max-width :refresher-enabled="state.view !== 'checkout'" :refresher-triggered="refreshing" @refresherrefresh="refresh" @refresherrestore="restore" @refresherabort="restore" @scrolltolower="more">
         <AppPageState :state="pageStatus" :title="state.error ? t('share.retail.errors.' + state.error) : t('share.retail.unavailable')" :action-text="['retry','limited'].includes(state.error) ? t('share.retail.retry') : ''" @retry="controller.resume()">
           <ShareOrderDetail v-if="boundOrder" :detail="boundOrder" :payment="state.payment" :payment-state="paymentState" :countdown="paymentCountdown" />
           <view v-else-if="state.phase === 'bound'" class="share-cart"><AppPageState state="empty" title="该分享已生成订单" description="仅原下单浏览器可查看订单详情" /></view>
@@ -38,7 +38,12 @@
         <ActionRow v-if="boundOrder" :actions="orderActions" :more-text="t('share.orderDetail.more')" @select="selectOrderAction" @overflow="orderActionMenu = $event" />
         <ShareCartFooter v-else-if="state.view === 'cart'" :rows="cartRows" :busy="state.busy" @edit="controller.edit" @checkout="controller.checkout()" />
         <ShareCheckoutFooter v-else-if="state.view === 'checkout'" :state="state.checkout" :items="checkoutItems" @pay="checkoutForm?.pay()" />
-        <AppButton v-else-if="state.view === 'detail'" block class="add-button" :disabled="state.busy || (!purchaseProduct?.skus.some(sku => sku.canPurchase) && !(state.detail?.product.stockState !== 'OUT_OF_STOCK' && state.detail?.skus.items.length < state.detail?.skus.totalCount))" @tap="chooseSku()">加入购物车</AppButton>
+        <view v-else-if="state.view === 'detail'" class="detail-actions">
+          <view class="detail-cart">
+            <AppCartButton v-if="showFloatingCart" :count="itemCount" :disabled="state.busy" @tap="controller.basket()" />
+          </view>
+          <AppButton block class="add-button" :disabled="state.busy || (!purchaseProduct?.skus.some(sku => sku.canPurchase) && !(state.detail?.product.stockState !== 'OUT_OF_STOCK' && state.detail?.skus.items.length < state.detail?.skus.totalCount))" @tap="chooseSku()">{{ t('share.retail.add') }}</AppButton>
+        </view>
         <template v-else><AppButton variant="secondary" @tap="controller.back()">继续选购</AppButton><text class="cart-selection">已选 {{ selectedCount }} 件</text><AppButton :disabled="state.busy || !selectedCount" @tap="controller.checkout()">结算</AppButton></template>
       </FixedActionBar>
     </template>
@@ -46,7 +51,7 @@
       <ActionOverflowMenu v-if="boundOrder" :anchor="orderActionMenu?.anchor" :actions="orderOverflowActions" :title="t('share.orderDetail.more')" @close="orderActionMenu = null" @select="selectOrderAction" />
       <ShareCatalogFilters v-if="isSearchPage && state.view === 'catalog'" :visible="filterVisible" :categories="state.categories" :category-id="state.query.categoryId" :has-image="!!state.query.hasImage" @close="filterVisible=false" @apply="applyFilters" />
       <ShareOverlayPortal :visible="viewerVisible"><AppImageViewer v-model="viewerVisible" :images="viewerImages" :initial-index="viewerIndex" /></ShareOverlayPortal>
-      <view v-if="showFloatingCart" class="floating-cart" :class="{ 'above-footer': hasFooter }"><AppCartButton :count="itemCount" :disabled="state.busy" @tap="controller.basket()" /></view>
+      <view v-if="showFloatingCart && state.view === 'catalog'" class="floating-cart"><AppCartButton :count="itemCount" :disabled="state.busy" @tap="controller.basket()" /></view>
       <ShareOverlayPortal :visible="sheetVisible"><SingleSkuPurchaseSheet v-if="purchaseProduct && state.view === 'detail'" v-model:visible="sheetVisible" :product="purchaseProduct" :initial-sku-id="initialSkuId" :show-batch="false" stock-state-only :has-more="state.detail.skus.items.length < state.detail.skus.totalCount" :loading-more="state.busy" :submitting="state.busy" @more="more" @confirm="addSelection" /></ShareOverlayPortal>
     </template>
   </AppPageShell>
@@ -148,8 +153,9 @@ const orderActions = computed(() => {
   }
   return actions
 })
+const emptyCart = computed(() => state.value.phase === 'catalog' && state.value.view === 'cart' && itemCount.value === 0)
 const hasFooter = computed(() => orderActions.value.length > 0 ||
-  (state.value.phase === 'catalog' && ['detail', 'cart', 'checkout'].includes(state.value.view)))
+  (state.value.phase === 'catalog' && !emptyCart.value && ['detail', 'cart', 'checkout'].includes(state.value.view)))
 const orderOverflowActions = computed(() => orderActions.value.filter(action => orderActionMenu.value?.keys.includes(action.key)))
 watch(() => paymentOrder.value?.orderNo, () => { orderActionMenu.value = null })
 
@@ -265,7 +271,24 @@ onUnload(() => {
 <style scoped>
 .share-entry-logo{width:96px;height:64px}
 .share-entry-state{min-height:min(60vh,520px);padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;box-sizing:border-box}.share-entry-title{font-size: var(--type-card-title-size, 16px);font-weight:600;color:var(--text-primary,#20242b)}.share-entry-description{font-size: var(--type-body-small-size, 13px);color:var(--text-secondary,#737a84)}
-.floating-cart{position:absolute;right:20px;bottom:calc(24px + env(safe-area-inset-bottom));z-index:1;pointer-events:auto}.floating-cart.above-footer{bottom:calc(96px + env(safe-area-inset-bottom))}
+.floating-cart{position:absolute;right:20px;bottom:calc(24px + env(safe-area-inset-bottom));z-index:1;pointer-events:auto}
+/* 只在空车时利用可滚动正文的剩余空间，短屏仍可滚到操作按钮。 */
+.empty-cart-content :deep(.content-body) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.detail-actions {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.detail-cart {
+  flex: 0 0 52px;
+  margin-right: var(--spacing-md, 12px);
+}
+.detail-actions .add-button { min-width: 0; }
+
 .share-cart{max-width:960px;margin:auto;box-sizing:border-box;display:flex;flex-direction:column;gap:12px}.cart-item{margin-bottom:12px;box-sizing:border-box}.cart-row{display:flex;align-items:center;gap:12px}.cart-image{width:86px;height:86px;flex:0 0 86px}.cart-copy{flex:1;min-width:0}.cart-name{display:block;font-size: var(--type-label-size, 15px);font-weight: var(--font-weight-semibold, 600);line-height:1.5}.cart-spec{display:block;margin:6px 0;font-size: var(--type-caption-size, 12px);color:var(--text-secondary,#737a84)}.cart-price{font-size: var(--type-section-title-size, 18px);color:var(--primary-color,#d7192d)}.cart-controls{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:12px}.check-button{display:flex;padding:6px;background:transparent;margin:0;flex:0 0 30px;justify-content:center}.check-button::after{display:none}.check{display:flex;width:20px;height:20px;border-radius:50%;border:1px solid var(--border-color,#d9dce2);align-items:center;justify-content:center;font-size: var(--type-caption-size, 12px)}.check.checked{color:white;border-color:var(--primary-color,#d7192d);background:var(--primary-color,#d7192d)}.add-button{flex:1}.cart-selection{flex:1;text-align:right;font-size: var(--type-body-size, 14px);color:var(--text-secondary,#737a84)}
 
 /* Chrome 58 不支持 gap；仅为本页纵向卡片补充相邻间距。 */
