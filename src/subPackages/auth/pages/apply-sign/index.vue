@@ -807,6 +807,7 @@ function displayError(value) {
 </script>
 
 <style lang="scss" scoped>
+@use '@/shared/styles/disabledButton.scss' as *;
 .apply-page {
   box-sizing: border-box;
   padding: $space-3 0 $space-6;
@@ -1153,11 +1154,7 @@ function displayError(value) {
     border: 0;
   }
 
-  &[disabled] {
-    color: $color-gray-0;
-    background: $color-brand-300;
-    opacity: 1;
-  }
+  &[disabled] { @include app-disabled-button; }
 }
 
 .submit-button-hover {

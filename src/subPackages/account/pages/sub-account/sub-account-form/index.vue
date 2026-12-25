@@ -391,10 +391,6 @@ async function submitForm() {
   font-weight: 600;
   border: none;
 
-  &[disabled] {
-    opacity: 0.6;
-  }
-
   &:active:not([disabled]) {
     opacity: 0.85;
   }

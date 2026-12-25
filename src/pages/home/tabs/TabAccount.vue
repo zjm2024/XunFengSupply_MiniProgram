@@ -91,23 +91,22 @@ import AmountText from '@/shared/ui/AmountText/AmountText.vue'
 import { computed, reactive, ref, watch, onBeforeUnmount } from 'vue'
 import { onShow, onHide } from '@dcloudio/uni-app'
 import { getLocale } from '@/shared/i18n/index.js'
+import { getMySummary } from '@/shared/api/mySummary.js'
 import { dashboardRevisions } from '@/shared/model/dashboardFreshness.js'
 import { ORDER_STATUS } from '@/app/config/constant.js'
 import { navigator } from '@/app/navigation/navigator.js'
 import { routes } from '@/app/config/routes.js'
 import { useUserStore } from '@/shared/session/userStore.js'
-import { getDealerFinanceContext } from '@/shared/api/dealerFinance.js'
 import { formatFinanceAmount } from '@/shared/utils/financeAmount.js'
-import { getBootstrapContext, getProfile } from '@/shared/api/auth.js'
-import { getDealerInventoryOverview } from '@/shared/api/inventory.js'
-import { getOrderCounts } from '@/shared/api/order.js'
 import AppIcon from '@/shared/ui/AppIcon/AppIcon.vue'
 import AppInitializing from '@/shared/ui/AppInitializing/AppInitializing.vue'
 import AppImage from '@/shared/ui/AppImage/AppImage.vue'
 
 const props = defineProps({ active: { type: Boolean, default: false } })
 const userStore = useUserStore()
-const { feeCount, hasOutstandingDebt, refresh: refreshTodos, invalidate: invalidateTodos } = useFinanceTodos(() => props.active)
+let pageVisible = true
+const { feeCount, hasOutstandingDebt, refresh: refreshTodos, invalidate: invalidateTodos, plan: planTodos } =
+  useFinanceTodos(() => props.active && pageVisible, { managed: true })
 const financeTodoCount = computed(() => (feeCount.value ?? 0) + (hasOutstandingDebt.value ? 1 : 0))
 const hasFinanceTodo = computed(() => financeTodoCount.value > 0)
 const finance = ref(userStore.financeContext)
@@ -158,15 +157,18 @@ const metricEntries = computed(() => [
   { key: 'balance', value: finance.value?.canViewBalance ? formatFinanceAmount(finance.value.subjectAvailableBalance) : '••••••', label: accountCopy.value.metrics.balance, action: goToFundCenter, permission: 'BALANCE_VIEW' },
   { key: 'inventory', value: formatQuantity(inventoryOverview.value?.availableQuantity), unit: accountCopy.value.metrics.inventoryUnit, label: accountCopy.value.metrics.inventory, action: goToInventory, permission: 'INVENTORY_VIEW' },
 ].filter(item => !item.permission || userStore.hasPermission(item.permission)))
+const hasSharePermission = computed(() => ['PUBLIC_STOCK_SHARE', 'RETAIL_SHARE_CREATE', 'RETAIL_SHARE_VIEW', 'RETAIL_SHARE_REVOKE'].some(code => userStore.hasPermission(code)))
+const shareEntryEnabled = ref(false)
 const serviceEntries = computed(() => [
-  ...(['PUBLIC_STOCK_SHARE', 'RETAIL_SHARE_CREATE', 'RETAIL_SHARE_VIEW', 'RETAIL_SHARE_REVOKE'].some(code => userStore.hasPermission(code)) ? [{ key: 'share', label: t('main.accountPanel.share'), description: t('main.accountPanel.shareDescription'), icon: 'profile-sharing', action: goToShare }] : []),
+  ...(shareEntryEnabled.value && hasSharePermission.value ? [{ key: 'share', label: t('main.accountPanel.share'), description: t('main.accountPanel.shareDescription'), icon: 'profile-sharing', action: goToShare }] : []),
   { key: 'help', label: accountCopy.value.services.help, description: accountCopy.value.services.helpDescription, icon: 'profile-help', action: goToHelp },
 ])
 
-let dashboardFlight = null, dashboardGeneration = 0, pageVisible = true, flightGeneration = 0, rerun = false, readingDashboard = false
+let dashboardFlight = null, dashboardGeneration = 0, flightGeneration = 0, rerun = false, applyingContext = false
+let pendingNavigation = null
 const loaded = { profile: 0, inventory: 0, orders: 0 }
 const applied = { profile: -1, inventory: -1, orders: -1 }
-const accountScope = () => JSON.stringify([userStore.isLoggedIn, userStore.userId, userStore.dealerId,
+const accountScope = () => JSON.stringify([userStore.token, userStore.isLoggedIn, userStore.userId, userStore.dealerId,
   userStore.permissions, userStore.isMainAccount, userStore.accountStatus, userStore.dealerStatus, getLocale()])
 
 function resetDashboard() {
@@ -174,85 +176,147 @@ function resetDashboard() {
   Object.keys(loaded).forEach(key => { loaded[key] = 0 })
   finance.value = null; inventoryOverview.value = null; dealerCode.value = ''
   Object.keys(orderCounts).forEach(key => { orderCounts[key] = 0 })
+  shareEntryEnabled.value = false
   dashboardInitialized.value = false
 }
 watch(accountScope, () => {
+  // 服务端在同一身份下更新权限时，只清除失权项，其他分项仍受原有效期约束。
+  if (applyingContext) return
   resetDashboard()
   if (!props.active || !pageVisible || !userStore.token) return
-  if (dashboardFlight) {
-    // Bootstrap本身尚未开始业务读取时可继续使用更新后的范围。
-    if (readingDashboard) rerun = true
-  } else {
-    // 登录上下文可能同步更新多个字段，下一微任务只读取最终范围。
-    Promise.resolve().then(() => ensureDashboard())
-  }
+  if (dashboardFlight) rerun = true
+  else Promise.resolve().then(() => ensureDashboard())
 }, { flush: 'sync' })
+
 watch(() => props.active, active => {
   if (active) ensureDashboard()
-  else { dashboardGeneration++; invalidateTodos() }
+  else pauseDashboard()
 }, { immediate: true })
-onHide(() => { pageVisible = false; dashboardGeneration++; invalidateTodos() })
-onShow(() => { pageVisible = true; if (props.active) ensureDashboard() })
-onBeforeUnmount(() => { pageVisible = false; dashboardGeneration++ })
-defineExpose({ loadDashboard: ensureDashboard, ensureDashboard })
 
-/** 常驻Tab复用成功分项；资金与子账号权限仍按原显示批次读取。 */
+function pauseDashboard() {
+  shareEntryEnabled.value = false
+  pendingNavigation = null
+  dashboardGeneration++
+  invalidateTodos()
+}
+
+onHide(() => { pageVisible = false; pauseDashboard() })
+onBeforeUnmount(() => { pageVisible = false; pauseDashboard() })
+onShow(() => {
+  pageVisible = true
+  // 先让父页面把导航字段加入本次请求，独立显示时仍可自行恢复。
+  Promise.resolve().then(() => {
+    if (props.active && pageVisible && flightGeneration !== dashboardGeneration) ensureDashboard()
+  })
+})
+
+function resumeDashboard(refreshNavigation) {
+  pageVisible = true
+  pendingNavigation = refreshNavigation
+  return ensureDashboard()
+}
+
+defineExpose({ resumeDashboard, ensureDashboard })
+
+/** 合并同批次触发。跨代的旧结果只能触发一次补读。 */
 function ensureDashboard({ force = false } = {}) {
   if (!props.active || !pageVisible || !userStore.token) return Promise.resolve()
-  if (dashboardFlight) { if (flightGeneration !== dashboardGeneration) rerun = true; return dashboardFlight }
+  if (dashboardFlight) {
+    if (flightGeneration !== dashboardGeneration) rerun = true
+    return dashboardFlight
+  }
   dashboardLoading.value = true
   flightGeneration = dashboardGeneration
-  const task = loadDashboard(force).finally(() => {
-    if (dashboardFlight === task) { dashboardFlight = null; dashboardLoading.value = false; readingDashboard = false }
+  const refreshNavigation = pendingNavigation
+  pendingNavigation = null
+  const task = loadDashboard(force, refreshNavigation).finally(() => {
+    dashboardFlight = null
+    dashboardLoading.value = false
     if (rerun) { rerun = false; return ensureDashboard({ force }) }
   })
   dashboardFlight = task
   return task
 }
 
-async function loadDashboard(force) {
-  const token = userStore.token, userId = String(userStore.userId)
-  if (!userStore.isMainAccount) {
-    const context = await getBootstrapContext().catch(() => null)
-    if (token !== userStore.token || userId !== String(userStore.userId) || !props.active || !pageVisible) return
-    if (context?.isMaster === false && String(context.customerId) === userId && Array.isArray(context.permissions)) {
-      userStore.setLoginData({ token, userInfo: context })
+/** 资料、库存和订单沿用分项有效期。客户端只传选择项，服务端核验实际可见范围。 */
+async function loadDashboard(force, refreshNavigation) {
+  const epoch = dashboardGeneration
+  const scope = accountScope()
+  const current = () => epoch === dashboardGeneration && scope === accountScope() && props.active && pageVisible
+  const accepts = context => current() && (!context || (
+    String(context.customerId) === String(userStore.userId) &&
+    String(context.dealerId) === String(userStore.dealerId) &&
+    context.isMaster === userStore.isMainAccount && Array.isArray(context.permissions) &&
+    Number(context.accountStatus) === 1 && Number(context.dealerStatus) === 1
+  ))
+  const versions = { ...dashboardRevisions }
+  const due = (key, ttl) => force || !loaded[key] || Date.now() - loaded[key] >= ttl || applied[key] !== versions[key]
+  const todos = planTodos()
+  const parts = {
+    profile: due('profile', 300000),
+    inventory: due('inventory', 15000),
+    orders: due('orders', 15000),
+    todos: todos.needed,
+  }
+  shareEntryEnabled.value = false
+  let data
+  try {
+    data = await getMySummary(parts, refreshNavigation, accepts)
+  } catch {
+    if (current()) {
+      resetDashboard()
+      inventoryOverview.value = { availableQuantity: null }
+      invalidateTodos()
+      userStore.updateFinanceContext()
+    }
+    return
+  }
+  if (!current() || !accepts(data.context)) return
+  if (!data.context.isMaster) {
+    applyingContext = true
+    try {
+      userStore.setLoginData({ token: userStore.token, userInfo: data.context })
+    } finally {
+      applyingContext = false
     }
   }
-  readingDashboard = true
-  const epoch = dashboardGeneration, scope = accountScope()
-  const current = () => epoch === dashboardGeneration && scope === accountScope()
-    && token === userStore.token && props.active && pageVisible
-  const tasks = [{ key: 'finance', request: getDealerFinanceContext() }]
-  const add = (key, ttl, allowed, read) => {
-    if (allowed && (force || !loaded[key] || Date.now()-loaded[key] >= ttl || applied[key] !== dashboardRevisions[key])) {
-      tasks.push({ key, version: dashboardRevisions[key], request: read() })
-    }
+  shareEntryEnabled.value = data.shareEnabled === true && hasSharePermission.value && userStore.isAccountNormal
+  userStore.updateFinanceContext(data.finance)
+  finance.value = userStore.financeContext
+  if (!userStore.hasPermission('INVENTORY_VIEW') || (parts.inventory && !data.inventory)) {
+    inventoryOverview.value = { availableQuantity: null }
+    loaded.inventory = 0
   }
-  add('profile', 300000, true, getProfile)
-  add('inventory', 15000, userStore.hasPermission('INVENTORY_VIEW'), getDealerInventoryOverview)
-  add('orders', 15000, userStore.hasPermission('ORDER_VIEW'), getOrderCounts)
-  const results = await Promise.allSettled(tasks.map(item => item.request))
-  if (!current()) return
-  results.forEach((result, index) => {
-    const { key, version } = tasks[index]
-    if (result.status !== 'fulfilled') return
-    if (key !== 'finance' && version !== dashboardRevisions[key]) { rerun = true; return }
+  if (!userStore.hasPermission('ORDER_VIEW') || (parts.orders && !data.orders)) {
+    Object.keys(orderCounts).forEach(key => { orderCounts[key] = 0 })
+    loaded.orders = 0
+  }
+  for (const key of ['profile', 'inventory', 'orders']) {
+    if (!parts[key] || !data[key]) continue
+    if (versions[key] !== dashboardRevisions[key]) { rerun = true; continue }
+    const value = data[key]
     if (key === 'profile') {
-      dealerCode.value = String(result.value?.dealerCode || '').trim()
-      userStore.setDealerInfo({ dealerCode: dealerCode.value,
-        storeName: result.value?.companyName || userStore.dealerInfo?.storeName,
-        contactName: result.value?.contactName || result.value?.realName || userStore.dealerInfo?.contactName })
-    } else if (key === 'finance') { userStore.updateFinanceContext(result.value); finance.value = userStore.financeContext }
-    else if (key === 'inventory') inventoryOverview.value = result.value
-    else if (key === 'orders') Object.assign(orderCounts, result.value)
-    if (key !== 'finance') { loaded[key] = Date.now(); applied[key] = version }
-  })
+      dealerCode.value = String(value.dealerCode || '').trim()
+      userStore.setDealerInfo({
+        dealerCode: dealerCode.value,
+        storeName: value.companyName || userStore.dealerInfo?.storeName,
+        contactName: value.contactName || value.realName || userStore.dealerInfo?.contactName,
+      })
+    } else if (key === 'inventory' && userStore.hasPermission('INVENTORY_VIEW')) {
+      inventoryOverview.value = value
+    } else if (key === 'orders' && userStore.hasPermission('ORDER_VIEW')) {
+      Object.assign(orderCounts, value)
+    } else continue
+    loaded[key] = Date.now()
+    applied[key] = versions[key]
+  }
   dashboardInitialized.value = true
-  if (current()) await refreshTodos()
+  if (todos.current()) await refreshTodos({ read: () => Promise.resolve(data.todos) })
+  else rerun = true
 }
 
 function formatQuantity(value) {
+  if (value === null) return '—'
   const number = Number(value)
   return (Number.isFinite(number) ? number : 0).toLocaleString('zh-CN')
 }
@@ -261,7 +325,9 @@ function formatCount(value) { return Number(value) > 99 ? '99+' : String(value) 
 function openProfile() { return navigator.navigateTo(routes.account.profile()) }
 function goToOrders(status) { return navigator.navigateTo(routes.order.list(typeof status === 'number' ? { status } : {})) }
 /** 打开经销商分享中心，页面与服务端会再次校验权限。 */
-function goToShare() { return navigator.navigateTo(routes.share.home()) }
+function goToShare() {
+  if (shareEntryEnabled.value && hasSharePermission.value) return navigator.navigateTo(routes.share.home())
+}
 function goToInventory() { return navigator.navigateTo(routes.account.inventoryOverview()) }
 function goToAfterSales() { return navigator.navigateTo(routes.order.afterSaleList()) }
 function goToFundCenter() { return navigator.navigateTo(routes.account.fundCenter()) }

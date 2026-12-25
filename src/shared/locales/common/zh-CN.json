@@ -14,6 +14,7 @@
     "stockUnknown": "库存以实际为准",
     "stockEmpty": "暂无库存",
     "stockLow": "仅剩 {count} {unit}",
+    "stockQuantity": "库存 {count} {unit}",
     "stockAvailable": "库存充足",
     "minimum": "{count}{unit}起订"
   },

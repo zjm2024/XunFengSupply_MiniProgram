@@ -54,11 +54,12 @@ onMounted(() => { measure(); uni.onWindowResize?.(measure) })
 onBeforeUnmount(() => { alive = false; generation++; uni.offWindowResize?.(measure) })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@use '@/shared/styles/disabledButton.scss' as *;
 .action-row-control { position: relative; display: flex; width: 100%; min-width: 0; align-items: stretch; gap: 8px; }
 .row-button { display: flex; flex: 1 1 0; min-width: 0; min-height: 44px; align-items: center; justify-content: center; margin: 0; padding: 10px 13px; border: 1px solid #dde0e4; border-radius: var(--radius-control, 10px); background: #fff; color: #363c45; font-size: var(--type-button-size, 15px); font-weight: var(--font-weight-semibold, 600); line-height: var(--type-button-line-height, 22px); white-space: normal; overflow-wrap: anywhere; }
 .row-button.primary { border-color: #d7192d; background: #d7192d; color: #fff; }
-.row-button:disabled { color: #969aa3; background: #eceef2; border-color: #eceef2; }
+.row-button[disabled] { @include app-disabled-button; }
 .action-row-control.is-compact { justify-content: flex-end; }
 .is-compact .row-button { position:relative;flex:0 1 auto;min-width:min(var(--list-action-min-width,72px),100%);max-width:200px;min-height:var(--list-action-height,32px);padding:5px 10px;border-radius:var(--list-action-radius,8px);font-size:var(--list-action-font-size,12px);line-height: 20px; }
 .is-compact {min-height:44px;align-items:center;}

@@ -33,12 +33,13 @@ onMounted(() => {
 // #endif
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@use '@/shared/styles/disabledButton.scss' as *;
 .password-control { display: flex; width: 100%; min-width: 0; min-height: 48px; align-items: center; border: 1px solid #dfe2e7; border-radius: var(--radius-control, 10px); background: #fafbfc; box-sizing: border-box; overflow: hidden; }
 .password-control:focus-within { border-color: #a1a7b0; background: #fff; }
 .password-input { flex: 1; width: 0; min-width: 0; height: 48px; padding: 0 0 0 13px; border: 0; outline: 0; background: transparent; color: #24282f; font-size: var(--type-card-title-size, 16px); }
 .password-eye { display: flex; flex: 0 0 48px; width: 48px; min-height: 48px; align-items: center; justify-content: center; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .password-eye::after { border: 0; }
-.password-eye:disabled { opacity: .45; }
-.is-disabled { opacity: .65; }
+.password-eye[disabled] { @include app-disabled-button; }
+.is-disabled .password-input { opacity: .65; }
 </style>

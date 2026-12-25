@@ -90,6 +90,7 @@
 <script setup>
 import AppButton from '@/shared/ui/AppButton/AppButton.vue'
 import { t } from '@/shared/i18n/index.js'
+import { abundantStockText } from '@/shared/utils/productAvailability.js'
 import { getPriceDisplay } from '@/shared/utils/priceDisplay.js'
 import '@/subPackages/commerce/i18n/register.js'
 import AmountText from '@/shared/ui/AmountText/AmountText.vue'
@@ -164,7 +165,7 @@ const stockText = computed(() => {
   if (!selectedSku.value.canPurchase) return selectedSku.value.invalidReason || '暂无库存'
   if (props.stockStateOnly) return selectedSku.value.stockState === 'LOW_STOCK' ? '库存紧张' : '有库存'
   if (!selectedSku.value.stockKnown) return '库存状态暂不可用，请稍后重试'
-  return `库存 ${selectedSku.value.stock} ${props.product?.unit || '件'}`
+  return abundantStockText(props.product, selectedSku.value.stock) || `库存 ${selectedSku.value.stock} ${props.product?.unit || '件'}`
 })
 
 watch(() => props.visible, visible => {
@@ -222,6 +223,7 @@ function formatMoney(value) {
 </script>
 
 <style lang="scss" scoped>
+@use '@/shared/styles/disabledButton.scss' as *;
 .sku-sheet-mask {
   pointer-events: auto;
   position: fixed;
@@ -251,7 +253,7 @@ function formatMoney(value) {
 }
 
 @keyframes xf-sku-mask-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes xf-sku-sheet-in { from { opacity: .2; transform: translateY(48px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes xf-sku-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
 
 .sheet-header, .product-summary, .sheet-actions { flex-shrink: 0; }
 
@@ -406,7 +408,7 @@ function formatMoney(value) {
   box-shadow: inset 0 0 0 1px var(--color-brand, #D7192D);
 }
 
-.sku-option.disabled { color: var(--color-text-disabled, #B8BBC2); opacity: 0.72; }
+.sku-option[disabled] { @include app-disabled-button; }
 .empty-hint { display: block; margin-top: 12px; color: var(--danger-color, #B42318); font-size: var(--type-caption-size, 12px); }
 
 .quantity-section {
@@ -439,7 +441,7 @@ function formatMoney(value) {
 
 .batch-button { border: 1px solid rgba(215, 25, 45, 0.42); color: var(--color-brand, #D7192D); background: #FFFFFF; }
 .confirm-button { color: #FFFFFF; background: var(--color-brand, #D7192D); }
-.batch-button[disabled], .confirm-button[disabled] { color: var(--color-text-disabled, #B8BBC2); background: var(--surface-muted, #ECEEF2); }
+.sheet-close[disabled], .batch-button[disabled], .confirm-button[disabled] { @include app-disabled-button; }
 
 @media screen and (min-width: 768px) {
   .sku-sheet {

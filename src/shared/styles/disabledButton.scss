@@ -1,0 +1,8 @@
+// 原生按钮和样式隔离组件共用，覆盖平台默认色及选中态，不让品牌底色透出。
+@mixin app-disabled-button {
+  background: var(--bg-color, #f2f3f5) !important;
+  color: var(--text-secondary, #62666f) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+}

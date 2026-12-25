@@ -606,6 +606,22 @@ watch(() => props.visible, (visible) => {
 @keyframes xf-filter-dialog-layer-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes xf-filter-dialog-mask-in { from { opacity: 0; } to { opacity: 1; } }
 
+@media screen and (max-width: 599px) {
+  .filter-dialog-panel {
+    top: auto;
+    width: 100%;
+    max-width: none;
+    height: 88dvh;
+    border-radius: 20px 20px 0 0;
+    animation: xf-filter-sheet-in 260ms cubic-bezier(.2, .8, .2, 1) both;
+  }
+}
+
+@keyframes xf-filter-sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
 @media screen and (min-width: 800px) {
   .filter-dialog-header {
     padding: max(24px, env(safe-area-inset-top)) 22px 18px;

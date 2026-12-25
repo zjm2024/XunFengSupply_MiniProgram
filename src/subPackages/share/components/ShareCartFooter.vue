@@ -10,4 +10,8 @@ const amount=computed(()=>selectionAmount(props.rows))
 const allSelected=computed(()=>props.rows.some(row=>row.quote)&&props.rows.filter(row=>row.quote).every(row=>row.selected))
 /** 与经销商底栏相同，全选不影响SPU伸缩，仅写本地选择。 */
 function selectAll(){if(props.busy)return;const selected=!allSelected.value;for(const row of props.rows.filter(row=>row.quote))emit('edit',row.skuId,row.quantity,selected)}
-</script><style scoped lang="scss">@import '../../commerce/pages/cart/presentation.scss';</style>
+</script><style scoped lang="scss">
+@use '@/shared/styles/disabledButton.scss' as *;
+@import '../../commerce/pages/cart/presentation.scss';
+.checkout-btn[disabled] { @include app-disabled-button; }
+</style>

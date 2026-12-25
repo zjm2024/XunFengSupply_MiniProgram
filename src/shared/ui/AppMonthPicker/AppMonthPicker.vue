@@ -48,10 +48,11 @@ function confirmMonth() {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@use '@/shared/styles/disabledButton.scss' as *;
 .month-year-nav { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 12px; margin-bottom: 16px; }
 .year-arrow { display: flex; width: 44px; height: 44px; align-items: center; justify-content: center; margin: 0; padding: 0; border: 0; border-radius: var(--radius-control, 10px); color: var(--text-primary, #1B1C20); background: var(--surface-page, #F4F5F8); }
-.year-arrow:disabled { opacity: .35; }
+.year-arrow[disabled] { @include app-disabled-button; }
 .year-label { min-width: 0; text-align: center; font-size: var(--type-card-title-size, 16px); line-height: 24px; font-weight: var(--font-weight-semibold, 600); }
 .month-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .month-option { display: flex; min-width: 0; min-height: 44px; align-items: center; justify-content: center; margin: 0; padding: 10px 4px; border: 1px solid transparent; border-radius: var(--radius-control, 10px); color: var(--text-primary, #1B1C20); background: var(--surface-page, #F4F5F8); font-size: var(--type-body-size, 14px); line-height: 22px; }

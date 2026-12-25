@@ -31,7 +31,8 @@ defineProps({
 defineEmits(['update:modelValue'])
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@use '@/shared/styles/disabledButton.scss' as *;
 .app-options { display: grid; gap: 8px; }
 .app-option {
   display: flex;
@@ -79,4 +80,6 @@ defineEmits(['update:modelValue'])
 .app-option-heading { margin-left: -8px; margin-bottom: -2px; }
 .app-option-heading > text { margin-left: 8px; margin-bottom: 2px; }
 }
+
+.app-option[disabled] { @include app-disabled-button; }
 </style>

@@ -761,18 +761,16 @@ export const routes = {
       const id = assertValidId(orderId, 'order.detail')
       return withQuery(ORDER_DETAIL, { orderId: id })
     },
-    pay: (orderId, { paymentMode, paymentChannel, fundingId } = {}) => {
+    pay: (orderId, { paymentMode, paymentChannel } = {}) => {
       const id = assertValidId(orderId, 'order.pay')
       return withQuery(PAY_PAGE, {
         orderId: id,
-        ...(fundingId ? { fundingId: assertValidId(fundingId, 'order.funding') } : null),
         ...(paymentMode ? { paymentMode } : null),
         ...(paymentChannel ? { paymentChannel } : null),
       })
     },
-    checkoutPay: (checkoutBatchId, { fundingId } = {}) =>
-      withQuery(PAY_PAGE, { checkoutBatchId: assertValidId(checkoutBatchId, 'order.checkoutPay'),
-        ...(fundingId ? { fundingId: assertValidId(fundingId, 'order.funding') } : null) }),
+    checkoutPay: (checkoutBatchId) =>
+      withQuery(PAY_PAGE, { checkoutBatchId: assertValidId(checkoutBatchId, 'order.checkoutPay') }),
     fulfillmentSplit: (orderId) => {
       const id = assertValidId(orderId, 'order.fulfillmentSplit')
       return withQuery(FULFILLMENT_SPLIT, { orderId: id })

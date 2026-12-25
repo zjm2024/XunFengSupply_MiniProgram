@@ -19,7 +19,6 @@
 .row-action :deep(.app-icon) { flex-shrink: 0; }
 .primary-button, .secondary-button { display: flex; min-height: 48px; align-items: center; justify-content: center; margin: 12px 0 0; padding: 12px 16px; border: 0; border-radius: var(--radius-card, 14px); box-sizing: border-box; font-size: var(--type-body-size, 14px); line-height: 1.5; white-space: normal; }
 .primary-button { width: 100%; background: #D7192D; color: #FFF; }.secondary-button { background: #F3F4F6; color: #454B54; }
-.primary-button[disabled] { background: #E8E9ED; color: #969AA3; }.secondary-button[disabled] { opacity: .5; }
 .form-actions { display: grid; grid-template-columns: repeat(2, minmax(112px, 1fr)); gap: 10px; }
 .feedback { display: block; margin-bottom: 12px; color: #62666F; font-size: var(--type-body-small-size, 13px); line-height: 1.6; overflow-wrap: anywhere; }.error { color: #B42318; }
 .device-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 0; border-top: 1px solid #EFF1F3; }

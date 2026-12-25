@@ -1,3 +1,5 @@
+@use '@/shared/styles/disabledButton.scss' as *;
+
 
 .detail-layout {
   width: 100%;
@@ -183,7 +185,7 @@
 }
 
 .batch-purchase-entry:active { opacity: 0.82; }
-.batch-purchase-entry.disabled { opacity: 0.5; }
+.batch-purchase-entry.disabled { @include app-disabled-button; }
 .batch-entry-copy { min-width: 0; }
 .batch-entry-title { display: block; color: var(--color-text-primary); font-size: var(--type-card-title-size, 16px); font-weight: var(--font-weight-bold, 700); }
 .batch-entry-desc { display: block; margin-top: 4px; color: var(--color-text-secondary); font-size: var(--type-caption-size, 12px); }
@@ -200,9 +202,12 @@
 }
 
 .single-purchase-entry:active { background: var(--surface-subtle); }
-.single-purchase-entry.disabled { opacity: 0.62; }
+.single-purchase-entry.disabled { @include app-disabled-button; }
 .entry-action { display: flex; flex: 0 0 auto; align-items: center; gap: 3px; color: var(--color-brand); font-size: var(--type-body-small-size, 13px); }
-.single-purchase-entry.disabled .entry-action { color: var(--color-text-disabled); }
+.single-purchase-entry.disabled .entry-action,
+.single-purchase-entry.disabled .section-title,
+.batch-purchase-entry.disabled .batch-entry-title,
+.batch-purchase-entry.disabled .batch-entry-arrow { color: inherit; }
 
 .section-heading-row,
 .quantity-heading {
@@ -215,7 +220,7 @@
 .section-title { display: block; color: var(--color-text-primary); font-size: var(--type-card-title-size, 16px); font-weight: var(--font-weight-bold, 700); }
 .section-desc { display: block; margin-top: 4px; color: var(--color-text-tertiary); font-size: var(--type-caption-size, 12px); }
 .text-action { min-width: 72px; height: 34px; padding: 0 12px; border: 0; border-radius: var(--radius-feature, 18px); color: var(--color-brand); background: var(--color-brand-soft); font-size: var(--type-caption-size, 12px); line-height: 34px; }
-.text-action[disabled] { color: var(--color-text-disabled); background: var(--surface-muted); }
+.text-action[disabled] { @include app-disabled-button; }
 .section-stock { color: var(--success-color, #168A52); font-size: var(--type-caption-size, 12px); white-space: nowrap; }
 .quantity-stepper-row { margin-top: 14px; }
 .sku-group { margin-top: 18px; }
@@ -223,7 +228,7 @@
 .sku-options { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 9px; }
 .sku-chip { min-width: 68px; height: 38px; padding: 0 14px; color: var(--color-text-primary); background: var(--surface-subtle); border: 1px solid var(--color-border); border-radius: var(--radius-small, 8px); font-size: var(--type-body-small-size, 13px); }
 .sku-chip.active { color: var(--color-brand); background: var(--color-brand-soft); border-color: var(--color-brand); }
-.sku-chip.disabled { color: var(--color-text-disabled); background: var(--surface-muted); opacity: 0.6; pointer-events: none; }
+.sku-chip.disabled { @include app-disabled-button; pointer-events: none; }
 .sku-chip-text { line-height: 36px; }
 .sku-selected-tip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding: 9px 12px; background: var(--surface-subtle); border-radius: var(--radius-small, 8px); }
 .tip-text { color: var(--color-text-secondary); font-size: var(--type-caption-size, 12px); }
@@ -367,10 +372,7 @@
   transform: scale(0.97);
 }
 
-.action-btn[disabled] {
-  color: rgba(255, 255, 255, 0.7);
-  background: #B8BBC2;
-}
+.action-btn[disabled] { @include app-disabled-button; }
 
 @media screen and (min-width: 600px) {
   .detail-layout { max-width: 760px; margin: 0 auto; padding: 20px 24px 28px; box-sizing: border-box; }

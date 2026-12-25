@@ -1,6 +1,6 @@
 <template>
   <ShareOverlayPortal v-if="modal" :visible="!!entry"><view class="share-qr-modal-scope">
-    <ConfirmPopup class="share-qr-dialog" :model-value="!!entry" :title="t('share.dealer.qrTitle')" :show-cancel="false" :confirm-text="t('share.dealer.copy')" @close="$emit('close')" @confirm="entry && copyShareLink(entry)" @update:model-value="!$event && $emit('close')">
+    <ConfirmPopup presentation="action-sheet" class="share-qr-dialog" :model-value="!!entry" :title="t('share.dealer.qrTitle')" :show-cancel="false" :confirm-text="t('share.dealer.copy')" @close="$emit('close')" @confirm="entry && copyShareLink(entry)" @update:model-value="!$event && $emit('close')">
       <view v-if="entry" class="qr-dialog-body">
         <text v-if="entry.title" class="qr-entry-title">{{ entry.title }}</text>
         <view class="qr-code-frame"><AppQrCode :matrix="matrix" :size="qrSize" /></view>
@@ -48,7 +48,9 @@ onBeforeUnmount(() => { clearInterval(expiryTimer); matrix.value = [] })
 .qr-code-frame{display:flex;justify-content:center;align-items:center;flex-shrink:0;max-width:100%;background:#fff;border:1px solid var(--divider-color,#eef0f3);border-radius:12px;padding:6px;box-sizing:border-box}
 .qr-code-frame :deep(.app-qr){margin:0}
 .qr-dialog-body .qr-expiry{margin:0;line-height:20px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.share-qr-modal-scope :deep(.popup-sheet){width:384px;max-width:100%;padding:22px;max-height:calc(100dvh - 40px)}
+@media screen and (min-width: 600px) {
+  .share-qr-modal-scope :deep(.popup-sheet){width:384px;max-width:100%;padding:22px;max-height:calc(100dvh - 40px)}
+}
 .share-qr-modal-scope :deep(.popup-header){padding:0 28px;text-align:center;margin-bottom:14px}
 .share-qr-modal-scope :deep(.popup-content){flex:1 1 auto;margin-bottom:18px;min-width:0}
 .share-qr-modal-scope :deep(.popup-actions){flex-shrink:0}

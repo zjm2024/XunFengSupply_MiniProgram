@@ -147,7 +147,7 @@
       </FixedActionBar>
     </template>
     <template #overlay>
-      <ConfirmPopup v-model="actionsExpanded" :title="t('order.split.moreActions')" :show-cancel="false" :confirm-text="t('order.split.done')" @confirm="actionsExpanded = false">
+      <ConfirmPopup presentation="action-sheet" v-model="actionsExpanded" :title="t('order.split.moreActions')" :show-cancel="false" :confirm-text="t('order.split.done')" @confirm="actionsExpanded = false">
         <view class="action-menu">
           <button class="menu-action" :disabled="editingLocked || unallocatedQuantity <= 0" @tap="actionsExpanded = false; requestAssignAllRemaining(activeAddressId)">{{ t('order.split.assignWholeOrderRemaining') }}</button>
           <button class="menu-action" :disabled="editingLocked || groupTotalQuantity(activeAddressId) <= 0" @tap="actionsExpanded = false; clearCurrentAddress(activeAddressId)">{{ t('order.split.clear') }}</button>
@@ -157,7 +157,7 @@
           <view v-if="guideExpanded" class="guide-copy"><text>{{ t('order.split.step2Hint') }}</text><text>{{ t('order.split.bulkHint') }}</text><text>{{ t('order.split.step3Hint') }}</text></view>
         </view>
       </ConfirmPopup>
-      <ConfirmPopup v-model="reviewVisible" :title="t('order.split.reviewTitle')" :description="t('order.split.reviewCopy')" :cancel-text="t('order.split.keepEditing')" :confirm-text="t('order.split.submitPlan')" :confirm-disabled="!canSubmit || submitting" @confirm="confirmReview">
+      <ConfirmPopup presentation="action-sheet" v-model="reviewVisible" :title="t('order.split.reviewTitle')" :description="t('order.split.reviewCopy')" :cancel-text="t('order.split.keepEditing')" :confirm-text="t('order.split.submitPlan')" :confirm-disabled="!canSubmit || submitting" @confirm="confirmReview">
         <view class="review-groups">
           <view v-for="group in reviewGroups" :key="group.addressId" class="review-group">
             <view class="review-heading"><text>{{ group.address?.name || t('order.split.addressFallback') }}</text><text>{{ t('order.split.quantity', { count: group.quantity }) }}</text></view>
@@ -167,6 +167,7 @@
         </view>
       </ConfirmPopup>
       <ConfirmPopup
+        presentation="action-sheet"
         :model-value="Boolean(addressSelection)"
         :title="t('order.split.selectAddress')"
         :confirm-disabled="!canConfirmAddressSelection"
@@ -175,7 +176,7 @@
       >
         <AppOptionList v-if="addressSelection" v-model="addressSelection.selectedId" :options="availableAddressOptions.map(toAddressOption)" :disabled="editingLocked" />
       </ConfirmPopup>
-      <ConfirmPopup v-model="transferVisible" class="transfer-dialog" :title="t('order.split.transferTitle')" :description="t('order.split.transferCopy')" :confirm-text="t('order.split.transferConfirm')" :confirm-disabled="editingLocked || transferMaximum < 1" @confirm="confirmTransfer">
+      <ConfirmPopup presentation="action-sheet" v-model="transferVisible" class="transfer-dialog" :title="t('order.split.transferTitle')" :description="t('order.split.transferCopy')" :confirm-text="t('order.split.transferConfirm')" :confirm-disabled="editingLocked || transferMaximum < 1" @confirm="confirmTransfer">
         <text class="transfer-variant">{{ transferItemLabel }}</text>
         <text class="transfer-label">{{ t('order.split.transferSource') }}</text>
         <AppOptionList :model-value="transferFromId" :options="transferSources.map(toAddressOption)" :disabled="editingLocked" @update:model-value="chooseTransferSource" />

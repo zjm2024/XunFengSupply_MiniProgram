@@ -164,7 +164,7 @@
       </FixedActionBar>
     </template>
     <template #overlay>
-      <ConfirmPopup v-if="isQrPayment" v-model="nativeQrVisible" :title="t(isQrPayment ? 'order.pay.qrTitle' : 'order.pay.onlinePaymentTitle')" :show-cancel="false" :show-confirm="false">
+      <ConfirmPopup v-if="isQrPayment" presentation="action-sheet" v-model="nativeQrVisible" :title="t(isQrPayment ? 'order.pay.qrTitle' : 'order.pay.onlinePaymentTitle')" :show-cancel="false" :show-confirm="false">
         <view class="order-qr-content">
           <text class="order-qr-label">{{ t('order.pay.amountDue') }}</text>
           <AmountText class="order-qr-amount" :text="'¥' + Number(qrState.intent?.amount || payAmount).toFixed(2)" />
@@ -516,7 +516,6 @@ const confirmButtonText = computed(() => {
 let preferredFundingId = 0
 let fundingGeneration = 0
 onLoad(async (options) => {
-  preferredFundingId = Number(options.fundingId) || 0
   orderId.value = Number(options.orderId) || null
   checkoutBatchId.value = Number(options.checkoutBatchId) || null
   if (checkoutBatchId.value) {
@@ -894,7 +893,11 @@ function autoAllocate() {
   const amount = Number(payAmount.value)
   const account = availableAccounts.value.find(item =>
     (preferredFundingId ? item.accountId === preferredFundingId : item.isDefault) && canFundOrder(item))
-  if (!account) return
+  if (!account) {
+    // 默认户或上次手选账户不足时，直接展示其他可用账户，由客户点选。
+    if (hasSufficientBalance.value) otherAccountsExpanded.value = true
+    return
+  }
   selectedAccountIds.value = [account.accountId]
   allocationAmounts.value[account.accountId] = amount.toFixed(2)
 }

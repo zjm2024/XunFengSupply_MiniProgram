@@ -43,7 +43,7 @@
 import AmountText from '@/shared/ui/AmountText/AmountText.vue'
 import { computed } from 'vue'
 import { t } from '@/shared/i18n/index.js'
-import { knownProductStock, isProductOutOfStock } from '@/shared/utils/productAvailability.js'
+import { abundantStockText, knownProductStock, isProductOutOfStock } from '@/shared/utils/productAvailability.js'
 import { getPriceDisplay } from '@/shared/utils/priceDisplay.js'
 import AppProductImage from '../AppProductImage/AppProductImage.vue'
 
@@ -106,7 +106,8 @@ const stockText = computed(() => {
   if (!hasKnownStock.value) return t('common.productCard.stockUnknown')
   if (stock.value <= 0) return t('common.productCard.stockEmpty')
   if (stock.value < 50) return t('common.productCard.stockLow', { count: stock.value, unit: unitText.value }).trim()
-  return t('common.productCard.stockAvailable')
+  return abundantStockText(props.product)
+    || t('common.productCard.stockQuantity', { count: stock.value, unit: unitText.value }).trim()
 })
 </script>
 

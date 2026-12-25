@@ -48,7 +48,7 @@
       </AppContent>
     </template>
     <template #overlay>
-      <ConfirmPopup v-model="showForm" :title="t('account.invoice.applyTitle')"
+      <ConfirmPopup presentation="action-sheet" v-model="showForm" :title="t('account.invoice.applyTitle')"
         :confirm-text="submitting ? t('common.loading') : t('account.invoice.submit')"
         :confirm-disabled="submitting" :dismiss-disabled="submitting" :close-on-overlay="false"
         @confirm="submitApplication">
@@ -64,7 +64,7 @@
         </view>
       </ConfirmPopup>
 
-      <ConfirmPopup v-model="pdfVisible" :title="t('account.invoice.viewPdf')" :show-cancel="false" :show-confirm="false" class="invoice-pdf-popup">
+      <ConfirmPopup presentation="action-sheet" v-model="pdfVisible" :title="t('account.invoice.viewPdf')" :show-cancel="false" :show-confirm="false" class="invoice-pdf-popup">
         <AppLoadMore v-if="pdfLoading" status="loading" />
         <AppPageState v-else-if="pdfError" state="error" :description="pdfError" :action-text="t('common.retry')" compact @retry="loadPdf" />
         <PdfDocument v-else-if="pdfSource" :src="pdfSource" :language="pdfLanguage" :title="t('account.invoice.viewPdf')" />
@@ -343,7 +343,10 @@ async function loadPdf() {
 </script>
 
 <style lang="scss" scoped>
-.invoice-pdf-popup :deep(.popup-sheet) { width: min(960px, calc(100vw - 24px)); max-width: 960px; height: min(820px, calc(100vh - 48px)); height: min(820px, calc(100dvh - 48px)); display: flex; flex-direction: column; box-sizing: border-box; }
+@media screen and (min-width: 600px) {
+  .invoice-pdf-popup :deep(.popup-sheet) { width: min(960px, calc(100vw - 24px)); max-width: 960px; }
+}
+.invoice-pdf-popup :deep(.popup-sheet) { height: min(820px, calc(100vh - 48px)); height: min(820px, calc(100dvh - 48px)); display: flex; flex-direction: column; box-sizing: border-box; }
 .invoice-pdf-popup :deep(.popup-content) { flex: 1; min-height: 0; max-height: none; padding: 0; overflow: hidden; }
 .invoice-pdf-popup :deep(.popup-header) { flex: none; padding-bottom: 16px; }
 .invoice-pdf-popup :deep(.pdf-document) { height: 100%; }

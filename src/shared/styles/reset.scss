@@ -3,6 +3,8 @@
  * 统一各端默认样式差异
  */
 
+@use './disabledButton.scss' as *;
+
 /* ==================== 基础重置 ==================== */
 
 page, view, text, image, scroll-view, swiper, swiper-item {
@@ -43,6 +45,8 @@ text {
 }
 
 /* ==================== 按钮重置 ==================== */
+
+button[disabled] { @include app-disabled-button; }
 
 button {
   margin: 0;

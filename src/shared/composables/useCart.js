@@ -90,7 +90,7 @@ export function useCart(options = {}) {
     return task
   }
 
-  function loadBadge({ force = false } = {}) {
+  function loadBadge({ force = false, read = getCartBadge } = {}) {
     if (!user.token) return Promise.resolve(null)
     if (badgeFlight) return badgeFlight
     if (!force && cartStore.badgeQuantity !== null && cartStore.badgeRevision === cartStore.revision
@@ -98,7 +98,7 @@ export function useCart(options = {}) {
     // 未提交的乐观编辑由已有明细提供数量，不用服务端旧值覆盖。
     if (cartSyncScheduler.hasPending() || cartSyncScheduler.getStatus().isSyncing) return Promise.resolve(cartStore.cartBadgeCount)
     const epoch = generation, revision = cartStore.revision, key = identity()
-    const task = getCartBadge().then(quantity => {
+    const task = read().then(quantity => {
       if (epoch === generation && key === identity() && revision === cartStore.revision) cartStore.setBadge(quantity)
       return quantity
     }).finally(() => { if (badgeFlight === task) badgeFlight = null })

@@ -477,11 +477,6 @@ async function toggleStatus(account) {
   &:active { opacity: 0.7; }
 }
 
-.action-btn[disabled],
-.add-btn[disabled] {
-  opacity: 0.45;
-}
-
 .readonly-hint {
   display: block;
   margin: 14px 4px 0;

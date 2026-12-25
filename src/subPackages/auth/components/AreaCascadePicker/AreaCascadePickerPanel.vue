@@ -233,6 +233,7 @@ function confirmSelection() {
 </script>
 
 <style lang="scss" scoped>
+@use '@/shared/styles/disabledButton.scss' as *;
 .area-picker-overlay {
   position: absolute;
   inset: 0;
@@ -338,8 +339,7 @@ function confirmSelection() {
   font-weight: $font-weight-semibold;
 
   &[disabled] {
-    color: $color-text-disabled;
-    background: transparent !important;
+    @include app-disabled-button;
   }
 }
 

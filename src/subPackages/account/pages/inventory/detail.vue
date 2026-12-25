@@ -10,8 +10,8 @@
               <view class="stock-copy"><text class="product-name">{{ detail.productName }}</text><text class="spec-line">{{ [detail.colorName, detail.sizeName].filter(Boolean).join(' / ') || detail.skuName }}</text><text class="sku-code">{{ detail.skuCode || ('SKU ' + detail.skuId) }}</text><text v-if="detail.barcode" class="sku-code">{{ detail.barcode }}</text></view>
             </view>
             <view class="quantity-card">
-              <view class="quantity-primary"><text>{{ t('account.inventory.currentAvailable') }}</text><text>{{ formatQty(detail.availableQuantity) }} <text>{{ detail.unit }}</text></text></view>
-              <view class="quantity-secondary"><view><text>{{ t('account.inventory.physicalStock') }}</text><text>{{ formatQty(detail.onHandQuantity) }}</text></view><view><text>{{ t('account.inventory.reserved') }}</text><text>{{ formatQty(detail.reservedQuantity) }}</text></view><view><text>{{ t('account.inventory.unavailable') }}</text><text>{{ formatQty(detail.unavailableQuantity) }}</text></view></view>
+              <view class="quantity-primary"><text>{{ t('account.inventory.currentAvailable') }}</text><text>{{ abundantStockText(detail, detail.availableQuantity) || formatQty(detail.availableQuantity) }} <text v-if="!abundantStockText(detail, detail.availableQuantity)">{{ detail.unit }}</text></text></view>
+              <view class="quantity-secondary"><view><text>{{ t('account.inventory.physicalStock') }}</text><text>{{ abundantStockText(detail, detail.onHandQuantity) || formatQty(detail.onHandQuantity) }}</text></view><view><text>{{ t('account.inventory.reserved') }}</text><text>{{ formatQty(detail.reservedQuantity) }}</text></view><view><text>{{ t('account.inventory.unavailable') }}</text><text>{{ formatQty(detail.unavailableQuantity) }}</text></view></view>
             </view>
             <view class="section-card">
               <view class="section-head"><text class="section-title">{{ t('account.inventory.transactions') }}</text><text class="muted">{{ t('account.inventory.recentTotal', { count: recentTransactions.length }) }}</text></view>
@@ -38,6 +38,7 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { t } from '@/shared/i18n/index.js'
+import { abundantStockText } from '@/shared/utils/productAvailability.js'
 import '@/subPackages/account/i18n/register.js'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'

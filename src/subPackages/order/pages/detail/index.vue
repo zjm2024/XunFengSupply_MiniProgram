@@ -709,9 +709,8 @@ function splitItemQuantityText(split, item) {
 </script>
 
 <style lang="scss" scoped>
+@use '@/shared/styles/disabledButton.scss' as *;
 @import "./presentation.scss";
-</style>
-<style lang="scss" scoped>
 /* 成品页覆盖层：统一使用项目字体与间距 token，并保持 390px/800px 两档布局。 */
 .order-detail-page { width: 100%; max-width: var(--content-max-width, 1120px); min-height: 0; margin: 0 auto; padding: 0; box-sizing: border-box; background: transparent; }
 .logistics-card, .address-card, .goods-card, .split-card, .info-card, .price-card { margin: 0 0 10px; padding: var(--module-padding, 16px); border-radius: var(--radius-card, 14px); background: var(--glass-card-background, rgba(255,255,255,.74)); box-shadow: var(--glass-card-shadow, 0 10px 28px rgba(55,65,80,.07)); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-sizing: border-box; }
@@ -750,7 +749,7 @@ function splitItemQuantityText(split, item) {
 .action-btn { display: flex; min-width: 0; height: 44px; flex: 1 1 0; align-items: center; justify-content: center; margin: 0; padding: 0 10px; border: 1px solid var(--color-border, #DDE0E4); border-radius: var(--radius-control, 10px); box-sizing: border-box; color: var(--type-title-color); background: #FFF; font-size: var(--type-button-size, 14px); font-weight: var(--font-weight-semibold, 600); line-height: 1; white-space: nowrap; }
 .action-btn.primary { border-color: var(--color-brand, #D7192D); color: #FFF; background: var(--color-brand, #D7192D); }
 .action-btn.default { border-color: var(--color-border, #DDE0E4); color: var(--type-title-color); background: #FFF; }
-.action-btn.disabled { color: #A8ABB2; background: #ECEEF2; }
+.action-btn.disabled { @include app-disabled-button; }
 .order-detail-page.is-english .info-row .info-label,
 .order-detail-page.is-english .price-row .price-label { flex-basis: 96px; line-height: 1.4; overflow-wrap: anywhere; }
  .detail-columns { display: flex; flex-direction: column; gap: var(--module-gap, 12px); }

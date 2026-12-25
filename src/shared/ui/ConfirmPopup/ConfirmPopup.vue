@@ -1,42 +1,45 @@
 <template>
-  <view v-if="visible" class="popup-overlay" :class="{ 'is-action-sheet': presentation === 'action-sheet' }" @click="handleOverlayClick">
+  <view v-if="visible" class="popup-overlay" :class="{ 'is-action-sheet': presentation === 'action-sheet', 'is-confirmation': isConfirmation }" @click="handleOverlayClick">
     <view class="popup-sheet" :class="{ 'is-show': visible }" @click.stop>
       <!-- 关闭按钮 -->
       <button class="popup-close" :disabled="dismissDisabled" :aria-label="t('common.close')" @click="handleClose">
         <text class="close-text">×</text>
       </button>
-      
+
       <view v-if="title" class="popup-header">
+        <view v-if="isConfirmation && danger" class="popup-warning">
+          <AppIcon name="alert-circle" :size="24" />
+        </view>
         <text class="popup-title">{{ title }}</text>
       </view>
 
       <!-- 内容区域 -->
       <view class="popup-content">
         <!-- 描述 -->
-        <text v-if="description" class="popup-desc">{{ description }}</text>
-        
+        <text v-if="description" class="popup-desc" :class="{ 'is-detailed': detailedDescription }">{{ description }}</text>
+
         <!-- 自定义内容插槽 -->
         <slot></slot>
-        
+
         <!-- 预览信息 -->
         <view v-if="previewText" class="popup-preview">
           <text class="preview-text">{{ previewText }}</text>
         </view>
       </view>
-      
+
       <!-- 操作按钮 -->
       <view v-if="showCancel || showConfirm" class="popup-actions" :class="{ 'is-single': !showCancel || !showConfirm }">
-        <button 
-          v-if="showCancel" 
-          class="action-btn btn-cancel" 
+        <button
+          v-if="showCancel"
+          class="action-btn btn-cancel"
           :disabled="dismissDisabled"
           @click="handleCancel"
         >
           {{ cancelText ?? t('common.cancel') }}
         </button>
-        <button 
+        <button
           v-if="showConfirm"
-          class="action-btn btn-confirm" 
+          class="action-btn btn-confirm"
           :class="{ 'is-danger': danger }"
           :disabled="confirmDisabled"
           @click="handleConfirm"
@@ -44,13 +47,14 @@
           {{ confirmText ?? t('common.ui.confirmAction') }}
         </button>
       </view>
-      
+
     </view>
   </view>
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import AppIcon from '@/shared/ui/AppIcon/AppIcon.vue'
 import { t } from '@/shared/i18n/index.js'
 
 const props = defineProps({
@@ -91,7 +95,7 @@ const props = defineProps({
   },
   // 操作菜单可仅保留中性的取消按钮。
   showConfirm: { type: Boolean, default: true },
-  // 手机操作菜单从底部展开，确认和表单弹框保持居中。
+  // 手机端菜单、表单和内容预览使用 action-sheet，普通确认默认居中。
   presentation: { type: String, default: 'dialog' },
   // 确认按钮是否为危险操作（红色）
   danger: {
@@ -115,9 +119,18 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'confirm', 'cancel', 'close', 'input'])
 
 const visible = ref(props.modelValue)
+const isConfirmation = computed(() =>
+  props.presentation === 'dialog' && props.showConfirm && Boolean(props.title && (props.description || props.danger))
+)
 
 watch(() => props.modelValue, (val) => {
   visible.value = val
+})
+
+const detailedDescription = computed(() => {
+  if (!isConfirmation.value) return false
+  const text = props.description || ''
+  return Boolean(props.previewText) || text.includes('\n') || text.length > 48
 })
 
 /** 关闭弹框并通知宿主页同步可见状态。 */
@@ -150,6 +163,7 @@ function handleOverlayClick() {
 </script>
 
 <style lang="scss" scoped>
+@use '@/shared/styles/disabledButton.scss' as *;
 .popup-overlay {
   position: fixed;
   pointer-events: auto;
@@ -178,8 +192,8 @@ function handleOverlayClick() {
   border-radius: var(--radius-feature, 18px);
   padding: var(--spacing-lg, 24px);
   box-shadow: var(--shadow-lg, 0 12px 32px rgba(17, 18, 22, 0.12));
-  transform-origin: center bottom;
-  animation: xf-popup-sheet-in 260ms cubic-bezier(.2, .8, .2, 1) both;
+  transform-origin: center;
+  animation: xf-popup-dialog-in 180ms ease-out both;
 }
 
 @keyframes xf-popup-fade-in {
@@ -189,11 +203,9 @@ function handleOverlayClick() {
 
 @keyframes xf-popup-sheet-in {
   from {
-    opacity: 0;
-    transform: translateY(36px) scale(.985);
+    transform: translateY(100%);
   }
   to {
-    opacity: 1;
     transform: translateY(0);
   }
 }
@@ -212,7 +224,7 @@ function handleOverlayClick() {
   display: flex;
   align-items: center;
   justify-content: center;
-  
+
   &:active {
     opacity: 0.6;
   }
@@ -312,9 +324,9 @@ function handleOverlayClick() {
   display: flex;
   align-items: center;
   justify-content: center;
-  
-  &:disabled {
-    opacity: 0.45;
+
+  &[disabled] {
+    @include app-disabled-button;
     cursor: not-allowed;
   }
 }
@@ -322,7 +334,7 @@ function handleOverlayClick() {
 .btn-cancel {
   background: var(--surface-page, #F4F5F8);
   color: var(--text-primary, #1B1C20);
-  
+
   &:active {
     background: #E9EBEF;
   }
@@ -331,14 +343,14 @@ function handleOverlayClick() {
 .btn-confirm {
   background: var(--primary-color, #D7192D);
   color: var(--text-inverse, #FFFFFF);
-  
+
   &:active {
     background: var(--primary-dark, #B91224);
   }
-  
+
   &.is-danger {
     background: var(--danger-color, #B42318);
-    
+
     &:active {
       background: #9A1A13;
     }
@@ -356,9 +368,12 @@ function handleOverlayClick() {
     width: 100%;
     max-width: 100%;
     max-height: calc(100vh - 20px);
-    max-height: calc(100dvh - 20px);
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top, 0px));
+    animation-name: xf-popup-sheet-in;
+    animation-duration: 260ms;
+    animation-timing-function: cubic-bezier(.2, .8, .2, 1);
     border-radius: var(--radius-feature, 18px) var(--radius-feature, 18px) 0 0;
-    padding: var(--spacing-section, 20px) var(--spacing-base, 16px) calc(var(--spacing-md, 12px) + env(safe-area-inset-bottom));
+    padding: var(--spacing-section, 20px) var(--spacing-base, 16px) calc(var(--spacing-md, 12px) + env(safe-area-inset-bottom, 0px));
   }
   .is-action-sheet .popup-actions.is-single { grid-template-columns: minmax(0, 1fr); }
 }
@@ -373,8 +388,6 @@ function handleOverlayClick() {
     max-width: 520px;
     border-radius: var(--radius-feature, 18px);
     padding: 24px;
-    transform-origin: center;
-    animation-name: xf-popup-dialog-in;
   }
 
   .popup-actions {
@@ -388,13 +401,89 @@ function handleOverlayClick() {
   }
 }
 
+.popup-overlay.is-confirmation {
+  .popup-sheet {
+    width: 332px;
+    max-width: 100%;
+    padding: 26px 20px 20px;
+    border-radius: var(--radius-feature, 18px);
+  }
+
+  .popup-close {
+    top: 6px;
+    right: 6px;
+  }
+
+  .popup-header {
+    margin: 0 0 8px;
+    padding: 0 26px;
+    text-align: center;
+  }
+
+  .popup-warning {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 12px;
+    border-radius: 50%;
+    color: var(--danger-color, #B42318);
+    background: var(--danger-light, rgba(180, 35, 24, .08));
+  }
+
+  .popup-content {
+    margin-bottom: 22px;
+  }
+
+  .popup-desc {
+    margin: 0;
+    padding: 0 4px;
+    text-align: center;
+    line-height: 22px;
+    text-wrap: balance;
+  }
+
+  .popup-desc.is-detailed {
+    text-align: left;
+    text-wrap: wrap;
+  }
+
+  .popup-desc + .popup-preview {
+    margin-top: 12px;
+  }
+
+  .popup-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .popup-actions.is-single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .action-btn {
+    min-width: 0;
+    padding: 10px 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .btn-cancel {
+    color: var(--text-secondary, #62666F);
+    font-weight: 500;
+  }
+}
+
 @keyframes xf-popup-dialog-in {
-  from { opacity: 0; transform: translateY(10px) scale(.94); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: scale(.97); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .popup-overlay,
-  .popup-sheet { animation-duration: 1ms; }
+  .popup-sheet,
+  .is-action-sheet .popup-sheet { animation: none; }
 }
+
+.popup-close[disabled] { @include app-disabled-button; }
 </style>

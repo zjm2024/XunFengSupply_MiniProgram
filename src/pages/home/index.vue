@@ -82,8 +82,6 @@
 </template>
 
 <script setup>
-import { useSystemFeatures } from '@/shared/composables/useSystemFeatures.js'
-useSystemFeatures()
 import { computed, onMounted, onUnmounted, ref, nextTick } from 'vue'
 import { onShow, onResize } from '@dcloudio/uni-app'
 import { navigator } from '@/app/navigation/navigator.js'
@@ -180,12 +178,21 @@ onMounted(() => {
   // #endif
 })
 
-onShow(() => {
-  notificationSessionReady()
-  if (activeTab.value === 'account') accountTab.value?.loadDashboard()
-  // 可见购物车预览仍校准完整内容；其他Tab仅维护数量。
-  const cartRefresh = activeTab.value === 'cart' ? loadCart({ silent: true }) : loadBadge()
+/** 消息与角标仍由原协调器判断是否到期，个人中心可提供同一批次的取数入口。 */
+function refreshNavigation(readers) {
+  notificationSessionReady(readers?.messages)
+  const cartRefresh = activeTab.value === 'cart'
+    ? loadCart({ silent: true })
+    : loadBadge({ read: readers?.badge })
   cartRefresh.catch(() => {})
+}
+
+onShow(() => {
+  if (activeTab.value === 'account' && accountTab.value) {
+    accountTab.value.resumeDashboard(refreshNavigation)
+    return
+  }
+  refreshNavigation()
 })
 
 // APP/小程序横竖屏旋转触发

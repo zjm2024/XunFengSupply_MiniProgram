@@ -209,6 +209,7 @@
 <script setup>
 import { normalizeDetailHtml } from '@/shared/utils/productRichText.js'
 import { t, getLocale } from '@/shared/i18n/index.js'
+import { abundantStockText } from '@/shared/utils/productAvailability.js'
 import '@/subPackages/commerce/i18n/register.js'
 import AmountText from '@/shared/ui/AmountText/AmountText.vue'
 import { getPriceDisplay } from '@/shared/utils/priceDisplay.js'
@@ -286,8 +287,9 @@ const stockStatus = computed(() => {
   if (!selectedSku.value.canPurchase) return { type: 'error', text: selectedSku.value.invalidReason || '暂不可购买' }
   if (!selectedSku.value.stockKnown) return { type: 'success', text: '可采购' }
   const stock = Number(selectedSku.value.stock) || 0
-  if (stock <= 100) return { type: 'warning', text: `库存 ${stock} ${product.value.unit}` }
-  return { type: 'success', text: '有货' }
+  const label = abundantStockText(product.value, stock)
+  if (label) return { type: 'success', text: label }
+  return { type: 'warning', text: `库存 ${stock} ${product.value.unit}` }
 })
 
 const productParams = computed(() => product.value ? [
@@ -410,7 +412,10 @@ function promotionRuleBadge(ruleType) {
 function giftStockText(gift) {
   if (!gift.isAvailable) return '已下架'
   if (!gift.isStockSufficient) return '赠品库存紧张'
-  return gift.availableStock <= 20 ? `仅余 ${gift.availableStock}` : '赠品有货'
+  if (gift.availableStock == null) return '赠品有货'
+  const label = abundantStockText(gift, gift.availableStock)
+  if (label) return label
+  return gift.availableStock <= 20 ? `仅余 ${gift.availableStock}` : t('common.productCard.stockQuantity', { count: gift.availableStock, unit: '' }).trim()
 }
 
 function onSwiperChange(event) {

@@ -444,6 +444,7 @@ function goToApplySign() {
 </script>
 
 <style lang="scss" scoped>
+@use '@/shared/styles/disabledButton.scss' as *;
 .login-page {
   min-height: 100%;
   padding: $space-8 var(--page-content-gutter, 16px) calc(#{$space-6} + env(safe-area-inset-bottom));
@@ -736,10 +737,7 @@ function goToApplySign() {
     border: 0;
   }
 
-  &[disabled] {
-    color: $color-gray-0;
-    background: $color-brand-300;
-  }
+  &[disabled] { @include app-disabled-button; }
 }
 
 .apply-entry {

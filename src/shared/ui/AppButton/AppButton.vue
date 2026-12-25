@@ -30,7 +30,8 @@ defineProps({
 defineEmits(['tap'])
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@use '@/shared/styles/disabledButton.scss' as *;
 .app-button {
   display: inline-flex;
   align-items: center;
@@ -53,7 +54,7 @@ defineEmits(['tap'])
 .app-button.size-md { height: var(--control-height, 48px); }
 .app-button.block { width: 100%; }
 .app-button:active:not([disabled]) { opacity: 0.82; }
-.app-button[disabled] { opacity: 0.45; }
+.app-button[disabled] { @include app-disabled-button; }
 .variant-primary { color: #FFFFFF; background: var(--primary-color, #D7192D); }
 .variant-secondary { color: var(--text-primary, #1B1C20); background: #FFFFFF; border-color: var(--border-color, #D9DCE2); }
 .variant-ghost { color: var(--primary-color, #D7192D); background: transparent; }

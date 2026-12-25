@@ -30,7 +30,7 @@
       <FixedActionBar><AppButton block @tap="editCard()">{{ t('account.withdrawal.addCard') }}</AppButton></FixedActionBar>
     </template>
     <template #overlay>
-      <ConfirmPopup v-model="editing" :title="t(draft.bankCardId ? 'account.withdrawal.editCard' : 'account.withdrawal.addCard')"
+      <ConfirmPopup presentation="action-sheet" v-model="editing" :title="t(draft.bankCardId ? 'account.withdrawal.editCard' : 'account.withdrawal.addCard')"
         :confirm-text="t('common.save')" :confirm-disabled="saving" :dismiss-disabled="saving" :close-on-overlay="false" @confirm="save">
         <view class="withdrawal-form">
           <text>{{ t('account.withdrawal.bankName') }}</text>

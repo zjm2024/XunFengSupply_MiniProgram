@@ -125,6 +125,7 @@ const savedReceiver=readReceiverDraft();if(savedReceiver){Object.assign(form,sav
 onBeforeUnmount(()=>{clearTimeout(saveTimer);persistAddress();alive=false;revision++;clearTimeout(refreshTimer);for(const key of Object.keys(form))form[key]='';parseVersion++;addressText.value='';remark.value='';carrier.value='';region.value={};areaVisible.value=false;carrierVisible.value=false})
 </script>
 <style scoped lang="scss">
+@use '@/shared/styles/disabledButton.scss' as *;
 @import '@/shared/payments/payment-choice.scss';
 .share-choice-mark { @include payment-mark; margin-left: auto; }
 @import '../../commerce/pages/checkout/presentation.scss';
@@ -140,4 +141,6 @@ onBeforeUnmount(()=>{clearTimeout(saveTimer);persistAddress();alive=false;revisi
   -webkit-backdrop-filter: var(--glass-card-blur, blur(16px));
   backdrop-filter: var(--glass-card-blur, blur(16px));
 }
+
+.address-entry[disabled], .share-carrier-choice[disabled], .draft-actions button[disabled] { @include app-disabled-button; }
 </style>

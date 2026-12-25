@@ -9,4 +9,8 @@ const emit=defineEmits(['pay'])
 const lines=computed(()=>props.state.preview?.items||props.items)
 const quantity=computed(()=>lines.value.reduce((sum,row)=>sum+row.quantity,0))
 const amount=computed(()=>{const value=props.state.preview?.payableAmount||shareGroupAmount({items:lines.value});return value?'¥'+value:'—'})
-</script><style scoped lang="scss">@import '../../commerce/pages/checkout/presentation.scss';</style>
+</script><style scoped lang="scss">
+@use '@/shared/styles/disabledButton.scss' as *;
+@import '../../commerce/pages/checkout/presentation.scss';
+.submit-btn[disabled] { @include app-disabled-button; }
+</style>

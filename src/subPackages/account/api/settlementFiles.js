@@ -11,7 +11,7 @@ function readImage(path, file, resolve, reject) {
   const done = raw => {
     try {
       const data = String(raw).split(',').pop()
-      resolve({ content: data, url: receiptDataUrl(data) })
+      resolve({ content: data, url: receiptDataUrl(data), path })
     } catch (e) { reject(e) }
   }
   // #ifdef MP-WEIXIN

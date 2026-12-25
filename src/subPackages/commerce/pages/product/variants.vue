@@ -159,6 +159,7 @@
 
 <script setup>
 import { t } from '@/shared/i18n/index.js'
+import { abundantStockText } from '@/shared/utils/productAvailability.js'
 import { getPriceDisplay } from '@/shared/utils/priceDisplay.js'
 import '@/subPackages/commerce/i18n/register.js'
 import AmountText from '@/shared/ui/AmountText/AmountText.vue'
@@ -359,9 +360,10 @@ function stockPresentation(sku, unit) {
   }
   if (sku.stockKnown === false) return { tone: 'muted', label: t('commerce.variants.unknownStock') }
   if (stock <= 0) return { tone: 'muted', label: t('commerce.variants.soldOut') }
+  const label = abundantStockText(product.value, stock)
+  if (label) return { tone: 'available', label }
   if (stock <= Math.max(1, Number(sku.minOrderQty) || 1)) return { tone: 'warning', label: t('commerce.variants.lastOrder', { count: stock, unit }) }
-  if (stock <= 100) return { tone: 'low', label: t('commerce.variants.stockQuantity', { count: stock, unit }) }
-  return null
+  return { tone: 'low', label: t('commerce.variants.stockQuantity', { count: stock, unit }) }
 }
 
 function setSkuQuantity(sku, value) {
@@ -666,7 +668,7 @@ function localError(messageKey) {
   .collapse-btn { width: 34px; height: 34px; }
   .spec-scroll.is-matrix .sku-row, .spec-scroll.is-matrix .matrix-empty { min-height: 54px; }
   .spec-scroll.is-matrix { --matrix-color-width: 82px; --matrix-cell-width: 78px; }
-  .spec-scroll.is-matrix .sku-stock.low, .spec-scroll.is-matrix .sku-minimum { display: none; }
+  .spec-scroll.is-matrix .sku-minimum { display: none; }
   .spec-scroll.is-matrix .group-heading { padding-inline: 8px; }
 }
 

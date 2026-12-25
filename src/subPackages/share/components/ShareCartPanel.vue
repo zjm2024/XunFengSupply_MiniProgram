@@ -130,6 +130,7 @@ const selectedQuantity = computed(() => props.rows.filter(item => item.selected)
 const amount = computed(() => selectionAmount(props.rows))
 </script>
 <style scoped lang="scss">
+@use '@/shared/styles/disabledButton.scss' as *;
 @import '../../commerce/pages/cart/presentation.scss';
 @import '../../commerce/pages/cart/product-rows.scss';
 
@@ -137,4 +138,6 @@ const amount = computed(() => selectionAmount(props.rows))
 .toolbar-title { display: flex; align-items: center; gap: 8px; }
 .toolbar-title::before { width: 3px; height: 16px; flex: 0 0 3px; border-radius: 2px; background: var(--color-brand, #D7192D); content: ""; }
 .cart-list-count { display: block; padding: 10px 0 0; color: var(--type-secondary-color); text-align: right; font-size: var(--type-caption-size, 12px); }
+
+.sku-delete-action[disabled] { @include app-disabled-button; }
 </style>

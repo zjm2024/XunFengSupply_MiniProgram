@@ -68,7 +68,7 @@ export function installNotificationLifecycle(pinia) {
   uni.onNetworkStatusChange?.(event=>{if(event.isConnected && foreground)notificationAppShow()})
 }
 /** Home readiness follows successful bootstrap/login navigation and may safely consume a queued click. */
-export function notificationSessionReady() { sessionReady=true;return coordinator?.resume().catch(()=>{}).finally(scheduleFallback) }
+export function notificationSessionReady(read) { sessionReady=true;return coordinator?.resume(read).catch(()=>{}).finally(scheduleFallback) }
 export function notificationAppShow() {foreground=true;return (sessionReady?coordinator?.resume():coordinator?.refresh(true))?.catch(()=>{}).finally(scheduleFallback)}
 export function notificationAppHide() {foreground=false;clearTimeout(fallbackTimer);fallbackTimer=null}
 /** Best-effort remote unbind uses the old token and version before local logout. */

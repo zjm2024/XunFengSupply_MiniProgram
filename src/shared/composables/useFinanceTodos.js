@@ -1,9 +1,9 @@
 import { ref, watch, onScopeDispose } from 'vue'
 import { useUserStore } from '@/shared/session/userStore.js'
-import { getFinanceTodos } from '@/shared/api/financeTodos.js'
+import { getFinanceTodos, planFinanceTodos } from '@/shared/api/financeTodos.js'
 
 /** 只在页面可见时读取短时共享统计；不阻塞主体内容，无待办及未知状态均不展示。 */
-export function useFinanceTodos(isActive = () => true) {
+export function useFinanceTodos(isActive = () => true, { managed = false } = {}) {
   const user = useUserStore()
   const feeCount = ref(null), hasOutstandingDebt = ref(null)
   let generation = 0
@@ -21,7 +21,7 @@ export function useFinanceTodos(isActive = () => true) {
       if (own === generation && key === identity()) { feeCount.value = null; hasOutstandingDebt.value = null }
     }
   }
-  watch(identity, () => { invalidate(); if (isActive()) refresh() })
+  watch(identity, () => { invalidate(); if (!managed && isActive()) refresh() })
   onScopeDispose(invalidate)
-  return { feeCount, hasOutstandingDebt, refresh, invalidate }
+  return { feeCount, hasOutstandingDebt, refresh, invalidate, plan: () => planFinanceTodos(identity()) }
 }

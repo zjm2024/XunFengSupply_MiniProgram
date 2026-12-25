@@ -30,7 +30,7 @@
               :show-arrow="false"
             >
               <template #action>
-                <switch :checked="settings.enabled" :disabled="!loaded || saving" color="#D7192D" @change="toggle('enabled', $event)" />
+                <switch :checked="settings.enabled" :disabled="switchesLocked" :color="switchesLocked ? '#C7C9CE' : '#D7192D'" @change="toggle('enabled', $event)" />
               </template>
             </AppListItem>
           </AppListGroup>
@@ -44,13 +44,13 @@
               :icon="item.icon"
               :clickable="false"
               :show-arrow="false"
-              :disabled="!loaded || saving || !settings.enabled"
+              :disabled="categoriesLocked"
             >
               <template #action>
                 <switch
                   :checked="settings[item.key]"
-                  :disabled="!settings.enabled"
-                  color="#D7192D"
+                  :disabled="categoriesLocked"
+                  :color="categorySwitchColor"
                   @change="toggle(item.key, $event)"
                 />
               </template>
@@ -64,10 +64,10 @@
               icon="notify-announcement"
               :clickable="false"
               :show-arrow="false"
-              :disabled="!settings.enabled"
+              :disabled="categoriesLocked"
             >
               <template #action>
-                <switch :checked="settings.announcement" :disabled="!settings.enabled" color="#D7192D" @change="toggle('announcement', $event)" />
+                <switch :checked="settings.announcement" :disabled="categoriesLocked" :color="categorySwitchColor" @change="toggle('announcement', $event)" />
               </template>
             </AppListItem>
           </AppListGroup>
@@ -105,6 +105,9 @@ const systemPermission = ref(false)
 nativeApp.value = true
 // #endif
 const loaded = ref(false)
+const switchesLocked = computed(() => !loaded.value || saving.value)
+const categoriesLocked = computed(() => switchesLocked.value || !settings.enabled)
+const categorySwitchColor = computed(() => categoriesLocked.value ? '#C7C9CE' : '#D7192D')
 
 const businessItems = computed(() => [
   { key: 'order', label: t('account.notifications.order'), description: t('account.notifications.orderHint'), icon: 'notify-order' },
@@ -153,7 +156,7 @@ async function toggle(key, event) {
   gap: 14px;
   padding: 18px;
   border-radius: var(--radius-feature, 18px);
-  background: linear-gradient(145deg, rgba(255,255,255,.82), rgba(255,244,246,.68));
+  background: var(--glass-card-background, #fff);
   box-shadow: var(--glass-card-shadow, 0 10px 28px rgba(55,65,80,.07));
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
@@ -166,8 +169,7 @@ async function toggle(key, event) {
   flex: 0 0 48px;
   place-items: center;
   border-radius: var(--radius-card, 14px);
-  color: #D7192D;
-  background: rgba(215,25,45,.1);
+  background: var(--bg-color, #f2f3f5);
 }
 
 .hero-copy { min-width: 0; }
@@ -180,11 +182,11 @@ async function toggle(key, event) {
   gap: 7px;
   padding: 12px 14px;
   border-radius: var(--radius-card, 14px);
-  color: #7A6470;
-  background: rgba(255,248,249,.7);
+  color: var(--text-secondary, #62666f);
+  background: var(--surface-subtle, #f7f8fa);
   font-size: var(--type-caption-size, 12px);
   line-height: 18px;
 }
 
-.notification-note :deep(svg) { flex: 0 0 auto; margin-top: 1px; color: #D7192D; }
+.notification-note :deep(svg) { flex: 0 0 auto; margin-top: 1px; }
 </style>

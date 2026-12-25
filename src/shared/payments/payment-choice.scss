@@ -1,3 +1,5 @@
+@use '@/shared/styles/disabledButton.scss' as *;
+
 // 选择渠道、资金来源及直接付款共用行高和文字层级，不让平台覆盖禁用配色。
 @mixin payment-row {
   display: flex;
@@ -52,7 +54,5 @@
 }
 
 @mixin payment-inactive {
-  background: var(--color-brand-soft, #fff1f2);
-  color: #974250;
-  opacity: 1;
+  @include app-disabled-button;
 }

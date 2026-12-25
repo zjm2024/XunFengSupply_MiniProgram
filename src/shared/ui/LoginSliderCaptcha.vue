@@ -231,6 +231,7 @@ function resetSlider() {
 </script>
 
 <style lang="scss" scoped>
+@use '@/shared/styles/disabledButton.scss' as *;
 .slider-captcha { width: 100%; }
 
 .puzzle-stage {
@@ -286,7 +287,7 @@ function resetSlider() {
   border-radius: $radius-full;
 }
 
-.refresh-button.refresh-disabled { opacity: .5; }
+.refresh-button.refresh-disabled { @include app-disabled-button; }
 
 .slider-track {
   position: relative;

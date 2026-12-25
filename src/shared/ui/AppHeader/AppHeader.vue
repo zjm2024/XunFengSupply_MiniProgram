@@ -403,6 +403,7 @@ onUnmounted(() => {
 </script>
 
 <style lang="scss" scoped>
+@use '@/shared/styles/disabledButton.scss' as *;
 .app-header {
   position: relative;
   z-index: 100;
@@ -665,19 +666,16 @@ onUnmounted(() => {
   font-weight: var(--font-weight-semibold, 600);
 }
 
-.header-action, .header-action[disabled], .header-action:active { background: transparent !important; box-shadow: none; }
+.header-action, .header-action:active { background: transparent !important; box-shadow: none; }
 .header-action::after { border: 0; }
 
-.header-action[disabled] {
-  color: var(--color-text-disabled, #B8BBC2);
-}
+.header-action[disabled] { @include app-disabled-button; }
 
 .app-header.theme-light .icon-btn {
   color: var(--app-header-foreground, #fff);
   background: var(--app-header-button-background, rgba(255, 255, 255, .1));
 }
 .app-header.theme-light .header-action { color: var(--app-header-foreground, #fff); }
-.app-header.theme-light .header-action[disabled] { color: var(--color-text-disabled, #B8BBC2); }
 
 // ==================== 响应式适配 ====================
 

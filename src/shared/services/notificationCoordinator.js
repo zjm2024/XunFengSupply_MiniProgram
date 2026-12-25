@@ -8,7 +8,7 @@ export function createNotificationCoordinator({ getSession, fetchSummary, applyS
     if (next !== key) { generation++; key=next; inflight=null; binding=null; bindingFlight=null; lastBound=0; last=0; summary=null; revision++; appliedRevision=-1; reset() }
     return Boolean(key && ready)
   }
-  function refresh(force = false) {
+  function refresh(force = false, read = fetchSummary) {
     if (!synchronize()) return Promise.resolve(null)
     if (inflight) return inflight
     if (!force && summary && appliedRevision === revision && now()-last < 1500) return Promise.resolve(summary)
@@ -17,7 +17,9 @@ export function createNotificationCoordinator({ getSession, fetchSummary, applyS
       let result
       do {
         const own = revision
-        result = await fetchSummary()
+        result = await read()
+        // 在途期间的新推送需要最新摘要，不能循环消费同一份聚合回执。
+        read = fetchSummary
         if (epoch !== generation || key !== sessionKey()) return null
         if (own !== revision) continue
         summary = result; appliedRevision = own
@@ -56,10 +58,10 @@ export function createNotificationCoordinator({ getSession, fetchSummary, applyS
     lastOpened=identity;lastOpenedAt=now()
     try { await navigate(target.messageId) } catch(error) { lastOpened='';throw error }
   }
-  async function resume() {
+  async function resume(read) {
     ready = true
     synchronize()
-    const summary = refresh().catch(() => {})
+    const summary = refresh(false, read).catch(() => {})
     await register().catch(() => {})
     await openPending()
     await summary

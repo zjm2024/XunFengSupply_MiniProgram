@@ -28,7 +28,11 @@ export async function getMessageList(params = {}) {
 export async function getMessageDetail(messageId) { return normalizeMessage(await call('GetMessageDetail', { MessageId: String(messageId) })) }
 export function getUnreadCount() { return call('GetUnreadCount') }
 export async function getUnreadSummary() {
-  const result = await call('GetUnreadSummary')
+  return normalizeUnreadSummary(await call('GetUnreadSummary'))
+}
+
+/** 两个入口均保留服务端已读边界的字符串精度。 */
+export function normalizeUnreadSummary(result) {
   return { total: Number(pick(result, 'total', 'Total', 0)), byType: pick(result, 'byType', 'ByType', {}), maxMessageId: String(pick(result, 'maxMessageId', 'MaxMessageId', '0')) }
 }
 export function markAsRead(params) { return invalidateAfterWrite(call('MarkRead', { MessageId: String(typeof params === 'object' ? params.messageId ?? params.MessageId : params) })) }

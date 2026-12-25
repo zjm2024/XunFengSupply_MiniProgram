@@ -26,7 +26,7 @@
     </template>
     <template #footer><FixedActionBar><AppButton block @tap="editTitle()">{{ t('account.invoice.addTitle') }}</AppButton></FixedActionBar></template>
     <template #overlay>
-      <ConfirmPopup v-model="showEditor" :title="t(draft.invoiceTitleId ? 'account.invoice.editTitle' : 'account.invoice.addTitle')"
+      <ConfirmPopup presentation="action-sheet" v-model="showEditor" :title="t(draft.invoiceTitleId ? 'account.invoice.editTitle' : 'account.invoice.addTitle')"
         :confirm-text="t('common.save')" :confirm-disabled="saving" :dismiss-disabled="saving" :close-on-overlay="false" @confirm="saveTitle">
         <view class="title-form">
           <text class="field-label">{{ t('account.invoice.companyTitle') }}</text>

@@ -112,11 +112,12 @@ function handleBlur(event) {
 </script>
 
 <style lang="scss" scoped>
+@use '@/shared/styles/disabledButton.scss' as *;
 .quantity-stepper {
   display: flex;
   align-items: center;
 
-  &.is-disabled { opacity: .45; }
+  &.is-disabled .stepper-value { opacity: .45; }
   &.size-sm {
     .stepper-button { width: 32px; height: 32px; border-radius: var(--radius-small, 8px); }
     .stepper-symbol { font-size: var(--type-card-title-size, 16px); }
@@ -151,9 +152,8 @@ function handleBlur(event) {
 
   &::after { border: 0; }
   &.stepper-pressed, &:active:not(:disabled) { background: var(--bg-pressed, #eceef2); }
-  &:disabled {
-    color: var(--text-placeholder, #969aa3);
-    opacity: .35;
+  &[disabled] {
+    @include app-disabled-button;
     pointer-events: none;
   }
 }
