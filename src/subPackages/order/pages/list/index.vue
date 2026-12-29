@@ -12,6 +12,10 @@
           @search="applySearch"
           @clear-search="clearSearch"
         />
+        <view v-if="!userStore.isMainAccount && userStore.hasPermission('ORDER_VIEW_ALL')" class="scope-switch">
+          <button v-for="scope in scopes" :key="scope.key" :class="{ selected: ownOnly === scope.own }"
+            :disabled="loading" @tap="switchScope(scope.own)">{{ t('order.list.' + scope.key) }}</button>
+        </view>
         <view class="filter-panel">
           <view class="page-width-container filter-frame"><view class="order-filter-content">
             <StatusTabBar :items="displayTabs" :model-value="currentTab" max-width="100%" :item-width="72" @change="switchStatus" />
@@ -180,6 +184,13 @@ const allTabs = Object.freeze([
 /** 筛选入口按当前语言取词，查询协议与实际订单状态投影各自保留原职责。 */
 const displayTabs = computed(() => allTabs.map(tab => ({ ...tab, label: t(tab.labelKey) })))
 const currentTab = ref(null)
+const ownOnly = ref(false)
+const scopes = [{ own: false, key: 'wholeStore' }, { own: true, key: 'myOrders' }]
+function switchScope(own) {
+  if (ownOnly.value === own || loading.value) return
+  ownOnly.value = own
+  resetAndLoad()
+}
 const selectedTab = computed(() => allTabs.find(tab => tab.value === currentTab.value) || allTabs[0])
 const currentStatus = computed(() => selectedTab.value.orderStatus)
 const currentErpReviewStatus = computed(() => selectedTab.value.erpReviewStatus)
@@ -310,6 +321,7 @@ async function readOrderListSnapshot(context) {
   const lastPage = refreshWindow
     ? Math.max(1, Math.ceil(orderList.value.length / page.pageSize)) : firstPage
   const query = {
+    ...(ownOnly.value ? { ownOnly: true } : {}),
     orderStatus: currentStatus.value,
     erpReviewStatus: currentErpReviewStatus.value,
     excludePendingErpReview: currentExcludePendingErpReview.value,
@@ -375,9 +387,9 @@ function formatMoney(value) {
 /** 订单列表只展示服务端允许的动作，并把本地再来一单置于首屏。 */
 function getOrderActions(order) {
   // 点击卡片已进入同一详情，列表不重复提供仅跳详情的物流动作。
-  const actions = getOrderActionButtons(order?.allowedActions, userStore.hasPermission('ORDER_CREATE'), afterSaleEnabled.value)
+  const actions = getOrderActionButtons(order?.allowedActions, code => userStore.hasPermission(code), afterSaleEnabled.value)
     .filter(action => action.key !== 'viewLogistics')
-  if (userStore.hasPermission('ORDER_CREATE') && order?.salesScene !== 1 && Number(order?.itemCount || 0) > 0) {
+  if (userStore.canOrder && order?.salesScene !== 1 && Number(order?.itemCount || 0) > 0) {
     actions.push({
       key: 'reorder',
       label: reorderingOrderId.value === order.orderId ? t('order.list.reordering') : t('order.list.reorder'),
@@ -460,6 +472,9 @@ async function handleAction(key, order) {
 </script>
 
 <style lang="scss" scoped>
+.scope-switch { display: flex; gap: 8px; padding: 8px 16px; }
+.scope-switch button { margin: 0; padding: 0 14px; border-radius: 16px; font-size: 13px; line-height: 32px; color: #545862; background: #f1f3f5; }
+.scope-switch .selected { background: #ffebed; color: #b01725; font-weight: 600; }
 .order-status { display: flex; flex: 0 0 auto; justify-content: flex-end; }
 .order-header { background: var(--surface-page, #F4F5F8); }
 .order-page { width: 100%; max-width: var(--content-max-width, 1120px); margin: 0 auto; padding-bottom: env(safe-area-inset-bottom); }

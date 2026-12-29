@@ -172,6 +172,8 @@ export function request(config) {
 
   // 合并请求头
   const token = anonymous ? '' : getToken()
+  // 付款户换绑可能保留全部业务码，旧请求不能覆盖新的授权视图。
+  const permissionVersion = token ? useUserStore().permissionVersion : null
   const mergeHeader = {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -207,6 +209,11 @@ export function request(config) {
       success(res) {
         const { statusCode, data: responseData } = res
 
+        if (token && (token !== getToken() || permissionVersion !== useUserStore().permissionVersion)) {
+          reject(new AppError(t('common.errors.operation'), ErrorKind.BUSINESS, { errorCode: 'STALE_SESSION_RESPONSE' }))
+          return
+        }
+
         // HTTP 层成功 (2xx)
         if (statusCode >= 200 && statusCode < 300) {
           /** @type {{ code: number, message?: string, data?: any, traceId?: string }} */
@@ -229,7 +236,10 @@ export function request(config) {
           if (result.code === 403) {
             const error = AppError.fromBusinessResponse(result)
             if (['ACCOUNT_FROZEN', 'DEALER_FROZEN'].includes(error.errorCode)) void failAuthorization(error)
-            else reject(error)
+            else {
+              if (token && getToken() === token && data?.method !== 'GetBootstrapContext') uni.$emit?.('dealer:refresh-rights')
+              reject(error)
+            }
             return
           }
 
@@ -248,7 +258,10 @@ export function request(config) {
         if (statusCode === 403) {
           const error = AppError.fromHttpStatus(statusCode, responseData)
           if (['ACCOUNT_FROZEN', 'DEALER_FROZEN'].includes(error.errorCode)) void failAuthorization(error)
-          else reject(error)
+          else {
+              if (token && getToken() === token && data?.method !== 'GetBootstrapContext') uni.$emit?.('dealer:refresh-rights')
+              reject(error)
+            }
           return
         }
 

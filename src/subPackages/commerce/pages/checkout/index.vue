@@ -375,12 +375,15 @@ const payableAmount = computed(() => number(
   previewData.value?.payableAmount,
   goodsAmount.value - discountAmount.value + freightAmount.value,
 ))
-const stockAvailable = computed(() => previewData.value?.stockAvailable !== false)
+const singleWarehouseUnavailable = computed(() => previewData.value?.singleWarehouseUnavailable === true)
+const stockAvailable = computed(() => !singleWarehouseUnavailable.value && previewData.value?.stockAvailable !== false)
 const insufficientSkus = computed(() => previewData.value?.insufficientSkus || [])
-const stockWarningText = computed(() => insufficientSkus.value.length
-  ? t('commerce.checkout.insufficientSkus', { skus: insufficientSkus.value.join('、') })
-  : t('commerce.checkout.stockFallback'),
-)
+const stockWarningText = computed(() => {
+  if (singleWarehouseUnavailable.value) return t('commerce.checkout.singleWarehouseUnavailable')
+  return insufficientSkus.value.length
+    ? t('commerce.checkout.insufficientSkus', { skus: insufficientSkus.value.join('、') })
+    : t('commerce.checkout.stockFallback')
+})
 const giftStockAvailable = computed(() => previewData.value?.giftStockAvailable !== false)
 const insufficientGiftSkus = computed(() => previewData.value?.insufficientGiftSkus || [])
 const requiresGiftOmissionConfirmation = computed(() => (
@@ -398,6 +401,7 @@ const submitDisabledReason = computed(() => {
   if (!userStore.canOrder) return t('commerce.checkout.accountBlocked')
   if (!hasAddress.value) return t('commerce.checkout.addressRequired')
   if (deliveryType.value === DELIVERY_TYPE.DELIVERY && !expressCompanyCode.value) return carrierError.value || t('commerce.checkout.carrierRequired')
+  if (singleWarehouseUnavailable.value) return t('commerce.checkout.adjustCart')
   if (!stockAvailable.value) return t('commerce.checkout.stockBlocked')
   if (!agreed.value) return t('commerce.checkout.agreementRequired')
   if (previewError.value) return t('commerce.checkout.quoteRetry')
@@ -574,6 +578,7 @@ function normalizePreview(raw = {}) {
     freightAmount: number(valueOf(raw, 'freightAmount', 'FreightAmount')),
     payableAmount: number(valueOf(raw, 'payableAmount', 'PayableAmount')),
     quoteFingerprint: valueOf(raw, 'quoteFingerprint', 'QuoteFingerprint', null),
+    singleWarehouseUnavailable: valueOf(raw, 'singleWarehouseUnavailable', 'SingleWarehouseUnavailable', false) === true,
     stockAvailable: valueOf(raw, 'stockAvailable', 'StockAvailable', true) !== false,
     insufficientSkus: valueOf(raw, 'insufficientSkus', 'InsufficientSkus', []) || [],
     giftStockAvailable: valueOf(raw, 'giftStockAvailable', 'GiftStockAvailable', true) !== false,
@@ -748,7 +753,7 @@ function orderCapacity(account, context) {
   if (account.isDefault && account.accountId !== context.currentAccount?.accountId) return null
 
   const balance = Math.round(account.availableBalance * 100)
-  const credit = account.isDefault ? Math.round(context.credit?.availableAmount * 100) : 0
+  const credit = account.isDefault && account.canUseCredit ? Math.round(context.credit?.availableAmount * 100) : 0
   const total = balance + credit
   if (![balance, credit, total].every(value => Number.isSafeInteger(value) && value >= 0)) return null
   return { code: account.fundAccountCode, isDefault: account.isDefault, total }
@@ -799,7 +804,7 @@ async function checkOrderFunding() {
     return (sufficient.find(item => item.isDefault) || sufficient[0]).code
   }
 
-  if (!primary) throw localError('commerce.checkout.fundingShort')
+  if (!primary || !['ONLINE_RECHARGE', 'BANK_RECHARGE'].some(code => userStore.hasPermission(code))) throw localError('commerce.checkout.fundingShort')
   const confirmed = await openAppDialog({
     title: t('commerce.checkout.fundingShort'),
     description: t('commerce.checkout.fundingGap', { amount: formatMoney((due - primary.total) / 100) }),
@@ -826,6 +831,7 @@ async function confirmSubmit() {
   let createdOrders = []
 
   const token = userStore.token
+  const submittedPreview = previewSequence
   try {
     const fundCode = await checkOrderFunding()
     if (fundCode === null || token !== userStore.token) return
@@ -879,6 +885,17 @@ async function confirmSubmit() {
     if (createdOrders.length) {
       uni.showToast({ title: t('commerce.checkout.createdUnpaid'), icon: 'none', duration: 2600 })
       setTimeout(() => navigator.redirectTo(routes.order.list({ status: 20 })), 900)
+      return
+    }
+    const warehouseUnavailable = error?.errorCode === 'ORDER_SINGLE_WAREHOUSE_UNAVAILABLE'
+    if (warehouseUnavailable || error?.errorCode === 'ORDER_PRICE_CHANGED') {
+      // 只更新原主体当前页面的报价，仓库或金额有变都不能自动重提。
+      if (token !== userStore.token || submittedPreview !== previewSequence) return
+      const refreshed = await refreshPreview({ omitGifts: omitUnavailableGifts.value })
+      if (refreshed && token === userStore.token) {
+        const title = warehouseUnavailable ? t('commerce.checkout.warehouseChanged') : t('commerce.checkout.quoteChanged')
+        uni.showToast({ title, icon: 'none' })
+      }
       return
     }
     if (error?.errorCode === 'ORDER_PRODUCT_SCOPE_CHANGED') {

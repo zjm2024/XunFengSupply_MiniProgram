@@ -40,7 +40,7 @@
                     <text class="fee-label">{{ t('expressFee.amount') }}</text>
                     <AmountText class="amount" :text="'¥' + Number(fee.amount).toFixed(2)" />
                   </view>
-                  <view v-if="fee.status === 1 && !fee.cancelPending" class="fee-actions" @tap.stop>
+                  <view v-if="user.hasPermission('EXPRESS_FEE_PAY') && fee.status === 1 && !fee.cancelPending" class="fee-actions" @tap.stop>
                     <ActionRow compact :actions="paymentActions" :more-text="t('expressFee.more')" @select="pay(fee)" />
                   </view>
                 </view>
@@ -190,6 +190,7 @@ function changeStatus(value) {
   return reload()
 }
 function pay(fee) {
+  if (!user.hasPermission('EXPRESS_FEE_PAY')) return
   if (fee.cancelPending || fee.status !== 1 || loading.value) return
   return navigator.navigateTo(routes.account.expressFeePay(fee.id))
 }

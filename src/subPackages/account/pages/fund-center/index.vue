@@ -131,7 +131,7 @@ function displayMoney(amount) {
 }
 
 const quickActions = computed(() => [
-  { label: t('account.fundCenter.topUp'), url: routes.account.recharge() },
+  ...(user.hasPermission('ONLINE_RECHARGE') || user.hasPermission('BANK_RECHARGE') ? [{ label: t('account.fundCenter.topUp'), url: routes.account.recharge() }] : []),
   ...(user.isMainAccount ? [{ label: t('account.fundCenter.withdraw'), url: routes.account.withdrawal({ mode: 'apply' }) }] : []),
 ])
 const linkSections = computed(() => [

@@ -11,7 +11,9 @@
       :divider-color="hasArticle ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'"
     /></template>
     <template #content>
-      <AppContent :no-max-width="true" padding="0"><view class="company-content" :class="{ 'has-article': hasArticle }">
+      <AppContent :no-max-width="true" padding="0"
+        :refresher-enabled="pullEnabled" :refresher-triggered="pullRefreshing"
+        @refresherrefresh="refreshDetail" @refresherrestore="restorePull" @refresherabort="restorePull"><view class="company-content" :class="{ 'has-article': hasArticle }">
           <!-- 公司内容来自官网，失败与空内容分别反馈，不回退旧的写死介绍。 -->
           <AppPageState v-if="loading" state="loading" page-loading />
           <AppPageState v-else-if="loadFailed" state="error"
@@ -27,6 +29,7 @@
 </template>
 
 <script setup>
+import { useDetailRefresh } from '@/shared/composables/useDetailRefresh.js'
 import { computed, ref, watch } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { t, getLocale } from '@/shared/i18n/index.js'
@@ -68,6 +71,11 @@ onLoad(loadCompany)
 onUnload(() => { disposed = true; requestGeneration++ })
 watch(() => getLocale(), () => { if (!disposed) loadCompany() })
 
+
+const { pullEnabled, pullRefreshing, refreshDetail, restorePull } = useDetailRefresh(
+  loadCompany,
+  () => !loading.value && !disposed,
+)
 </script>
 
 <style lang="scss" scoped>

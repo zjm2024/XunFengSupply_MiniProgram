@@ -13,6 +13,11 @@
           <text class="state-title">{{ errorText }}</text>
           <text>{{ t('content.manual.retry') }}</text>
         </view>
+        <!-- #ifdef MP-WEIXIN -->
+        <PdfDocument v-else-if="viewerUrl" :key="viewerUrl" :src="viewerUrl" :title="pageTitle"
+          :language="viewerLanguagePayload()" @source-expired="refreshInheritedSource" />
+        <!-- #endif -->
+        <!-- #ifndef MP-WEIXIN -->
         <web-view
           v-else-if="viewerUrl"
           ref="viewerComponent"
@@ -21,6 +26,7 @@
           @load="handleViewerLoad"
           @message="handleViewerMessage"
         />
+        <!-- #endif -->
       </view>
     </template>
   </AppPageShell>
@@ -33,6 +39,9 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { onLoad, onReady, onUnload } from '@dcloudio/uni-app'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
+// #ifdef MP-WEIXIN
+import PdfDocument from '@/shared/ui/PdfDocument/PdfDocument.vue'
+// #endif
 import { navigator } from '@/app/navigation/navigator.js'
 import { useResponsive } from '@/shared/composables/useResponsive.js'
 import { getManualDetail } from '../../api/manual.js'
@@ -141,15 +150,19 @@ async function loadDetail(refreshSource = false) {
       return
     }
 
+    // #ifdef MP-WEIXIN
+    viewerUrl.value = detail.fileUrl
+    // #endif
+    // #ifndef MP-WEIXIN
     // 只有产品手册启用持久文件缓存；发票/私有凭证仍按原权限及加载路径处理。
     const cacheQuery = !invoiceId.value && manualId.value
       ? '&cache=manual&manualId=' + encodeURIComponent(manualId.value)
         + '&cacheEpoch=' + encodeURIComponent(typeof uni !== 'undefined' ? uni.getStorageSync?.('manual-pdf-cache-epoch') || '' : '') : ''
     viewerUrl.value = '/subPackages/content/static/pdf-viewer/index.html?embedded=1&url=' + encodeURIComponent(detail.fileUrl)
       + '&ui=' + encodeURIComponent(JSON.stringify(viewerLanguagePayload())) + nativeViewerQuery() + cacheQuery
+    // #endif
   } catch (error) {
-    console.error('[ManualPdfPreview] 加载 PDF 地址失败:', error)
-    loadFailure.value = error?.message ? error : { messageKey: 'content.manual.pdfFailed' }
+    if (active) loadFailure.value = { messageKey: 'content.manual.pdfFailed' }
   } finally {
     loading.value = false
     scheduleNativePdfLayout()

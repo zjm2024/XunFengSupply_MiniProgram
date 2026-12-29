@@ -241,7 +241,7 @@ const serviceGroups = computed(() => [
     title: t('account.center.finance'),
     description: t('account.center.financeHint'),
     items: userStore.hasPermission('BALANCE_VIEW') ? [
-      { label: t('account.center.recharge'), help: t('account.center.rechargeHint'), icon: 'wallet', action: goToRecharge },
+  ...(userStore.hasPermission('ONLINE_RECHARGE') || userStore.hasPermission('BANK_RECHARGE') ? [{ label: t('account.center.recharge'), help: t('account.center.rechargeHint'), icon: 'wallet', action: goToRecharge }] : []),
       { label: t('account.center.bill'), help: t('account.center.billHint'), icon: 'receipt', action: goToBill },
       { label: t('account.center.fundFlow'), help: t('account.center.fundFlowHint'), icon: 'history', action: goToFundFlow },
       { label: t('account.center.creditFlow'), help: t('account.center.creditFlowHint'), icon: 'history', action: goToCreditFlow },
@@ -251,7 +251,7 @@ const serviceGroups = computed(() => [
     title: t('account.center.accountServices'),
     description: t('account.center.accountServicesHint'),
     items: [
-      { label: t('account.center.address'), help: t('account.center.addressHint'), icon: 'map-pin', action: goToAddress },
+  ...(userStore.hasPermission('PURCHASE_CATALOG') ? [{ label: t('account.center.address'), help: t('account.center.addressHint'), icon: 'map-pin', action: goToAddress }] : []),
       { label: t('account.center.voucher'), help: t('account.center.voucherHint'), icon: 'voucher', action: goToVoucher },
       ...(userStore.isMainAccount ? [{ label: t('account.center.subAccount'), help: t('account.center.subAccountHint'), icon: 'users', action: goToSubAccount }] : []),
       { label: t('account.center.security'), help: t('account.center.securityHint'), icon: 'shield', action: goToSecurity },

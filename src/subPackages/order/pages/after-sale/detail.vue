@@ -123,6 +123,7 @@ import ActionOverflowMenu from '@/shared/ui/ActionOverflowMenu.vue'
 import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { t, getLocale } from '@/shared/i18n/index.js'
 import '@/subPackages/order/i18n/register.js'
+import { useUserStore } from '@/shared/session/userStore.js'
 import { getAfterSaleDetail, getAfterSaleCarriers, submitReturnLogistics } from '../../api/afterSaleApi.js'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
@@ -145,6 +146,7 @@ let detailLoadPromise = null
 const saving = ref(false)
 const error = ref('')
 const saveError = ref('')
+const userStore = useUserStore()
 const logistics = reactive({ carrierCode: '', trackingNo: '' })
 let logisticsInitialized = false
 const carriers = ref([])
@@ -284,6 +286,7 @@ function chooseCarrier(code) {
 
 /** 待退货时提交承运商编码和运单号，等待服务端状态迁移后刷新列表与详情。 */
 function canAddTracking(item) {
+  if (!userStore.hasPermission(item?.sourceType === 2 ? 'INVENTORY_RETURN' : 'ORDER_RETURN')) return false
   if (!item || item.workflowVersion !== 2 || item.afterSaleType !== 2) return false
   if (item.status === 2) return true
   return item.sourceType === 2 && [5, 6].includes(item.status) && item.erpReviewStatus === 1
@@ -388,4 +391,6 @@ button::after { border: 0; }
 @supports not (gap: 1px) {
   .detail-body > * + * { margin-top: 12px; }
 }
+
+.number-copy[disabled], .text-action[disabled] { padding-left: 8px; padding-right: 8px; border-radius: var(--radius-small, 8px); }
 </style>

@@ -7,7 +7,9 @@
     </template>
 
     <template #content>
-      <AppContent padding="0" :no-max-width="true">
+      <AppContent padding="0" :no-max-width="true"
+        :refresher-enabled="pullEnabled" :refresher-triggered="pullRefreshing"
+        @refresherrefresh="refreshDetail" @refresherrestore="restorePull" @refresherabort="restorePull">
         <app-page-state page-loading
           :state="pageState"
           :title="t('commerce.product.loadFailedTitle')"
@@ -207,6 +209,7 @@
 </template>
 
 <script setup>
+import { useDetailRefresh } from '@/shared/composables/useDetailRefresh.js'
 import { normalizeDetailHtml } from '@/shared/utils/productRichText.js'
 import { t, getLocale } from '@/shared/i18n/index.js'
 import { abundantStockText } from '@/shared/utils/productAvailability.js'
@@ -352,7 +355,7 @@ onUnload(async () => {
 })
 
 /** 按原商品 ID 读取资料及初始 SKU，仅本地化页面错误。 */
-async function loadProduct(silent = false) {
+async function loadProduct(silent = false, fromPull = false) {
   if (detailDisposed) return
   if (productRequest) return productRequest
   if (!routeProductId()) {
@@ -385,7 +388,11 @@ async function loadProduct(silent = false) {
       if (openFromHome) { openFromHome = false; openPurchaseSheet() }
     } catch (error) {
       if (ticket !== productGeneration || detailDisposed) return
-      if (silent && product.value) { console.warn('[ProductDetail] 商品校验失败，保留当前展示'); return }
+      if (silent && product.value) {
+        if (fromPull) uni.showToast({ title: error?.message || t('commerce.product.loadFailed'), icon: 'none' })
+        else console.warn('[ProductDetail] 商品校验失败，保留当前展示')
+        return
+      }
       pageFailure.value = error?.message ? error : localError('commerce.product.loadFailed')
       pageState.value = PageStatus.ERROR
     }
@@ -480,6 +487,11 @@ function localError(messageKey) {
   return new AppError('', ErrorKind.UNKNOWN, { messageKey })
 }
 
+
+const { pullEnabled, pullRefreshing, refreshDetail, restorePull } = useDetailRefresh(
+  () => loadProduct(true, true),
+  () => !!routeProductId() && !submitting.value && !imageViewerVisible.value && !purchaseSheetVisible.value,
+)
 </script>
 
 <style lang="scss" scoped>

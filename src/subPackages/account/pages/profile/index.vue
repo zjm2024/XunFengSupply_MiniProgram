@@ -2,7 +2,9 @@
   <AppPageShell>
     <template #header><AppHeader :title="t('account.titles.profile')" :show-back="true" /></template>
     <template #content>
-      <AppContent width-mode="standard">
+      <AppContent width-mode="standard"
+        :refresher-enabled="pullEnabled" :refresher-triggered="pullRefreshing"
+        @refresherrefresh="refreshDetail" @refresherrestore="restorePull" @refresherabort="restorePull">
         <view class="account-page profile-page">
           <AppPageState v-if="loading && !loaded" state="loading" />
           <view v-else-if="!loaded" class="settings-card feedback"><text>{{ loadError || t('account.profile.loadFailed') }}</text><button class="secondary-button" @tap="loadProfile">{{ t('common.retry') }}</button></view>
@@ -52,6 +54,7 @@
 </template>
 
 <script setup>
+import { useDetailRefresh } from '@/shared/composables/useDetailRefresh.js'
 import AppPageState from '@/shared/ui/AppPageState/AppPageState.vue'
 import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
@@ -159,6 +162,11 @@ async function goToSecurity() {
   if (dirty.value && !await openAppDialog({ title: t('common.tip'), description: t('common.unsavedChanges') })) return
   navigator.navigateTo(routes.account.security())
 }
+
+const { pullEnabled, pullRefreshing, refreshDetail, restorePull } = useDetailRefresh(
+  loadProfile,
+  () => !loading.value && !saving.value && !editVisible.value && !dirty.value,
+)
 </script>
 
 <style scoped lang="scss">

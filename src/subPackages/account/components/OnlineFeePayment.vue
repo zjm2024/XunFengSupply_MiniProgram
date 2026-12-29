@@ -207,8 +207,15 @@ watch(() => JSON.stringify([!!user.token, user.userId, user.dealerId, user.permi
 onShow(resume)
 onHide(suspend)
 onBeforeUnmount(suspend)
+
+/** 下拉只查询已有费用状态，唤起渠道和关闭付款期间不发起新查询。 */
+function refreshStatus() {
+  if (visible && user.token && !busy.value && !requestingPayment.value && !onlineFeedbackVisible.value) return refresh()
+}
+defineExpose({ refreshStatus })
 </script>
 <style scoped lang="scss">
+@use '@/shared/styles/disabledButton.scss' as disabled;
 @import '@/shared/payments/payment-choice.scss';
 
 .online-fee .fee-methods :deep(.app-button) { @include payment-row; }
@@ -286,4 +293,7 @@ onBeforeUnmount(suspend)
 .payment-summary .amount { font-size: var(--type-money-display-size, 28px); font-weight: var(--font-weight-bold, 700); margin: 0 auto 12px; }
 .payment-reference .field-label { margin: 0 0 6px; font-size: var(--type-body-small-size, 12px); }
 .payment-reference .tracking { font-size: var(--type-body-size, 14px); line-height: 22px; font-weight: var(--font-weight-medium, 500); }
+
+.online-fee .fee-methods :deep(.app-button[disabled]) { @include disabled.inset-row; }
+.online-fee .fee-methods :deep(.app-button[disabled] + .app-button[disabled]) { @include disabled.join-rows; }
 </style>

@@ -8,6 +8,16 @@ import { LANGUAGE_KEY } from './sessionKeys.js'
 import { runSessionCleanup, beginSessionRelease } from './sessionCleanup.js'
 
 export const DEALER_PERMISSIONS = Object.freeze({
+  PURCHASE_CATALOG: 'PURCHASE_CATALOG',
+  ORDER_VIEW_ALL: 'ORDER_VIEW_ALL',
+  ORDER_CANCEL: 'ORDER_CANCEL',
+  ORDER_RECEIVE: 'ORDER_RECEIVE',
+  ORDER_RETURN: 'ORDER_RETURN',
+  INVENTORY_RETURN: 'INVENTORY_RETURN',
+  CREDIT_PAY: 'CREDIT_PAY',
+  ONLINE_RECHARGE: 'ONLINE_RECHARGE',
+  BANK_RECHARGE: 'BANK_RECHARGE',
+  EXPRESS_FEE_PAY: 'EXPRESS_FEE_PAY',
   ORDER_VIEW: 'ORDER_VIEW',
   ORDER_CREATE: 'ORDER_CREATE',
   BALANCE_VIEW: 'BALANCE_VIEW',
@@ -68,7 +78,8 @@ export const useUserStore = defineStore('user', {
 
     roleIds: storage.get('roleIds', []),
     permissions: storage.get('permissions', []),
-    isMainAccount: storage.get('isMainAccount', true),
+    isMainAccount: storage.get('isMainAccount', false) === true,
+    permissionVersion: null,
     financeContext: emptyFinanceContext(),
 
   }),
@@ -79,7 +90,8 @@ export const useUserStore = defineStore('user', {
     isSigned: () => true,
     canOrder: state => state.dealerStatus === 1
       && state.accountStatus === 1
-      && (state.isMainAccount || state.permissions.includes(DEALER_PERMISSIONS.ORDER_CREATE)),
+      && (state.isMainAccount || ['ORDER_CREATE', 'PURCHASE_CATALOG', 'ORDER_VIEW', 'BALANCE_VIEW',
+        'COMBINATION_PAY_PARTICIPATE'].every(code => state.permissions.includes(code))),
     displayName: state => state.dealerInfo.storeName
       || state.dealerInfo.contactName
       || state.realName
@@ -120,7 +132,21 @@ export const useUserStore = defineStore('user', {
       }
       const accountId = info.customerId ?? info.adminUserId ?? this.userId
       const accountChanged = String(accountId) !== String(this.userId)
-      if (accountChanged) this.updateFinanceContext()
+      const incomingVersion = info.permissionVersion == null ? null : String(info.permissionVersion)
+      if (accountChanged) {
+        this.permissions = []
+        this.roleIds = []
+        this.isMainAccount = false
+        this.permissionVersion = null
+        this.dealerInfo = emptyDealerInfo()
+        this.username = this.realName = this.nickname = this.avatarUrl = ''
+        this.isAdmin = false
+        this.signStatus = 0
+      }
+      if (accountChanged || (incomingVersion !== null && incomingVersion !== this.permissionVersion)) {
+        this.updateFinanceContext()
+      }
+      if (incomingVersion !== null) this.permissionVersion = incomingVersion
       this.userId = accountId
       // 只有明确的主账号可用自身ID作为主体，子账号等待服务端主体上下文。
       if (info.dealerId !== undefined && info.dealerId !== null && info.dealerId !== '') {
@@ -135,7 +161,7 @@ export const useUserStore = defineStore('user', {
       this.nickname = info.nickname ?? this.nickname
       this.avatarUrl = info.avatarUrl ?? this.avatarUrl
       this.isAdmin = info.isAdmin ?? this.isAdmin
-      this.isMainAccount = info.isMaster ?? this.isMainAccount
+      if (info.isMaster != null) this.isMainAccount = info.isMaster === true
       this.dealerStatus = Number(info.dealerStatus ?? info.status ?? this.dealerStatus)
       this.accountStatus = Number(info.accountStatus ?? info.status ?? this.accountStatus)
       this.isFrozen = this.dealerStatus !== 1 || this.accountStatus !== 1
@@ -197,7 +223,8 @@ export const useUserStore = defineStore('user', {
       this.isAdmin = storage.get('isAdmin', false)
       this.roleIds = storage.get('roleIds', [])
       this.permissions = storage.get('permissions', [])
-      this.isMainAccount = storage.get('isMainAccount', true)
+      this.isMainAccount = storage.get('isMainAccount', false) === true
+      this.permissionVersion = null
       this.dealerStatus = Number(storage.get('dealerStatus', 1))
       this.accountStatus = Number(storage.get('accountStatus', 1))
       this.signStatus = Number(storage.get('signStatus', 0))
@@ -229,9 +256,9 @@ export const useUserStore = defineStore('user', {
 
     setRoleAndPermissions(roleIds, permissions, isMainAccount = this.isMainAccount) {
       this.roleIds = roleIds || []
-      this.permissions = permissions || []
+      this.permissions = Array.isArray(permissions) ? [...permissions] : []
+      this.isMainAccount = isMainAccount === true
       if (!this.hasPermission(DEALER_PERMISSIONS.BALANCE_VIEW)) this.updateFinanceContext()
-      this.isMainAccount = Boolean(isMainAccount)
       storage.set('roleIds', this.roleIds)
       storage.set('permissions', this.permissions)
       storage.set('isMainAccount', this.isMainAccount)

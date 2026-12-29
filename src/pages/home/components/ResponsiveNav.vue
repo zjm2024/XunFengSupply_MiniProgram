@@ -31,6 +31,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { useUserStore } from '@/shared/session/userStore.js'
 import AppIcon from '@/shared/ui/AppIcon/AppIcon.vue'
 import { t } from '@/shared/i18n/index.js'
 
@@ -54,7 +55,9 @@ const sidebarItems = Object.freeze([
   ...tabItems,
 ])
 
+const user = useUserStore()
 const displayItems = computed(() => (props.mode === 'sidebar' ? sidebarItems : tabItems)
+  .filter(item => user.hasPermission('PURCHASE_CATALOG') || ['account','news'].includes(item.key))
   .map(item => ({ ...item, label: t('main.nav.' + item.key) })))
 
 const normalizedCartCount = computed(() => {

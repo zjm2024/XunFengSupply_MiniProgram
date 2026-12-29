@@ -30,7 +30,7 @@
               :show-arrow="false"
             >
               <template #action>
-                <switch :checked="settings.enabled" :disabled="switchesLocked" :color="switchesLocked ? '#C7C9CE' : '#D7192D'" @change="toggle('enabled', $event)" />
+                <switch :key="switchRevision" :checked="settings.enabled" :disabled="switchesLocked" :color="switchesLocked ? '#C7C9CE' : '#D7192D'" @change="toggle('enabled', $event)" />
               </template>
             </AppListItem>
           </AppListGroup>
@@ -48,26 +48,12 @@
             >
               <template #action>
                 <switch
+                  :key="switchRevision"
                   :checked="settings[item.key]"
                   :disabled="categoriesLocked"
                   :color="categorySwitchColor"
                   @change="toggle(item.key, $event)"
                 />
-              </template>
-            </AppListItem>
-          </AppListGroup>
-
-          <AppListGroup :title="t('account.notifications.platform')" :description="t('account.notifications.platformHint')">
-            <AppListItem arrow-icon="profile-chevron-right"
-              :label="t('account.notifications.announcement')"
-              :description="t('account.notifications.announcementHint')"
-              icon="notify-announcement"
-              :clickable="false"
-              :show-arrow="false"
-              :disabled="categoriesLocked"
-            >
-              <template #action>
-                <switch :checked="settings.announcement" :disabled="categoriesLocked" :color="categorySwitchColor" @change="toggle('announcement', $event)" />
               </template>
             </AppListItem>
           </AppListGroup>
@@ -83,10 +69,10 @@
 </template>
 
 <script setup>
+import { computed, reactive, ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { t } from '@/shared/i18n/index.js'
 import '@/subPackages/account/i18n/register.js'
-import { onShow } from '@dcloudio/uni-app'
-import { computed, reactive, ref } from 'vue'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppContent from '@/shared/ui/AppContent/AppContent.vue'
 import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
@@ -98,6 +84,7 @@ import { getNotificationSettings, loadNotificationSettings, persistNotificationS
 
 const settings = reactive(getNotificationSettings())
 const saving = ref(false)
+const switchRevision = ref(0)
 const loadingSettings = ref(false)
 const nativeApp = ref(false)
 const systemPermission = ref(false)
@@ -111,9 +98,7 @@ const categorySwitchColor = computed(() => categoriesLocked.value ? '#C7C9CE' : 
 
 const businessItems = computed(() => [
   { key: 'order', label: t('account.notifications.order'), description: t('account.notifications.orderHint'), icon: 'notify-order' },
-  { key: 'audit', label: t('account.notifications.audit'), description: t('account.notifications.auditHint'), icon: 'notify-approval' },
   { key: 'bill', label: t('account.notifications.bill'), description: t('account.notifications.billHint'), icon: 'notify-credit' },
-  { key: 'afterSale', label: t('account.notifications.afterSale'), description: t('account.notifications.afterSaleHint'), icon: 'notify-after-sales' },
 ])
 
 onShow(() => { systemPermission.value = getSystemNotificationPermission(); return loadSettings() })
@@ -132,10 +117,15 @@ function openSystemSettings() {
 }
 
 async function toggle(key, event) {
-  if (saving.value || !loaded.value) return
+  if (switchesLocked.value) return
+  if (key !== 'enabled' && (categoriesLocked.value || !businessItems.value.some((item) => item.key === key))) return
   saving.value = true
   try { Object.assign(settings, await persistNotificationSettings({ ...settings, [key]: Boolean(event?.detail?.value) })) }
-  catch { uni.showToast({ title: t('account.notifications.saveFailed'), icon: 'none' }) }
+  catch {
+    // 保存失败时偏好值未变化，重建开关才能清除控件自身的临时选中状态。
+    switchRevision.value++
+    uni.showToast({ title: t('account.notifications.saveFailed'), icon: 'none' })
+  }
   finally { saving.value = false }
 }
 </script>

@@ -286,6 +286,7 @@ function formatMoney(value) {
 </script>
 
 <style lang="scss" scoped>
+@use '@/shared/styles/disabledButton.scss' as disabled;
 @import '../finance-flow.scss';
 
 .flow-page { min-width: 0; }
@@ -380,5 +381,17 @@ function formatMoney(value) {
   .flow-trigger { padding: 18px 0; column-gap: 12px; }
   .flow-subline { font-size: var(--type-body-small-size, 13px); }
   .flow-details { padding: 16px; }
+}
+
+// 流水卡片没有上下内边距。灰底上下各留 6px，保持原内容高度和金额列。
+.flow-trigger[disabled] {
+  @include disabled.inset-row;
+  margin-top: 6px;
+  margin-bottom: 6px;
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+@media (min-width: 700px) {
+  .flow-trigger[disabled] { padding-top: 12px; padding-bottom: 12px; }
 }
 </style>

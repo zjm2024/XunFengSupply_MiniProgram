@@ -340,6 +340,9 @@ function confirmSelection() {
 
   &[disabled] {
     @include app-disabled-button;
+    padding: 0 8px;
+    border-radius: var(--radius-small, 8px);
+    box-sizing: border-box;
   }
 }
 

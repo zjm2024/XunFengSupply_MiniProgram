@@ -347,7 +347,8 @@ const orderShortcuts = computed(() => [
 const functionEntries = computed(() => [
   ...(userStore.hasPermission('BALANCE_VIEW') ? [{ key: 'fund-center', label: t('main.accountPanel.fundCenter'), icon: 'profile-finance-center', action: goToFundCenter }] : []),
   ...(userStore.hasPermission('INVENTORY_VIEW') ? [{ key: 'inventory', label: t('main.accountPanel.inventoryManagement'), icon: 'profile-inventory', tone: 'primary', action: goToInventory }] : []),
-  { key: 'address', label: t('main.accountPanel.address'), icon: 'profile-address', action: goToAddress },
+  ...(userStore.hasPermission('INVENTORY_VIEW') && !userStore.hasPermission('ORDER_VIEW') ? [{ key: 'after-sales', label: t('main.accountPanel.afterSales'), icon: 'profile-after-sales', action: goToAfterSales }] : []),
+  ...(userStore.hasPermission('PURCHASE_CATALOG') ? [{ key: 'address', label: t('main.accountPanel.address'), icon: 'profile-address', action: goToAddress }] : []),
   ...(userStore.isMainAccount ? [{ key: 'sub-account', label: t('main.accountPanel.sub'), icon: 'profile-sub-account', action: goToSubAccount }] : []),
   ...serviceEntries.value,
 ])

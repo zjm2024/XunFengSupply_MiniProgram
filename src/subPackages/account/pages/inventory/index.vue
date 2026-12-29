@@ -72,7 +72,7 @@ import { getDealerInventoryProducts, getDealerInventoryList } from '../../api/in
 import { waitForRefreshAnimation } from '@/shared/utils/refreshAnimation.js'
 
 const userStore = useUserStore()
-const canApplyAfterSale = computed(() => inventoryAfterSaleEnabled.value && userStore.hasPermission('INVENTORY_VIEW') && userStore.hasPermission('ORDER_CREATE'))
+const canApplyAfterSale = computed(() => inventoryAfterSaleEnabled.value && userStore.hasPermission('INVENTORY_VIEW') && userStore.hasPermission('INVENTORY_RETURN'))
 const owner = () => String(userStore.dealerId || '') + ':' + String(userStore.userId || '')
 let draft = useInventoryReturnDraft(owner())
 const tabs = computed(() => [{ key:'all',label:t('account.inventory.all') },{ key:'available',label:t('account.inventory.availableSku') },{ key:'low',label:t('account.inventory.low') },{ key:'out',label:t('account.inventory.outSku') }])

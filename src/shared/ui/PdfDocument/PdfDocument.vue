@@ -8,32 +8,46 @@
     <!-- #endif -->
     <!-- #ifdef MP-WEIXIN -->
     <view class="pdf-document-mini">
-      <text>{{ error || language.messages.preparing }}</text>
+      <text v-if="error || opening">{{ error ? language.messages.previewFailed : language.messages.preparing }}</text>
       <AppButton :loading="opening" :disabled="opening" @tap="openMiniDocument">{{ title }}</AppButton>
     </view>
     <!-- #endif -->
   </view>
 </template>
 <script setup>
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import AppButton from '@/shared/ui/AppButton/AppButton.vue'
 const props = defineProps({ src: { type: String, required: true }, title: { type: String, default: 'PDF' }, language: { type: Object, required: true } })
+const emit = defineEmits(['source-expired'])
+// #ifndef MP-WEIXIN
 const readerUrl = computed(() => './subPackages/content/static/pdf-viewer/index.html?embedded=1&document=1&url=' + encodeURIComponent(props.src) + '&ui=' + encodeURIComponent(JSON.stringify(props.language)))
 const nativeConfig = computed(() => ({ reader: readerUrl.value, title: props.title }))
-const opening = ref(false), error = ref('')
+// #endif
+const opening = ref(false)
+const error = ref(false)
+let disposed = false
+onBeforeUnmount(() => { disposed = true })
 // 小程序没有内嵌DOM，文件由官方文档阅读组件展示，不进行页面路由跳转。
 async function openMiniDocument() {
   // #ifdef MP-WEIXIN
-  if (opening.value) return
-  opening.value = true; error.value = ''
+  if (opening.value || disposed) return
+  const url = props.src
+  opening.value = true
+  error.value = false
   let filePath = ''
   try {
-    const file = await new Promise((resolve,reject) => uni.downloadFile({ url: props.src, success: resolve, fail: reject }))
+    const file = await new Promise((resolve, reject) => uni.downloadFile({ url, success: resolve, fail: reject }))
     filePath = file.tempFilePath || ''
-    if (file.statusCode !== 200 || !filePath) throw new Error(props.language.messages.previewFailed)
-    await new Promise((resolve,reject) => uni.openDocument({ filePath, fileType: 'pdf', showMenu: false, success: resolve, fail: reject }))
-  } catch (cause) { error.value = props.language.messages.previewFailed }
-  finally {
+    if (disposed || props.src !== url) return
+    if (file.statusCode !== 200 || !filePath) {
+      error.value = true
+      if ([401, 403, 410].includes(file.statusCode)) emit('source-expired')
+      return
+    }
+    await new Promise((resolve, reject) => uni.openDocument({ filePath, fileType: 'pdf', showMenu: false, success: resolve, fail: reject }))
+  } catch {
+    if (!disposed && props.src === url) error.value = true
+  } finally {
     opening.value = false
     if (filePath) uni.getFileSystemManager().unlink({ filePath, fail: () => {} })
   }

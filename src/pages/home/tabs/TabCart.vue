@@ -8,9 +8,9 @@
         <view class="summary-card"><text class="summary-label">{{ t('main.cart.productTypes') }}</text><text class="summary-value">{{ cartStore.summary.productCount }}</text><text class="summary-hint">{{ t('main.cart.typesUnit') }}</text></view>
         <view class="summary-card"><text class="summary-label">{{ t('main.cart.quantity') }}</text><text class="summary-value">{{ cartStore.summary.totalQuantity }}</text><text class="summary-hint">{{ t('main.cart.quantityUnit') }}</text></view>
       </view>
-      
+
       <view class="cart-action" @click="openCart"><view><text class="action-title">{{ t('main.cart.open') }}</text><text class="action-subtitle">{{ t('main.cart.openHint') }}</text></view><view class="action-arrow"><AppIcon name="arrow-right" :size="20" /></view></view>
-      
+
       <view class="cart-preview">
         <view class="section-heading"><view><text class="section-title">{{ t('main.cart.selected') }}</text><text class="section-subtitle">{{ t('common.search.sortDefault') }}</text></view><text class="item-count">{{ t('main.cart.total', { count: cartStore.cartBadgeCount }) }}</text></view>
         <view class="cart-list">
@@ -22,7 +22,7 @@
         </view>
       </view>
 
-     
+
     </view>
 
     <view v-else class="empty-cart">

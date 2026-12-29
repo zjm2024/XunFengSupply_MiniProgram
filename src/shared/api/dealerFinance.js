@@ -21,6 +21,7 @@ function normalizeAccount(item = {}) {
     promoPrincipalFrozen: Number(item.promoPrincipalFrozen),
     cashFrozen: Number(item.cashFrozen),
     giftFrozen: Number(item.giftFrozen),
+    canUseCredit: item.canUseCredit === true,
     availableBalance: Number(item.availableBalance ?? 0),
     canParticipateCombinationPay: Boolean(
       item.canParticipateCombinationPay
@@ -67,6 +68,7 @@ export async function createAppRecharge(params = {}) {
     Amount: Number(params.amount || 0),
     ClientRequestId: params.clientRequestId,
     OrderTopUp: params.orderTopUp,
+    ...(params.orderTopUp ? { PurchaseOrderId: params.purchaseOrderId || null, PurchaseBatchId: params.purchaseBatchId || null } : {}),
     ConfirmedBonus: params.confirmedBonus,
     FundAccountCode: params.fundAccountCode || null,
   })

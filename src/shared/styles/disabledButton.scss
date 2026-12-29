@@ -6,3 +6,33 @@
   box-shadow: none !important;
   opacity: 1 !important;
 }
+
+// 卡片内的通栏禁用行。借用两侧留白，保持文字和金额原来的宽度与对齐。
+@mixin inset-row($inset: 8px) {
+  box-sizing: border-box;
+  position: relative;
+  overflow: visible;
+  width: calc(100% + #{2 * $inset});
+  margin: 0 (-$inset);
+  padding-left: $inset;
+  padding-right: $inset;
+  border-radius: $inset;
+}
+
+// 连续禁用的行共用圆角，覆盖两行间原有的 1px 分隔边，不占用内容区。
+@mixin join-rows($inset: 8px) {
+  &::before {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    left: 0;
+    right: 0;
+    top: -($inset + 1px);
+    height: 2 * $inset + 1px;
+    background-color: inherit;
+    background-image: linear-gradient(var(--border-color, #eceef1), var(--border-color, #eceef1));
+    background-position: center;
+    background-size: calc(100% - #{2 * $inset}) 1px;
+    background-repeat: no-repeat;
+  }
+}

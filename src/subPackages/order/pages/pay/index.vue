@@ -242,6 +242,7 @@ const methodsError = ref('')
 let methodsGeneration = 0
 
 async function loadOrderPaymentMethods() {
+  if (!userStore.hasPermission('ONLINE_RECHARGE')) { onlineMethods.value = []; methodsLoading.value = false; return }
   const request = ++methodsGeneration, token = userStore.token
   methodsLoading.value = true
   methodsError.value = ''
@@ -262,6 +263,7 @@ const paymentExpired = ref(false)
 const confirmationPending = ref(false)
 const finance = ref({ credit: {}, accounts: [] })
 function canUseDefaultQrAccount(context) {
+  if (!userStore.hasPermission('ONLINE_RECHARGE')) return false
   const account = context.currentAccount
   return context.dealerId > 0 && account?.accountCustomerId === context.dealerId && account.accountId && account.accountStatus === 1 && account.financeStatus === 1
     && account.fundAccountCode && account.canParticipateCombinationPay
@@ -352,11 +354,13 @@ async function openOrderQr() {
         const original = onlineMethods.value.find(item => item.code === intent.channel)
         if (original && saved?.clientRequestId === intent.clientRequestId) await ensurePaymentAvailable(original, t('order.pay.onlineUnavailable'))
         if (userStore.token !== token || checkoutDisposed || !checkoutVisible) throw localError('qrContextChanged')
-        return createAppRecharge({ ...intent, orderTopUp: true, confirmedBonus: 0 })
+        return createAppRecharge({ ...intent, orderTopUp: true, confirmedBonus: 0,
+          purchaseOrderId: orderId.value, purchaseBatchId: checkoutBatchId.value })
       }, readStatus: getRechargeStatus,
       executeAction: (action, intent) => executePaymentAction(action, {
         invalidMessage: t('order.pay.failed'), unavailableMessage: t('order.pay.onlineUnavailable'),
-        expectedType: intent.action, isCurrent: () => userStore.token === token && !checkoutDisposed,
+        expectedType: intent.action, expectedChannel: intent.channel,
+        isCurrent: () => userStore.token === token && checkoutVisible && !checkoutDisposed,
       }),
       formatError: error => error,
       isCurrent: () => userStore.token === token,
@@ -458,7 +462,8 @@ const canRetryCheckout = computed(() => !batchConfirming.value && !batchPaid.val
 const allocationTotal = computed(() => selectedAccountIds.value.reduce(
   (sum, id) => sum + Number(allocationAmounts.value[id] || 0), 0,
 ))
-const availableCreditAmount = computed(() => Math.max(0, Number(finance.value.credit?.availableAmount || 0)))
+const availableCreditAmount = computed(() => finance.value.currentAccount?.canUseCredit
+  ? Math.max(0, Number(finance.value.credit?.availableAmount || 0)) : 0)
 /** 按分计算可用普通本金、活动本金、赠送和实际授信缺口。 */
 function paymentParts(account, amount) {
   const cents = value => Math.round(value * 100)
@@ -498,7 +503,7 @@ const paymentRows = computed(() => {
 })
 
 const paymentModeOptions = computed(() => [
-  { value: PAYMENT_MODE.CASH, label: t('order.pay.cash'), description: t(!canUseDefaultQrAccount(finance.value) ? 'order.pay.qrAccountUnavailable' : methodsLoading.value ? 'common.loading' : cashPaymentAvailable.value ? 'order.pay.cashDescription' : 'order.pay.onlineUnavailable'), icon: 'pay-cash', disabled: !cashPaymentAvailable.value },
+  ...(userStore.hasPermission('ONLINE_RECHARGE') ? [{ value: PAYMENT_MODE.CASH, label: t('order.pay.cash'), description: t(!canUseDefaultQrAccount(finance.value) ? 'order.pay.qrAccountUnavailable' : methodsLoading.value ? 'common.loading' : cashPaymentAvailable.value ? 'order.pay.cashDescription' : 'order.pay.onlineUnavailable'), icon: 'pay-cash', disabled: !cashPaymentAvailable.value }] : []),
   { value: PAYMENT_MODE.COMBINATION, label: t('order.pay.balance'), description: '', icon: 'pay-combine', disabled: availableAccounts.value.length === 0 },
 ])
 const cashPaymentMethods = computed(() => onlineMethods.value.map(method => ({ ...method, label: method.name, icon: method.icon || 'pay-cash' })))
@@ -524,10 +529,10 @@ onLoad(async (options) => {
     return
   }
 
-  // 从订单详情获取实际金额
+  // 旧链接只有订单号，查明归属后才能选择付款入口。
   if (orderId.value) {
     await loadOrderInfo()
-    if (orderPayable.value) await loadFinanceContext()
+    if (!checkoutBatchId.value && orderPayable.value) await loadFinanceContext()
   }
 })
 
@@ -628,10 +633,24 @@ function syncPaymentCountdown(order) {
   }
 }
 
+let readingOrder = false
+
+/** 旧入口也以服务端批次为准，不能用成员订单的金额和可付标记放行。 */
 async function loadOrderInfo() {
+  if (readingOrder || checkoutBatchId.value) return
+  readingOrder = true
+  orderPayable.value = false
+  const token = userStore.token
   try {
     const res = await getOrderDetail(orderId.value)
-    if (checkoutDisposed || paidResult) return
+    if (checkoutDisposed || paidResult || token !== userStore.token) return
+    if (res.checkoutBatchId) {
+      checkoutBatchId.value = res.checkoutBatchId
+      orderId.value = null
+      startCheckoutConfirmation()
+      await Promise.all([loadCheckoutInfo(), loadFinanceContext()])
+      return
+    }
     if (Number(res.paymentStatus) === PAYMENT_STATUS.CONFIRMED) { handlePaid({ orderId: orderId.value }); return }
     orderNo.value = res.orderNo || ''
     payAmount.value = Number(res.payableAmount || 0)
@@ -648,8 +667,10 @@ async function loadOrderInfo() {
     orderPayable.value = true
     syncPaymentCountdown(res)
   } catch (e) {
-    console.error('加载订单信息失败:', e)
+    if (checkoutDisposed || token !== userStore.token) return
     uni.showToast({ title: e.message || t('order.pay.loadOrderFailed'), icon: 'none' })
+  } finally {
+    readingOrder = false
   }
 }
 
@@ -728,13 +749,14 @@ function loadCheckoutInfo(background = false) {
 /** 单次读取只接受当前页面尚未确认付款的服务端快照。 */
 async function readCheckoutInfo(background) {
   const version = checkoutConfirmationVersion
+  const token = userStore.token
   clearTimeout(checkoutRefreshTimer)
   loadingBatch.value = true
   orderPayable.value = false
   let retryRead = false
   try {
     const result = await getCheckoutPayment(checkoutBatchId.value)
-    if (checkoutDisposed || paidResult || checkoutConfirmationTimedOut.value || version !== checkoutConfirmationVersion) return
+    if (checkoutDisposed || paidResult || token !== userStore.token || checkoutConfirmationTimedOut.value || version !== checkoutConfirmationVersion) return
     hasCheckoutSnapshot.value = true
     checkoutOrders.value = (result.orders ?? []).map(order => ({
       orderId: order.orderId,
@@ -754,7 +776,7 @@ async function readCheckoutInfo(background) {
     if (batchPaid.value) { handlePaid(result); return }
     if (payMode.value === PAYMENT_MODE.COMBINATION) autoAllocate()
   } catch (error) {
-    if (checkoutDisposed || checkoutConfirmationTimedOut.value || version !== checkoutConfirmationVersion) return
+    if (checkoutDisposed || token !== userStore.token || checkoutConfirmationTimedOut.value || version !== checkoutConfirmationVersion) return
     retryRead = true
     if (!background) uni.showToast({ title: error?.message || t('order.pay.loadOrderFailed'), icon: 'none' })
   } finally {

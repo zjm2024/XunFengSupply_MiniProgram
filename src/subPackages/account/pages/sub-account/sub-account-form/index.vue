@@ -24,9 +24,10 @@
                 v-model="formData.password"
                 class="form-input"
                 type="password"
-                  :placeholder="t('account.subAccountForm.passwordRequired')"
-                  password
-                  :disabled="isReadOnly"
+                :placeholder="t('account.subAccountForm.passwordRule')"
+                maxlength="64"
+                password
+                :disabled="isReadOnly"
               />
             </view>
 
@@ -55,12 +56,12 @@
               <text class="form-label">{{ t('account.subAccountForm.status') }}</text>
               <view class="status-toggle">
                 <text :class="['toggle-text', { active: formData.status === 'active' }]">
-                  {{ formData.status === 'active' ? '已启用' : '已停用' }}
+                  {{ label(formData.status === 'active' ? 'enabled' : 'paused') }}
                 </text>
                 <switch
                   :checked="formData.status === 'active'"
                   color="#D7192D"
-                  :disabled="isReadOnly"
+                  :disabled="isReadOnly || platformFrozen || !policy?.enabled"
                   @change="onStatusSwitchChange"
                 />
               </view>
@@ -68,28 +69,31 @@
 
             <view class="form-group">
               <text class="form-label">{{ t('account.subAccountForm.permissions') }}</text>
-              <checkbox-group class="permission-list" @change="onPermissionsChange">
-                <label
-                  v-for="item in permissionOptions"
-                  :key="item.code"
-                  class="permission-item"
-                  :class="{ disabled: isReadOnly || (isEdit && formData.status !== 'active') }"
-                >
-                  <checkbox
-                    :value="item.code"
-                    :checked="formData.permissions.includes(item.code)"
-                    :disabled="isReadOnly || (isEdit && formData.status !== 'active')"
-                    color="#D7192D"
-                  />
-                  <view>
-                    <text class="permission-name">{{ item.name }}</text>
-                    <text class="permission-description">{{ item.description }}</text>
-                  </view>
-                </label>
-              </checkbox-group>
-              <text v-if="isReadOnly || (isEdit && formData.status !== 'active')" class="frozen-tip">
-                {{ isReadOnly ? t('account.subAccountForm.mainFrozen') : t('account.subAccountForm.accountFrozen') }}
-              </text>
+              <text v-if="platformFrozen || !policy?.enabled" class="frozen-tip">{{ label(platformFrozen ? 'frozen' : 'closed') }}</text>
+              <view v-for="group in groups" :key="group.key" class="grant-block">
+                <text class="form-label">{{ label(group.key) }} · {{ selectedCount(group) }}/{{ group.items.length }}</text>
+                <checkbox-group :key="group.key + revision" class="permission-list" @change="onPermissionsChange($event, group)">
+                  <label v-for="item in group.items" :key="item.code" class="permission-item"
+                    :class="{ disabled: blocked(item.code) }">
+                    <checkbox :value="item.code" :checked="formData.permissions.includes(item.code)"
+                      :disabled="blocked(item.code)" color="#D7192D" />
+                    <view>
+                      <text class="permission-name">{{ label(item.name) }}</text>
+                      <text class="permission-description">{{ label(item.name + 'Hint') }}</text>
+                    </view>
+                  </label>
+                </checkbox-group>
+                <view v-if="group.key === 'finance' && hasPay" class="grant-block">
+                  <text class="form-label">{{ label('funds') }}</text>
+                  <checkbox-group :key="'funds' + revision" class="permission-list" @change="changeAccounts">
+                    <label v-for="account in policy.accounts" :key="account.id" class="permission-item">
+                      <checkbox :value="account.id" :checked="funds.includes(account.id)" color="#D7192D"
+                        :disabled="isReadOnly || (!mayAdd && !funds.includes(account.id))" />
+                      <text class="permission-name">{{ account.name }} {{ account.isDefault ? label('defaultFund') : '' }}</text>
+                    </label>
+                  </checkbox-group>
+                </view>
+              </view>
             </view>
           </view>
 
@@ -114,13 +118,21 @@ import { onLoad } from '@dcloudio/uni-app'
 import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppContent from '@/shared/ui/AppContent/AppContent.vue'
-import { createSubAccount, updateSubAccount, toggleSubAccountStatus } from '../../../api/subAccount.js'
+import { createSubAccount, updateSubAccount, readStaff, getStaffPolicy } from '../../../api/subAccount.js'
+import { staffGroups, staffLabels, missingGrants, dependentGrants, availableSeats, handoverText } from '@/shared/session/subAccountRights.js'
+import { openAppDialog } from '@/shared/composables/useAppDialog.js'
 import { useUserStore } from '@/shared/session/userStore.js'
 import { navigator } from '@/app/navigation/navigator.js'
 const submitting = ref(false)
 const formError = ref('')
 const userStore = useUserStore()
-const isReadOnly = computed(() => userStore.isFrozen)
+const ready = ref(false)
+const policy = ref(null)
+const platformFrozen = ref(false)
+const funds = ref([])
+const revision = ref(0)
+const confirming = ref(false)
+const isReadOnly = computed(() => !ready.value || userStore.isFrozen || submitting.value || confirming.value)
 
 // 判断是否为编辑模式
 const isEdit = ref(false)
@@ -137,48 +149,88 @@ const formData = reactive({
   permissions: [],
 })
 
-const permissionOptions = computed(() => [
-  { code: 'ORDER_VIEW', name: t('account.permissions.viewOrders'), description: t('account.permissions.viewOrdersHint') },
-  { code: 'ORDER_CREATE', name: t('account.permissions.createOrders'), description: t('account.permissions.createOrdersHint') },
-  { code: 'BALANCE_VIEW', name: t('account.permissions.viewBalance'), description: t('account.permissions.viewBalanceHint') },
-  { code: 'INVENTORY_VIEW', name: t('account.permissions.viewInventory'), description: t('account.permissions.viewInventoryHint') },
-  { code: 'COMBINATION_PAY_PARTICIPATE', name: t('account.permissions.combinedPayment'), description: t('account.permissions.combinedPaymentHint') },
-  { code: 'PUBLIC_STOCK_SHARE', name: t('account.permissions.publicStockShare'), description: t('account.permissions.publicStockShareHint') },
-  { code: 'RETAIL_SHARE_CREATE', name: t('account.permissions.retailShareCreate'), description: t('account.permissions.retailShareCreateHint') },
-  { code: 'RETAIL_SHARE_VIEW', name: t('account.permissions.retailShareView'), description: t('account.permissions.retailShareViewHint') },
-  { code: 'RETAIL_SHARE_REVOKE', name: t('account.permissions.retailShareRevoke'), description: t('account.permissions.retailShareRevokeHint') },
-])
+const groups = Object.entries(staffGroups).map(([key, codes]) => ({
+  key, items: Object.entries(codes).map(([code, name]) => ({ code, name })),
+}))
+const label = key => t('account.permissions.' + key)
+const selectedCount = group => group.items.filter(item => formData.permissions.includes(item.code)).length
+const describe = codes => codes.map(code => label(staffLabels[code])).join('、')
+const hasPay = computed(() => formData.permissions.includes('COMBINATION_PAY_PARTICIPATE'))
+const mayAdd = computed(() => policy.value?.enabled && !platformFrozen.value && formData.status === 'active')
+const defaultId = computed(() => policy.value?.accounts.find(a => a.isDefault)?.id)
+const blocked = code => isReadOnly.value || (!mayAdd.value && !formData.permissions.includes(code))
+let initial
 
-let initialStatus = 'active'
-
-onLoad((params = {}) => {
-  // 检查是否有传入的编辑数据
-  if (params.accountId) {
-    isEdit.value = true
-    editingAccountId.value = String(params.accountId)
-    editingVersion.value = /^\d{1,10}$/.test(String(params.version ?? '')) ? String(params.version) : null
-    editingShareVersion.value = /^[a-f0-9]{64}$/.test(String(params.shareVersion ?? '')) ? String(params.shareVersion) : null
-    formData.username = params.username || ''
-    formData.realName = params.realName || ''
-    formData.mobile = params.mobile || ''
-    formData.status = params.status || 'active'
-    initialStatus = formData.status
-    const rawPermissions = params.permissions || '[]'
-    try {
-      formData.permissions = JSON.parse(rawPermissions)
-    } catch (error) {
-      try { formData.permissions = JSON.parse(decodeURIComponent(rawPermissions)) }
-      catch (_) { formData.permissions = [] }
+onLoad(async (params = {}) => {
+  isEdit.value = !!params.accountId
+  try {
+    policy.value = await getStaffPolicy()
+    if (!Number.isInteger(policy.value.maxCount) || !Number.isInteger(policy.value.used)) throw new Error(label('stale'))
+    if (isEdit.value) {
+      initial = await readStaff(params.accountId)
+      if (!initial?.complete || initial.version == null || !initial.shareVersion
+        || initial.permissions.some(code => !Object.prototype.hasOwnProperty.call(staffLabels, code))) throw new Error(label('stale'))
+      editingAccountId.value = initial.id
+      editingVersion.value = initial.version
+      editingShareVersion.value = initial.shareVersion
+      platformFrozen.value = initial.platformFrozen
+      Object.assign(formData, { username: initial.username, realName: initial.realName, mobile: initial.phone,
+        status: initial.status, permissions: initial.permissions.filter(code => Object.prototype.hasOwnProperty.call(staffLabels, code)) })
+      funds.value = initial.fundAccountIds.filter(id => policy.value.accounts.some(a => a.id === id))
+      if (formData.permissions.includes('CREDIT_PAY') && initial.creditAccountId !== defaultId.value) {
+        formData.permissions = formData.permissions.filter(code => code !== 'CREDIT_PAY')
+        formError.value = label('stale')
+      }
+    } else if (!availableSeats(policy.value)) {
+      throw new Error(label(policy.value.enabled ? 'full' : 'closed'))
     }
-    formData.permissions = formData.permissions.filter(code => permissionOptions.value.some(option => option.code === code))
+    ready.value = true
+  } catch (err) {
+    formError.value = err.message || label('stale')
   }
 })
 
-/** 由复选组统一同步状态，点击勾选框与整行采用同一事件来源。 */
-function onPermissionsChange(event) {
-  if (isReadOnly.value || submitting.value || (isEdit.value && formData.status !== 'active')) return
-  const selected = new Set(event.detail.value || [])
-  formData.permissions = permissionOptions.value.filter(item => selected.has(item.code)).map(item => item.code)
+async function confirmImpact(description) {
+  confirming.value = true
+  try {
+    return await openAppDialog({ title: t('account.subAccountForm.permissions'), description,
+      confirmText: t('common.confirm'), cancelText: t('common.cancel') })
+  } finally {
+    confirming.value = false
+  }
+}
+
+async function onPermissionsChange(event, group) {
+  if (isReadOnly.value) return
+  const checked = event.detail.value || []
+  const old = formData.permissions
+  const code = group.items.find(item => checked.includes(item.code) !== old.includes(item.code))?.code
+  revision.value++
+  if (!code || blocked(code)) return
+  formError.value = ''
+  if (!old.includes(code)) {
+    const missing = missingGrants([code]).filter(parent => !old.includes(parent))
+    if (missing.length) formError.value = label('need') + ' ' + describe(missing)
+    else if (code === 'CREDIT_PAY' && !funds.value.includes(defaultId.value)) formError.value = label('selectDefault')
+    else formData.permissions = [...old, code]
+  } else {
+    const affected = dependentGrants(old, code)
+    if (affected.length && !await confirmImpact(label('remove') + ' ' + describe(affected))) return
+    formData.permissions = old.filter(key => key !== code && !affected.includes(key))
+    if (!hasPay.value) funds.value = []
+  }
+  if (formError.value) uni.showToast({ title: formError.value, icon: 'none' })
+}
+
+async function changeAccounts(event) {
+  if (isReadOnly.value) return
+  const selected = event.detail.value || []
+  revision.value++
+  if (!selected.includes(defaultId.value) && formData.permissions.includes('CREDIT_PAY')) {
+    if (!await confirmImpact(label('remove') + ' ' + label('Credit'))) return
+    formData.permissions = formData.permissions.filter(code => code !== 'CREDIT_PAY')
+  }
+  funds.value = selected
   formError.value = ''
 }
 
@@ -209,40 +261,47 @@ async function submitForm() {
     return
   }
 
-  if (!isEdit.value && !formData.password.trim()) {
-    formError.value = t('account.subAccountForm.passwordRequired')
+  if (!isEdit.value && (formData.username.trim().length < 3 || formData.username.trim().length > 50)) {
+    formError.value = t('account.subAccountForm.usernameRule')
+    return
+  }
+  if (!isEdit.value && (formData.password.length < 8 || formData.password.length > 64
+    || !/[A-Za-z]/.test(formData.password) || !/[0-9]/.test(formData.password))) {
+    formError.value = t('account.subAccountForm.passwordRule')
     return
   }
 
-  if (formData.permissions.includes('COMBINATION_PAY_PARTICIPATE') && !formData.permissions.includes('BALANCE_VIEW')) {
-    formError.value = t('account.permissions.balanceViewRequired')
-    return
-  }
-
-  if (formData.permissions.some(code => ['RETAIL_SHARE_CREATE', 'RETAIL_SHARE_REVOKE'].includes(code)) && !formData.permissions.includes('RETAIL_SHARE_VIEW')) {
-    formError.value = t('account.permissions.shareViewRequired')
-    return
-  }
+  const missing = missingGrants(formData.permissions)
+  if (missing.length) formError.value = label('need') + ' ' + describe(missing)
+  if (hasPay.value && !funds.value.length) formError.value = label('funds')
+  const creditAccountId = formData.permissions.includes('CREDIT_PAY') ? defaultId.value : null
+  if (creditAccountId && !funds.value.includes(creditAccountId)) formError.value = label('selectDefault')
+  if (formError.value) return
+  const confirmClear = !!initial?.permissions.length && !formData.permissions.length
+  const warnings = []
+  const original = initial?.permissions || []
+  const added = formData.permissions.filter(code => !original.includes(code))
+  const removed = original.filter(code => !formData.permissions.includes(code))
+  if (added.length) warnings.push(label('addReview') + ' ' + describe(added))
+  if (removed.length) warnings.push(label('revokeReview') + ' ' + describe(removed))
+  if (hasPay.value) warnings.push(label('funds') + ' ' + policy.value.accounts.filter(row => funds.value.includes(row.id)).map(row => row.name).join('、'))
+  if (initial?.status === 'inactive' && formData.status === 'active') warnings.push(label('restoreReview') + ' ' + (describe(formData.permissions) || label('none')))
+  if (confirmClear) warnings.push(label('clear'))
+  if (initial?.status === 'active' && formData.status !== 'active') warnings.push(label('pause'), handoverText(t, initial))
+  if (warnings.length && !await confirmImpact(warnings.join('\n'))) return
 
   submitting.value = true
   try {
     if (isEdit.value) {
-      if (formData.status !== initialStatus) {
-        await toggleSubAccountStatus({
-          subAccountId: editingAccountId.value,
-          active: formData.status === 'active',
-        })
-      }
-      if (formData.status === 'active') {
         await updateSubAccount({
           subAccountId: editingAccountId.value,
           expectedVersion: editingVersion.value,
           expectedShareVersion: editingShareVersion.value,
           realName: formData.realName.trim() || null,
           mobile: formData.mobile.trim() || null,
-          permissions: formData.permissions,
+          permissions: formData.permissions, active: formData.status === 'active',
+          confirmClear, fundAccountIds: funds.value, creditAccountId,
         })
-      }
       uni.showToast({ title: t('account.subAccountForm.saved'), icon: 'success' })
     } else {
       // 创建模式
@@ -251,15 +310,15 @@ async function submitForm() {
         password: formData.password,
         realName: formData.realName.trim() || null,
         mobile: formData.mobile.trim() || null,
-        permissions: formData.permissions,
+        permissions: formData.permissions, fundAccountIds: funds.value, creditAccountId,
       })
       uni.showToast({ title: t('account.subAccountForm.created'), icon: 'success' })
     }
+    ready.value = false
     setTimeout(() => {
       navigator.back()
     }, 1000)
   } catch (err) {
-    console.error('[SubAccountForm] 提交失败:', err)
     formError.value = err.message || t('account.subAccountForm.failed')
   } finally {
     submitting.value = false
@@ -323,6 +382,7 @@ async function submitForm() {
   height: 44px;
 }
 
+.grant-block { margin-top: 16px; }
 .permission-list {
   display: grid;
   gap: 10px;
@@ -339,7 +399,7 @@ async function submitForm() {
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 
-  &.disabled { opacity: 0.55; }
+  &.disabled { background: #f5f6f8; color: #616570; }
 }
 
 .permission-name,

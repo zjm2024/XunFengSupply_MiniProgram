@@ -44,6 +44,11 @@ function normalizeSubAccount(item = {}) {
     customerId,
     username,
     name: realName,
+    realName: item.realName ?? item.RealName ?? '',
+    complete: Array.isArray(item.permissions ?? item.Permissions)
+      && Array.isArray(item.fundAccountIds ?? item.FundAccountIds)
+      && typeof (item.platformFrozen ?? item.PlatformFrozen) === 'boolean'
+      && [0, 1].includes(Number(rawStatus)),
     role: realName ? `${realName}（${username}）` : username,
     phone: item.mobile ?? item.Mobile ?? '',
     email: item.email ?? item.Email ?? '',
@@ -51,6 +56,17 @@ function normalizeSubAccount(item = {}) {
     createdAt: /^\d{4}-\d{2}-\d{2}$/.test(createdAt) && createdAt > '0001-01-01' ? createdAt : '',
     permissions: item.permissions ?? item.Permissions ?? [],
     version: item.version ?? item.Version ?? null,
+    platformFrozen: (item.platformFrozen ?? item.PlatformFrozen) === true,
+    paused: (item.paused ?? item.Paused) === true,
+    handover: {
+      orders: item.pendingOrders ?? item.PendingOrders,
+      returns: item.openReturns ?? item.OpenReturns,
+      recharges: item.pendingRecharges ?? item.PendingRecharges,
+      fees: item.pendingFees ?? item.PendingFees,
+      links: item.openLinks ?? item.OpenLinks,
+    },
+    fundAccountIds: (item.fundAccountIds ?? item.FundAccountIds ?? []).map(String),
+    creditAccountId: item.creditAccountId ?? item.CreditAccountId ?? null,
     shareVersion: item.shareVersion ?? item.ShareVersion ?? null,
   }
 }
@@ -70,6 +86,8 @@ export function createSubAccount(params = {}) {
     Password: params.password ?? params.Password ?? '',
     RealName: params.realName ?? params.RealName ?? null,
     Mobile: params.mobile ?? params.Mobile ?? null,
+    FundAccountIds: params.fundAccountIds ?? [],
+    CreditAccountId: params.creditAccountId ?? null,
     Permissions: params.permissions ?? params.Permissions ?? [],
   })
 }
@@ -82,6 +100,12 @@ export function updateSubAccount(params = {}) {
     ExpectedShareVersion: params.expectedShareVersion ?? null,
     RealName: params.realName ?? null,
     Mobile: params.mobile ?? null,
+    ...(typeof params.active === 'boolean' ? {
+      Active: params.active,
+      ConfirmClear: !!params.confirmClear,
+      FundAccountIds: params.fundAccountIds ?? [],
+      CreditAccountId: params.creditAccountId ?? null,
+    } : {}),
     Permissions: params.permissions || [],
   })
 }
@@ -129,6 +153,8 @@ export function toggleSubAccountStatus(params = {}) {
   return dispatch('MallDealer', 'Mini.SubAccountController', 'ToggleStatus', {
     SubAccountId: params.subAccountId ?? params.SubAccountId ?? params.id ?? 0,
     Status: targetStatus,
+    ExpectedVersion: params.expectedVersion,
+    Archive: !!params.archive,
   })
 }
 
@@ -150,4 +176,28 @@ export function disableSubAccount(accountId) {
  */
 export function enableSubAccount(accountId) {
   return toggleSubAccountStatus({ subAccountId: accountId, active: true })
+}
+
+/** 名额与可授权资金户均由当前登录主账号确定。 */
+export async function getStaffPolicy() {
+  const data = await dispatch('MallDealer', 'Mini.SubAccountController', 'Policy', {})
+  return {
+    enabled: (data.enabled ?? data.Enabled) === true,
+    maxCount: Number(data.maxCount ?? data.MaxCount),
+    used: Number(data.used ?? data.Used),
+    accounts: (data.accounts ?? data.Accounts ?? []).map(row => ({
+      id: String(row.id ?? row.Id),
+      name: row.name ?? row.Name,
+      isDefault: (row.isDefault ?? row.IsDefault) === true,
+    })),
+  }
+}
+
+/** 编辑页不信任导航携带的权限，兼容已有超额名单分页。 */
+export async function readStaff(id) {
+  for (let pageNum = 1; ; pageNum++) {
+    const page = await getSubAccountList({ pageNum, pageSize: 20 })
+    const record = page.items.find(item => String(item.id) === String(id))
+    if (record || !page.items.length || pageNum * 20 >= page.totalCount) return record
+  }
 }

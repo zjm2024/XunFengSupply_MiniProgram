@@ -25,6 +25,8 @@
     "afterSale": "申请售后"
   },
   "list": {
+    "wholeStore": "全店订单",
+    "myOrders": "本人订单",
     "filters": {
       "pendingPayment": "待付款",
       "pendingConfirmation": "待确认",
@@ -77,6 +79,8 @@
       "completed": "订单已完成",
       "cancelled": "订单已取消"
     },
+    "awaitingShipment": "待发货",
+    "awaitingShipmentDescription": "订单已确认，等待仓库发货。",
     "statusUnavailable": "状态暂不可用",
     "statusUnavailableDescription": "状态信息暂不可用，请稍后刷新或联系客服。",
     "logisticsFallback": "物流运输中",
@@ -181,7 +185,7 @@
     "availableBalance": "可用 ¥{amount}",
     "cash": "在线支付",
     "onlineUnavailable": "暂无可用在线支付方式",
-    "cashDescription": "充值到账后自动支付",
+    "cashDescription": "充值到账后，请确认订单付款",
     "credit": "授信支付",
     "balance": "账户余额支付",
     "parts": "赠送 ¥{gift} · 活动本金 ¥{promo} · 普通本金 ¥{cash} · 新增欠款 ¥{debt}",

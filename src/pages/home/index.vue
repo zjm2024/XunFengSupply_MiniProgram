@@ -56,14 +56,14 @@
             @settings="goToSettings"
           />
           <view class="tab-stage" :class="{ 'tab-stage--home': activeTab === 'home' }">
-            <TabHome
+            <TabHome v-if="catalog"
               v-show="activeTab === 'home'"
               :active="activeTab === 'home'"
               @select-tab="selectTab"
             />
-            <TabCategory v-show="activeTab === 'category'" :active="activeTab === 'category'" />
+            <TabCategory v-if="catalog" v-show="activeTab === 'category'" :active="activeTab === 'category'" />
             <TabNews v-show="activeTab === 'news'" :active="activeTab === 'news'" />
-            <TabCart v-show="activeTab === 'cart'" :active="activeTab === 'cart'" />
+            <TabCart v-if="catalog" v-show="activeTab === 'cart'" :active="activeTab === 'cart'" />
             <TabAccount ref="accountTab" v-show="activeTab === 'account'" :active="activeTab === 'account'" />
           </view>
         </scroll-view>
@@ -82,11 +82,12 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, nextTick } from 'vue'
+import { computed, onMounted, onUnmounted, ref, nextTick, watch } from 'vue'
 import { onShow, onResize } from '@dcloudio/uni-app'
 import { navigator } from '@/app/navigation/navigator.js'
 import { routes } from '@/app/config/routes.js'
 import { notificationSessionReady } from '@/shared/services/notificationLifecycle.js'
+import { useUserStore } from '@/shared/session/userStore.js'
 import { useMessageStore } from '@/shared/model/messageStore.js'
 import { useCart } from '@/shared/composables/useCart.js'
 import AppStatusBarSpacer from '@/shared/ui/AppStatusBarSpacer/AppStatusBarSpacer.vue'
@@ -102,7 +103,12 @@ import TabAccount from './tabs/TabAccount.vue'
 const messageStore = useMessageStore()
 const { cartStore, loadCart, loadBadge } = useCart({ autoSchedule: false })
 
-const activeTab = ref('home')
+const user = useUserStore()
+const catalog = computed(() => user.hasPermission('PURCHASE_CATALOG'))
+const activeTab = ref(catalog.value ? 'home' : 'account')
+watch(catalog, allowed => {
+  if (!allowed && activeTab.value !== 'news') activeTab.value = 'account'
+})
 const accountTab = ref(null)
 const isLargeScreen = ref(false)
 const hasUnread = computed(() => messageStore.hasUnread)
@@ -146,6 +152,7 @@ function recordTabScroll(event) {
 
 /** 共享容器同步当前值后驱动目标值，代际阻止快速切换的旧恢复覆盖新Tab。 */
 async function selectTab(tabKey) {
+  if (!catalog.value && !['account','news'].includes(tabKey)) return
   if (!(tabKey in tabScrollPositions) || tabKey === activeTab.value) return
   const generation = ++scrollGeneration
   restoringScroll = true
@@ -181,6 +188,7 @@ onMounted(() => {
 /** 消息与角标仍由原协调器判断是否到期，个人中心可提供同一批次的取数入口。 */
 function refreshNavigation(readers) {
   notificationSessionReady(readers?.messages)
+  if (!catalog.value) return
   const cartRefresh = activeTab.value === 'cart'
     ? loadCart({ silent: true })
     : loadBadge({ read: readers?.badge })

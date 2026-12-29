@@ -100,9 +100,11 @@ export function canAccess(toUrl, userSnapshot = null) {
   }
 
   // 8. 子账号页面权限。冻结账号在白名单页面仅保留查询能力，不依赖原权限。
-  if (!user.isFrozen && meta.requiredPermission && !user.isMainAccount) {
+  if (!user.isFrozen && (meta.requiredPermission || meta.anyPermission) && !user.isMainAccount) {
     const permissions = Array.isArray(user.permissions) ? user.permissions : []
-    if (!permissions.includes(meta.requiredPermission)) {
+    const required = meta.anyPermission || [meta.requiredPermission]
+    if (!required.some(code => permissions.includes(code))
+      || (meta.requiredPermission && !required.includes(meta.requiredPermission) && !permissions.includes(meta.requiredPermission))) {
       return {
         allowed: false,
         path,

@@ -207,6 +207,7 @@ export const ROUTE_META = Object.freeze({
   [ANNOUNCEMENTS]: { title: '平台公告', requireAuth: true, requireSign: false, allowFrozen: false, owner: null },
   [ANNOUNCEMENT_DETAIL]: { title: '公告详情', requireAuth: true, requireSign: false, allowFrozen: false, owner: null },
   [PRODUCT_LIST]: {
+    requiredPermission: 'PURCHASE_CATALOG',
     title: '商品列表',
     requireAuth: true,
     requireSign: false,
@@ -214,6 +215,7 @@ export const ROUTE_META = Object.freeze({
     owner: null,
   },
   [PRODUCT_DETAIL]: {
+    requiredPermission: 'PURCHASE_CATALOG',
     title: '商品详情',
     requireAuth: true,
     requireSign: false,
@@ -221,6 +223,7 @@ export const ROUTE_META = Object.freeze({
     owner: null,
   },
   [PRODUCT_VARIANTS]: {
+    requiredPermission: 'PURCHASE_CATALOG',
     title: '批量采购',
     requireAuth: true,
     requireSign: true,
@@ -228,6 +231,7 @@ export const ROUTE_META = Object.freeze({
     owner: null,
   },
   [CART]: {
+    requiredPermission: 'PURCHASE_CATALOG',
     title: '购物车',
     requireAuth: true,
     requireSign: true,
@@ -261,7 +265,7 @@ export const ROUTE_META = Object.freeze({
     requireAuth: true,
     requireSign: true,
     allowFrozen: false,
-    requiredPermission: 'ORDER_VIEW',
+    requiredPermission: 'ORDER_VIEW', anyPermission: ['ORDER_VIEW', 'RETAIL_SHARE_VIEW'],
     owner: null,
   },
   [PAY_PAGE]: {
@@ -269,7 +273,7 @@ export const ROUTE_META = Object.freeze({
     requireAuth: true,
     requireSign: true,
     allowFrozen: false,
-    requiredPermission: 'ORDER_CREATE',
+    requiredPermission: 'COMBINATION_PAY_PARTICIPATE',
     owner: null,
   },
   [FULFILLMENT_SPLIT]: {
@@ -281,6 +285,7 @@ export const ROUTE_META = Object.freeze({
     owner: null,
   },
   [APPLY_AFTER_SALE]: {
+    requiredPermission: 'ORDER_RETURN',
     title: '申请售后',
     requireAuth: true,
     requireSign: true,
@@ -292,10 +297,11 @@ export const ROUTE_META = Object.freeze({
     requireAuth: true,
     requireSign: true,
     allowFrozen: false,
-    requiredPermission: 'INVENTORY_VIEW',
+    requiredPermission: 'INVENTORY_RETURN',
     owner: null,
   },
   [AFTER_SALE_LIST]: {
+    anyPermission: ['ORDER_VIEW', 'INVENTORY_VIEW'],
     title: '售后记录',
     requireAuth: true,
     requireSign: true,
@@ -303,6 +309,7 @@ export const ROUTE_META = Object.freeze({
     owner: null,
   },
   [AFTER_SALE_DETAIL]: {
+    anyPermission: ['ORDER_VIEW', 'INVENTORY_VIEW'],
     title: '售后详情',
     requireAuth: true,
     requireSign: true,
@@ -314,7 +321,7 @@ export const ROUTE_META = Object.freeze({
     requireAuth: true,
     requireSign: true,
     allowFrozen: false,
-    requiredPermission: 'ORDER_VIEW',
+    requiredPermission: 'ORDER_CANCEL',
     owner: null,
   },
 
@@ -334,6 +341,7 @@ export const ROUTE_META = Object.freeze({
     owner: null,
   },
   [ADDRESS]: {
+    requiredPermission: 'PURCHASE_CATALOG',
     title: '地址管理',
     requireAuth: true,
     requireSign: true,
@@ -341,6 +349,7 @@ export const ROUTE_META = Object.freeze({
     owner: null,
   },
   [ADDRESS_FORM]: {
+    requiredPermission: 'PURCHASE_CATALOG',
     title: '新增/编辑收货地址',
     requireAuth: true,
     requireSign: true,
@@ -367,7 +376,7 @@ export const ROUTE_META = Object.freeze({
     requireAuth: true,
     requireSign: true,
     allowFrozen: false,
-    requiredPermission: 'BALANCE_VIEW',
+    requiredPermission: 'BALANCE_VIEW', anyPermission: ['ONLINE_RECHARGE', 'BANK_RECHARGE'],
     owner: null,
   },
   [RECHARGE_RECORDS]: {
@@ -387,7 +396,7 @@ export const ROUTE_META = Object.freeze({
     owner: null,
   },
   [EXPRESS_FEES]: { title: '快递费用', requireAuth: true, requireSign: true, requiredPermission: 'BALANCE_VIEW', allowFrozen: false, owner: null },
-  [EXPRESS_FEE_PAY]: { title: '快递费用支付', requireAuth: true, requireSign: true, requiredPermission: 'BALANCE_VIEW', allowFrozen: false, owner: null },
+  [EXPRESS_FEE_PAY]: { title: '快递费用支付', requireAuth: true, requireSign: true, requiredPermission: 'EXPRESS_FEE_PAY', allowFrozen: false, owner: null },
   [BILL_LIST]: {
     title: '账单列表',
     requireAuth: true,

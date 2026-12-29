@@ -25,6 +25,8 @@
     "afterSale": "Request after-sales service"
   },
   "list": {
+    "wholeStore": "All store orders",
+    "myOrders": "My orders",
     "filters": {
       "pendingPayment": "To pay",
       "pendingConfirmation": "To confirm",
@@ -77,6 +79,8 @@
       "completed": "Order completed",
       "cancelled": "Order cancelled"
     },
+    "awaitingShipment": "Awaiting shipment",
+    "awaitingShipmentDescription": "Your order is confirmed and awaiting shipment.",
     "statusUnavailable": "Status unavailable",
     "statusUnavailableDescription": "Status information is unavailable. Refresh later or contact support.",
     "logisticsFallback": "In transit",
@@ -181,7 +185,7 @@
     "availableBalance": "Available ¥{amount}",
     "cash": "Online payment",
     "onlineUnavailable": "No online payment methods available",
-    "cashDescription": "Paid automatically once funds arrive",
+    "cashDescription": "Confirm order payment after funds arrive",
     "credit": "Credit payment",
     "balance": "Account balance",
     "parts": "Gift ¥{gift} · Promotional funds ¥{promo} · Cash ¥{cash} · New debt ¥{debt}",

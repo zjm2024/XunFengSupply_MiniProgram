@@ -342,13 +342,13 @@ const canUseReceipt = computed(() =>
   !rechargeOrderId.value && !rechargeCheckoutBatchId.value &&
   !pendingClientRequestId.value && !pendingRechargeNo.value &&
   userStore.hasPermission(DEALER_PERMISSIONS.BALANCE_VIEW) &&
-  userStore.hasPermission(DEALER_PERMISSIONS.COMBINATION_PAY_PARTICIPATE),
+  userStore.hasPermission(DEALER_PERMISSIONS.BANK_RECHARGE),
 )
 const visiblePaymentChannels = computed(() =>
-  paymentChannels.value.filter(channel => !channel.receipt || canUseReceipt.value).map((channel) => ({
+  paymentChannels.value.filter(channel => channel.receipt ? canUseReceipt.value : userStore.hasPermission('ONLINE_RECHARGE')).map((channel) => ({
     ...channel,
     title: getLocale() === 'en-US' ? channel.nameEn || channel.name : channel.name,
-    color: channel.receipt ? '#000000' : channel.provider === 'alipay' ? '#1677FF' : '#1AAD19',
+    color: channel.receipt ? '#000000' : ['alipay', 'alipay_mini'].includes(channel.provider) ? '#1677FF' : '#1AAD19',
     useOriginalColor: channel.receipt || channel.useOriginalColor,
     icon: channel.receipt ? 'pay-bank-transfer' : ['pay-wechat', 'pay-alipay'].includes(channel.icon) ? channel.icon : 'wallet',
     disabled: availableProviders.value?.[channel.provider] === false,
@@ -498,10 +498,10 @@ const pendingPaymentChannel = computed(() =>
 const pendingExpired = computed(() => Boolean(pendingExpiresAt.value) &&
   parseUtcToLocal(pendingExpiresAt.value).getTime() <= nativeQrNow.value)
 const canCancelRecharge = computed(() =>
-  Boolean(pendingClientRequestId.value) && [0, 5].includes(pendingRechargeStatus.value),
+  userStore.hasPermission('ONLINE_RECHARGE') && Boolean(pendingClientRequestId.value) && [0, 5].includes(pendingRechargeStatus.value),
 )
 const canResumePayment = computed(() =>
-  pendingRechargeStatus.value === 0 && !pendingExpired.value && !queryFailed.value &&
+  userStore.hasPermission('ONLINE_RECHARGE') && pendingRechargeStatus.value === 0 && !pendingExpired.value && !queryFailed.value &&
   Boolean(pendingPaymentChannel.value) && !pendingPaymentChannel.value.disabled,
 )
 const pendingDisplay = computed(() => {
@@ -915,7 +915,7 @@ async function launchRecharge(response, channel, isCurrent) {
   const executed = await executePaymentAction(response.clientAction, {
     invalidMessage: t('account.recharge.createFailed', { channel: channel.title }),
     unavailableMessage: t('account.recharge.unavailableContent', { channel: channel.title }),
-    expectedType: channel.action,
+    expectedType: channel.action, expectedChannel: channel.key,
     isCurrent,
   })
   if (!isCurrent() || pendingRechargeNo.value !== response.rechargeNo) return
@@ -1152,7 +1152,7 @@ async function startRecharge() {
       orderTopUp: orderTopUp.value,
       confirmedBonus,
       fundAccountCode,
-      // 单号仅用于本地回跳，订单补款不参与赠送。
+      ...(orderTopUp.value ? { purchaseOrderId: rechargeOrderId.value, purchaseBatchId: rechargeCheckoutBatchId.value } : {}),
     })
     if (!isCurrent()) return
     createFinished = true
@@ -1353,6 +1353,7 @@ function goToRecords() {
 </script>
 
 <style lang="scss" scoped>
+@use '@/shared/styles/disabledButton.scss' as disabled;
 @import '../finance-ui.scss';
 @import '@/shared/payments/payment-choice.scss';
 .recharge-page {
@@ -1775,4 +1776,7 @@ function goToRecords() {
 .transfer-actions button { flex: 1; }
 .transfer-error { color: var(--color-brand-600, #b91224); }
 
+
+.channel-card[disabled] { @include disabled.inset-row; }
+.channel-card[disabled] + .channel-card[disabled] { @include disabled.join-rows; }
 </style>

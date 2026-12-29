@@ -251,6 +251,7 @@
   line-height: 1.7;
 }
 
+/* #ifndef MP-WEIXIN */
 .size-recommendation-rich-text :deep(table) {
   width: 100% !important;
   max-width: 100%;
@@ -262,6 +263,7 @@
   padding: 7px 8px;
   border: 1px solid var(--color-divider);
 }
+/* #endif */
 
 .detail-description {
   overflow: hidden;

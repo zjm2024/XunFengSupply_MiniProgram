@@ -34,11 +34,13 @@ import ShareAvailability from '../../components/ShareAvailability.vue'
 import { useDealerSharePage } from '../../composables/useDealerSharePage.js'
 import { registerShareLocales } from '../../i18n/register.js'
 registerShareLocales()
+import { routes } from '@/app/config/routes.js'
+import { navigator } from '@/app/navigation/navigator.js'
 const activeTab = ref('all'), actionMenu = ref(null)
 const { user, controller, state, isRefreshing, historyErrorMessage, actionErrorMessage, handleRefresh, handleRefresherRestore, reloadRecords } = useDealerSharePage({ loadCapabilities: false, recordFilter: () => activeTab.value })
 const tabs = computed(() => ['all', 'active', 'ordered', 'paid', 'closed'].map(value => ({ value, label: t('share.dealer.tabs.' + value) })))
 const loadMoreStatus = computed(() => state.loading ? 'loading' : state.historyFailed ? 'error' : state.page * 20 < state.total ? 'idle' : 'no-more')
-const menuActions = computed(() => (actionMenu.value?.keys || []).map(key => ({ key, label: t('share.dealer.' + (key === 'reveal' ? 'showQr' : 'revoke')), disabled: state.busy })))
+const menuActions = computed(() => (actionMenu.value?.keys || []).map(key => ({ key, label: t('share.dealer.' + (key === 'order' ? 'orderStatus' : key === 'reveal' ? 'showQr' : 'revoke')), disabled: state.busy })))
 /** 每个筛选由服务端独立分页，不在已加载的20条里假筛选。 */
 watch(activeTab, () => { actionMenu.value = null; reloadRecords() })
 /** 触底及失败重试保持原页码，不跳页。 */
@@ -46,6 +48,7 @@ function handleLoadMore() { if (['idle', 'error'].includes(loadMoreStatus.value)
 /** 标准操作行与溢出菜单调用同一权限和撤销确认。 */
 async function selectAction(key, row) {
   if (!row || state.busy) return
+  if (key === 'order' && row.orderId) return navigator.navigateTo(routes.order.detail(row.orderId))
   if (key === 'reveal') await controller.reveal(row)
   else if (key === 'revoke' && await openAppDialog({ title: t('share.dealer.revokeTitle'), description: t('share.dealer.revokeDescription'), confirmText: t('share.dealer.revoke'), cancelText: t('share.dealer.cancel') })) await controller.revoke(row)
 }

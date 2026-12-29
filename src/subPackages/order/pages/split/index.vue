@@ -4,7 +4,9 @@
       <AppHeader :title="existingSplits.length ? t('order.split.detailsTitle') : t('order.split.editorTitle')" :show-back="true" />
     </template>
     <template #content>
-      <AppContent padding="0" :scroll-top="scrollTopCommand" @scroll="onPageScroll">
+      <AppContent padding="0" :scroll-top="scrollTopCommand" @scroll="onPageScroll"
+        :refresher-enabled="pullEnabled" :refresher-triggered="pullRefreshing"
+        @refresherrefresh="refreshDetail" @refresherrestore="restorePull" @refresherabort="restorePull">
         <view class="allocation-page">
           <AppPageState v-if="loading" state="loading" />
           <template v-else-if="context">
@@ -187,6 +189,7 @@
 </template>
 
 <script setup>
+import { useDetailRefresh } from '@/shared/composables/useDetailRefresh.js'
 import AppPageState from '@/shared/ui/AppPageState/AppPageState.vue'
 import StatusTag from '@/shared/ui/StatusTag/StatusTag.vue'
 import { t } from '@/shared/i18n/index.js'
@@ -720,9 +723,15 @@ async function submitSplits() {
     submitting.value = false
   }
 }
+
+const { pullEnabled, pullRefreshing, refreshDetail, restorePull } = useDetailRefresh(
+  loadData,
+  () => !loading.value && !submitting.value && (existingSplits.value.length > 0 || !context.value || !canEdit.value),
+)
 </script>
 
 <style lang="scss" scoped>
+@use '../../../../shared/styles/disabledButton.scss' as disabled;
 /* 手机端以地址和规格数量为主，编辑区只保留一层卡片。 */
 .allocation-page { width: 100%; max-width: 720px; margin: 0 auto; padding: 10px var(--page-content-gutter, 16px) 24px; box-sizing: border-box; color: #1b1c20; }
 .order-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 2px 2px 10px; }
@@ -876,5 +885,14 @@ button::after { border: 0; }
 .review-groups > * + * { margin-top: 14px; }
 .review-heading > * + * { margin-left: 10px; }
 .review-item > * + * { margin-left: 10px; }
+}
+
+.menu-action[disabled] { @include disabled.inset-row; }
+.menu-action[disabled] + .menu-action[disabled] { @include disabled.join-rows; }
+.change-address-button[disabled], .more-actions-toggle[disabled], .transfer-button[disabled] {
+  padding: 0 8px;
+  box-sizing: border-box;
+  border-radius: var(--radius-small, 8px);
+  white-space: normal;
 }
 </style>

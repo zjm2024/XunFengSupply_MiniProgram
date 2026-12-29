@@ -244,4 +244,6 @@ button::after { border: 0; }
   -webkit-backdrop-filter: var(--glass-card-blur, blur(16px));
   backdrop-filter: var(--glass-card-blur, blur(16px));
 }
+
+.text-button[disabled] { padding-right: 8px; border-radius: var(--radius-small, 8px); }
 </style>

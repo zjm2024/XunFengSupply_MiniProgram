@@ -9,7 +9,9 @@
       <AppHeader :title="t('order.detail.title')" :show-back="true" />
     </template>
     <template #content>
-      <AppContent :no-max-width="true" padding="10px var(--page-padding-x, 16px) 22px">
+      <AppContent :no-max-width="true" padding="10px var(--page-padding-x, 16px) 22px"
+        :refresher-enabled="pullEnabled" :refresher-triggered="pullRefreshing"
+        @refresherrefresh="refreshDetail" @refresherrestore="restorePull" @refresherabort="restorePull">
         <view class="order-detail-page" :class="{ 'has-logistics': detail?.shipments?.length > 0, 'is-english': locale === 'en-US' }" v-if="detail">
           <view class="detail-columns">
             <view class="detail-main-column">
@@ -258,6 +260,7 @@
 </template>
 
 <script setup>
+import { useDetailRefresh } from '@/shared/composables/useDetailRefresh.js'
 import { useSystemFeatures } from '@/shared/composables/useSystemFeatures.js'
 const { afterSaleEnabled } = useSystemFeatures()
 import StatusTag from '@/shared/ui/StatusTag/StatusTag.vue'
@@ -303,9 +306,11 @@ const expandedSplitItems = ref({})
 const showSplitHistory = ref(false)
 const actionMenu = ref(null)
 
+const readingOrder = ref(false)
 const orderRead = createLocaleReadCoordinator({
   isReady: () => Boolean(orderId.value),
   read: () => getOrderDetail(orderId.value),
+  onBusy: active => { readingOrder.value = active },
   apply: applyOrderDetailSnapshot,
   onError: showOrderDetailReadError,
 })
@@ -331,11 +336,11 @@ async function loadOrderDetail() {
   return orderRead.refresh()
 }
 
-/** 应用服务端只读详情；仅语种刷新时保留用户的商品/配送展开状态。 */
+/** 应用服务端只读详情；下拉与语种刷新时保留用户的商品/配送展开状态。 */
 function applyOrderDetailSnapshot(value, context) {
   detail.value = value
   loadLogisticsEntry(orderId.value)
-  if (!context.localeChanged) {
+  if (!context.localeChanged && context.reason !== 'pull') {
     collapsedProductGroups.value = {}
     expandedSplitItems.value = {}
     showSplitHistory.value = false
@@ -460,7 +465,7 @@ const actionButtons = computed(() => {
     priority: 2,
   }
 
-  const actions = [...(detail.value.salesScene === 1 || !userStore.hasPermission('ORDER_CREATE') ? [] : [reorderAction]), ...getOrderActionButtons(detail.value.allowedActions, userStore.hasPermission('ORDER_CREATE'), afterSaleEnabled.value).filter(action => action.key !== 'viewLogistics' || primaryShipment.value?.trackingNo)]
+  const actions = [...(detail.value.salesScene === 1 || !userStore.canOrder ? [] : [reorderAction]), ...getOrderActionButtons(detail.value.allowedActions, code => userStore.hasPermission(code), afterSaleEnabled.value).filter(action => action.key !== 'viewLogistics' || primaryShipment.value?.trackingNo)]
   const priority = { reorder: 0, pay: 1, cancel: 2, confirmReceipt: 3, viewLogistics: 4 }
   return actions.sort((left, right) => (priority[left.key] ?? 99) - (priority[right.key] ?? 99))
 })
@@ -706,6 +711,11 @@ function splitItemQuantityText(split, item) {
   const sent = Number(item.shippedQuantity) || 0
   return Number(split.shippedQuantity) > 0 ? t('order.detail.shippedItemQuantity', { sent, quantity: item.quantity }) : t('order.detail.itemQuantity', { quantity: item.quantity })
 }
+
+const { pullEnabled, pullRefreshing, refreshDetail, restorePull } = useDetailRefresh(
+  () => orderRead.refresh('pull'),
+  () => !!orderId.value && !readingOrder.value && !reordering.value && !actionMenu.value,
+)
 </script>
 
 <style lang="scss" scoped>

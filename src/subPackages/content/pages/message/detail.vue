@@ -5,7 +5,9 @@
     </template>
 
     <template #content>
-      <AppContent width-mode="standard" padding="12px var(--page-padding-x, 16px) 32px">
+      <AppContent width-mode="standard" padding="12px var(--page-padding-x, 16px) 32px"
+        :refresher-enabled="pullEnabled" :refresher-triggered="pullRefreshing"
+        @refresherrefresh="refreshDetail" @refresherrestore="restorePull" @refresherabort="restorePull">
         <view class="message-detail-page">
           <view v-if="loading && !detail" class="detail-state" role="status" aria-live="polite">
             <view class="detail-spinner" />
@@ -50,6 +52,7 @@
 </template>
 
 <script setup>
+import { useDetailRefresh } from '@/shared/composables/useDetailRefresh.js'
 import { readNotificationSummary } from '@/shared/services/notificationLifecycle.js'
 import "@/shared/i18n/expressFee.js"
 import { t } from '@/shared/i18n/index.js'
@@ -111,7 +114,7 @@ function pick(source, camelKey, pascalKey, fallback) {
 }
 
 /** 读取原消息和关联记录，保留错误对象以响应语言变化。 */
-async function loadDetail() {
+async function loadDetail(readOnly = false) {
   if (!messageId.value || loading.value) {
     if (!messageId.value) loadFailure.value = { messageKey: 'content.messages.invalid' }
     return
@@ -131,7 +134,7 @@ async function loadDetail() {
     }
 
     try {
-      await markDetailAsRead()
+      if (readOnly !== true) await markDetailAsRead()
     } catch {
       if (!disposed && key === sessionKey()) uni.showToast({ title: t('content.messages.operationFailed'), icon: 'none' })
     }
@@ -176,6 +179,11 @@ function openRelatedBusiness() {
   }
   navigator.navigateTo(routes.order.detail(detail.value.relatedId))
 }
+
+const { pullEnabled, pullRefreshing, refreshDetail, restorePull } = useDetailRefresh(
+  () => loadDetail(true),
+  () => !!messageId.value && !loading.value && !disposed,
+)
 </script>
 
 <style lang="scss" scoped>

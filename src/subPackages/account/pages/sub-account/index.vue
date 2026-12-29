@@ -14,7 +14,11 @@
         @scrolltolower="loadMore"
       >
         <view class="content">
-          <!-- 加载中状态 -->
+          <view v-if="policy" class="stats-card">
+            <text class="stats-title">{{ t('account.permissions.quota') }}　{{ policy.used }} / {{ policy.maxCount }}</text>
+            <text v-if="canAdd" class="stat-label">{{ t('account.permissions.available') }} {{ availableSeats(policy) }}</text>
+            <text v-if="!canAdd" class="readonly-hint">{{ t(policy.enabled ? 'account.permissions.full' : 'account.permissions.closed') }}</text>
+          </view>
           <AppPageState
             v-if="loading && accountList.length === 0"
             state="loading"
@@ -64,7 +68,7 @@
                     </view>
                     <StatusTag variant="dot"
                       :type="item.status === 'active' ? 'success' : 'default'"
-                      :text="item.status === 'active' ? '正常' : '停用'"
+                  :text="item.platformFrozen ? t('account.permissions.frozen') : t(item.status === 'active' ? 'account.permissions.enabled' : 'account.permissions.paused')"
                     />
                   </view>
 
@@ -80,6 +84,7 @@
                     <view class="detail-row">
                       <text class="detail-label">{{ t('account.subAccounts.permissions') }}</text>
                       <view class="permission-tags">
+                    <text v-if="!item.permissions.length" class="permission-tag">{{ t('account.permissions.none') }}</text>
                         <text
                           v-for="perm in item.permissions"
                           :key="perm"
@@ -105,10 +110,12 @@
                   <button
                     v-else
                     class="action-btn success"
-                    :disabled="isReadOnly"
+                  :disabled="isReadOnly || item.platformFrozen || !policy?.enabled"
                     @click="toggleStatus(item)"
                   >{{ t('account.subAccounts.enable') }}</button>
-                </view>
+                <button v-if="item.status !== 'active' && !item.platformFrozen" class="action-btn warning"
+                  :disabled="isReadOnly" @click="archiveStaff(item)">{{ t('account.permissions.archive') }}</button>
+              </view>
               </view>
             </view>
             <AppLoadMore :status="loadMoreStatus" @retry="loadMore" />
@@ -116,7 +123,7 @@
 
           <!-- 新增按钮 -->
           <text v-if="isReadOnly" class="readonly-hint">{{ t('account.subAccounts.readonly') }}</text>
-          <button class="add-btn" :disabled="isReadOnly" @click="addAccount">
+          <button class="add-btn" :disabled="isReadOnly || !canAdd" @click="addAccount">
             <text class="add-icon">+</text>
             <text>{{ t('account.subAccounts.add') }}</text>
           </button>
@@ -141,7 +148,8 @@ import AppPageState from '@/shared/ui/AppPageState/AppPageState.vue'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppContent from '@/shared/ui/AppContent/AppContent.vue'
 import AppLoadMore from '@/shared/ui/AppLoadMore/AppLoadMore.vue'
-import { getSubAccountList, toggleSubAccountStatus } from '../../api/subAccount.js'
+import { getStaffPolicy, getSubAccountList, toggleSubAccountStatus } from '../../api/subAccount.js'
+import { staffLabels, availableSeats, handoverText } from '@/shared/session/subAccountRights.js'
 import { routes } from '@/app/config/routes.js'
 import { navigator } from '@/app/navigation/navigator.js'
 import { useUserStore } from '@/shared/session/userStore.js'
@@ -156,7 +164,9 @@ const isRefreshing = ref(false)
 const totalCount = ref(0)
 const activeCount = computed(() => accountList.value.filter(a => a.status === 'active').length)
 const inactiveCount = computed(() => accountList.value.filter(a => a.status === 'inactive').length)
-const isReadOnly = computed(() => userStore.isFrozen)
+const policy = ref(null)
+const canAdd = computed(() => availableSeats(policy.value) > 0)
+const isReadOnly = computed(() => userStore.isFrozen || !policy.value || loading.value)
 const pageNum = ref(1)
 const pageSize = 20
 const hasMore = ref(true)
@@ -181,6 +191,7 @@ onBeforeUnmount(() => { paginationRequestId++ })
  */
 async function loadSubAccounts({ reset = true } = {}) {
   if (reset) {
+    policy.value = null
     loading.value = true
     loadingMore.value = false
     pageNum.value = 1
@@ -196,8 +207,12 @@ async function loadSubAccounts({ reset = true } = {}) {
   }
   const requestId = ++paginationRequestId
   try {
-    const result = await waitForPaginationResult(getSubAccountList({ pageNum: pageNum.value, pageSize }), !reset)
+    const [result, limits] = await Promise.all([
+      waitForPaginationResult(getSubAccountList({ pageNum: pageNum.value, pageSize }), !reset),
+      reset ? getStaffPolicy() : policy.value,
+    ])
     if (requestId !== paginationRequestId) return
+    policy.value = limits
     const items = result.items || []
     accountList.value = reset ? items : [...accountList.value, ...items]
     totalCount.value = Number(result.totalCount || accountList.value.length)
@@ -241,25 +256,14 @@ function handleRefresherRestore() {
 
 /** 仅翻译已知权限的显示名称，未知权限码原样返回。 */
 function permissionLabel(code) {
-  return {
-    ORDER_VIEW: t('account.permissions.viewOrders'),
-    ORDER_CREATE: t('account.permissions.createOrders'),
-    BALANCE_VIEW: t('account.permissions.balance'),
-    INVENTORY_VIEW: t('account.permissions.viewInventory'),
-    SUB_ACCOUNT_MANAGE: t('account.permissions.manageAccounts'),
-    COMBINATION_PAY_PARTICIPATE: t('account.permissions.combinedPayment'),
-    PUBLIC_STOCK_SHARE: t('account.permissions.publicStockShare'),
-    RETAIL_SHARE_CREATE: t('account.permissions.retailShareCreate'),
-    RETAIL_SHARE_VIEW: t('account.permissions.retailShareView'),
-    RETAIL_SHARE_REVOKE: t('account.permissions.retailShareRevoke'),
-  }[code] || code
+  return staffLabels[code] ? t('account.permissions.' + staffLabels[code]) : code
 }
 
 /**
  * 跳转到新增子账户页面
  */
 function addAccount() {
-  if (isReadOnly.value) return
+  if (isReadOnly.value || !canAdd.value) return
   navigator.navigateTo(routes.account.subAccountForm())
 }
 
@@ -270,11 +274,6 @@ function editAccount(account) {
   if (isReadOnly.value) return
   navigator.navigateTo(routes.account.subAccountForm({
     accountId: account.id,
-    username: account.username,
-    realName: account.name !== account.username ? account.name : '',
-    mobile: account.phone || '',
-    status: account.status,
-    permissions: JSON.stringify(account.permissions || []),
     version: account.version == null ? '' : String(account.version),
     shareVersion: account.shareVersion || '',
   }))
@@ -290,15 +289,28 @@ async function toggleStatus(account) {
     confirmText: t('common.confirm'),
     cancelText: t('common.cancel'),
     title: t('account.subAccounts.confirmAction', { action: t('account.subAccounts.' + action) }),
-    description: t('account.subAccounts.actionContent', { action: t('account.subAccounts.' + action), name: account.name || account.username }),
+    description: t('account.subAccounts.actionContent', { action: t('account.subAccounts.' + action), name: account.name || account.username })
+      + '\n' + (action === 'disable' ? t('account.permissions.pause') + '\n' + handoverText(t, account) : t('account.permissions.restoreReview') + ' '
+        + (account.permissions.map(permissionLabel).join('、') || t('account.permissions.none'))),
   })) return
   try {
-    await toggleSubAccountStatus({ subAccountId: account.id, active: account.status !== 'active' })
+    await toggleSubAccountStatus({ subAccountId: account.id, active: account.status !== 'active', expectedVersion: account.version })
     uni.showToast({ title: t('account.subAccounts.' + action + 'Success'), icon: 'success' })
     await loadSubAccounts()
   } catch (err) {
     console.error('[SubAccount] 切换状态失败:', err)
     uni.showToast({ title: err.message || t('account.subAccounts.retryFailed'), icon: 'none' })
+  }
+}
+async function archiveStaff(item) {
+  if (isReadOnly.value || item.platformFrozen || item.status === 'active') return
+  if (!await openAppDialog({ title: t('account.permissions.archive') + ' ' + item.name,
+    description: t('account.permissions.confirmArchive') + '\n' + handoverText(t, item), confirmText: t('common.confirm'), cancelText: t('common.cancel') })) return
+  try {
+    await toggleSubAccountStatus({ subAccountId: item.id, active: false, archive: true, expectedVersion: item.version })
+    await loadSubAccounts()
+  } catch (err) {
+    uni.showToast({ title: err.message || t('account.permissions.stale'), icon: 'none' })
   }
 }
 </script>

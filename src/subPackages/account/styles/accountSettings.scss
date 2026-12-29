@@ -1,3 +1,4 @@
+@use '@/shared/styles/disabledButton.scss' as disabled;
 .account-page { width: 100%; margin: 0 auto; padding-bottom: 24px; }
 .settings-card { margin-bottom: 16px; padding: var(--module-padding, 16px); border-radius: var(--radius-feature, 18px); background: #FFF; }
 .section-title { display: block; margin-bottom: 12px; color: #20242A; font-size: var(--type-card-title-size, 16px); line-height: 1.5; font-weight: var(--font-weight-semibold, 600); }
@@ -71,3 +72,6 @@
 @supports not (gap: 1px) {
 .action-copy > * + * { margin-top: 4px; }
 }
+
+.profile-row[disabled], .row-action[disabled] { @include disabled.inset-row; }
+.row-action[disabled] + .row-action[disabled] { @include disabled.join-rows; }

@@ -289,6 +289,7 @@ export function getOrderList(params = {}) {
   return dispatch('MallOrder', 'Mini.OrderController', 'GetOrderList', {
     ...customerLanguageParams(),
     OrderStatus: source.orderStatus ?? source.OrderStatus ?? null,
+    ...(source.ownOnly === true ? { OwnOnly: true } : {}),
     ErpReviewStatus: source.erpReviewStatus ?? source.ErpReviewStatus ?? null,
     ExcludePendingErpReview: source.excludePendingErpReview ?? source.ExcludePendingErpReview ?? false,
     Keyword: source.keyword ?? source.Keyword ?? null,

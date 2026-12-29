@@ -7,7 +7,7 @@ import legacyLayout from './scripts/postcssLegacyLayout.js'
 import legacyMath from './scripts/postcssLegacyMath.js'
 import { createReadStream, existsSync, readFileSync, realpathSync, unlinkSync } from 'node:fs'
 
-// uni 编译器会整目录复制 static。两个未引用的设计原件保留在源码中，仅从微信生产包排除。
+// uni 编译器会整目录复制 static。微信端通过原生文档组件预览 PDF，保留 APP/H5 阅读器源码及原设计文件。
 function excludeUnusedWeixinAssets() {
   return {
     name: 'exclude-unused-weixin-assets',
@@ -22,12 +22,20 @@ function excludeUnusedWeixinAssets() {
         if (!existsSync(path.join(output, 'app.json')) || output === input || output.startsWith(input + path.sep)) {
           throw new Error('请使用独立的微信小程序构建目录')
         }
-        for (const relative of ['static/images/logo-00.jpg', 'static/iconfont/iconfont.js']) {
+        const viewer = 'subPackages/content/static/pdf-viewer/'
+        const excluded = [
+          'static/images/logo-00.jpg', 'static/iconfont/iconfont.js',
+          'subPackages/auth/static/pdf-worker/pdfjsworker.js',
+          ...['index.html', 'viewer.js', 'viewer.css', 'bootstrap.js', 'pagePreviewCache.js',
+            'pdfCache.js', 'pdfjs.js', 'uniWebview.js', 'uniWebview.LICENSE'].map(name => viewer + name),
+        ]
+        for (const relative of excluded) {
           const target = path.resolve(output, relative)
           if (!existsSync(target)) continue
           for (const chunk of Object.values(bundle)) {
             const text = chunk.type === 'chunk' ? chunk.code : String(chunk.source)
-            if (text.includes(path.basename(relative))) throw new Error('微信构建资源已有引用，请重新评估排除项 ' + relative)
+            const reference = relative.startsWith(viewer) ? viewer : path.basename(relative)
+            if (text.includes(reference)) throw new Error('微信构建资源已有引用，请重新评估排除项 ' + relative)
           }
           const source = path.resolve(input, relative)
           if (realpathSync(target) !== target || !readFileSync(target).equals(readFileSync(source))) {

@@ -15,6 +15,7 @@ import { formatDateTime } from '@/shared/utils/format.js'
 const props = defineProps({ record: { type: Object, required: true }, busy: { type: Boolean, default: false } })
 defineEmits(['action', 'overflow'])
 const actions = computed(() => [
+  ...(props.record.orderId ? [{ key: 'order', label: t('share.dealer.orderStatus'), type: 'primary', disabled: props.busy }] : []),
   ...(props.record.canRevoke && props.record.state === 1 ? [{ key: 'revoke', label: t('share.dealer.revoke'), type: 'default', disabled: props.busy }] : []),
   ...(props.record.canReveal ? [{ key: 'reveal', label: t('share.dealer.showQr'), type: 'primary', disabled: props.busy }] : []),
 ])
