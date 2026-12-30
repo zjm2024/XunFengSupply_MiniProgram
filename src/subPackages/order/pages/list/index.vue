@@ -137,7 +137,6 @@
 import { waitForPaginationResult } from '@/shared/utils/refreshAnimation.js'
 
 import { useSystemFeatures } from '@/shared/composables/useSystemFeatures.js'
-const { afterSaleEnabled } = useSystemFeatures()
 import AmountText from '@/shared/ui/AmountText/AmountText.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { locale, t } from '@/shared/i18n/index.js'
@@ -171,6 +170,8 @@ import ActionRow from '@/shared/ui/ActionRow.vue'
 import ActionOverflowMenu from '@/shared/ui/ActionOverflowMenu.vue'
 import { formatDateTime } from '../../../../shared/utils/format.js'
 import { waitForRefreshAnimation } from '../../../../shared/utils/refreshAnimation.js'
+
+const { afterSaleEnabled, refreshFeatures } = useSystemFeatures()
 
 const ERP_REVIEW_PENDING_TAB = 'erp-pending'
 const allTabs = Object.freeze([
@@ -297,7 +298,7 @@ async function handleRefresh() {
   const startedAt = Date.now()
   isRefreshing.value = true
   try {
-    await resetAndLoad()
+    await Promise.all([resetAndLoad(), refreshFeatures({ force: true })])
   } finally {
     await waitForRefreshAnimation(startedAt)
     isRefreshing.value = false

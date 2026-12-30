@@ -18,6 +18,14 @@
         <!-- 描述 -->
         <text v-if="description" class="popup-desc" :class="{ 'is-detailed': detailedDescription }">{{ description }}</text>
 
+        <view v-if="summary" class="popup-summary">
+          <view v-for="row in summary.rows" :key="row.label" class="summary-row" :class="{ 'is-primary': row.primary }">
+            <text class="summary-label">{{ row.label }}</text>
+            <text class="summary-value">{{ row.value }}</text>
+          </view>
+          <text v-if="summary.note" class="summary-note">{{ summary.note }}</text>
+        </view>
+
         <!-- 自定义内容插槽 -->
         <slot></slot>
 
@@ -73,6 +81,8 @@ const props = defineProps({
     type: String,
     default: ''
   },
+  // 可选的结构化确认明细，普通文本弹窗和输入框沿用原布局。
+  summary: { type: Object, default: null },
   // 预览文本
   previewText: {
     type: String,
@@ -120,7 +130,7 @@ const emit = defineEmits(['update:modelValue', 'confirm', 'cancel', 'close', 'in
 
 const visible = ref(props.modelValue)
 const isConfirmation = computed(() =>
-  props.presentation === 'dialog' && props.showConfirm && Boolean(props.title && (props.description || props.danger))
+  props.presentation === 'dialog' && props.showConfirm && Boolean(props.title && (props.description || props.summary || props.danger))
 )
 
 watch(() => props.modelValue, (val) => {
@@ -259,6 +269,52 @@ function handleOverlayClick() {
 
   overflow-wrap: anywhere;
   line-height: 1.4;
+}
+
+.popup-summary {
+  padding-top: 8px;
+  font-size: var(--font-size-base, 14px);
+  line-height: 1.5;
+}
+.summary-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-secondary, #62666F);
+}
+.summary-row + .summary-row {
+  margin-top: 8px;
+}
+.summary-label {
+  flex: 0 0 auto;
+  max-width: 45%;
+}
+.summary-value {
+  min-width: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary, #1B1C20);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.summary-row.is-primary {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border-light, #EBEDF0);
+  color: var(--text-primary, #1B1C20);
+}
+.summary-row.is-primary .summary-value {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.summary-note {
+  display: block;
+  margin-top: 12px;
+  color: var(--text-secondary, #62666F);
+  font-size: var(--type-caption-size, 12px);
+  text-align: center;
 }
 
 .popup-desc {

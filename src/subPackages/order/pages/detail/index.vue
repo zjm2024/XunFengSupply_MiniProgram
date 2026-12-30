@@ -262,7 +262,6 @@
 <script setup>
 import { useDetailRefresh } from '@/shared/composables/useDetailRefresh.js'
 import { useSystemFeatures } from '@/shared/composables/useSystemFeatures.js'
-const { afterSaleEnabled } = useSystemFeatures()
 import StatusTag from '@/shared/ui/StatusTag/StatusTag.vue'
 import AmountText from '@/shared/ui/AmountText/AmountText.vue'
 import { getPriceDisplay, getOrderPriceSummary } from '@/shared/utils/priceDisplay.js'
@@ -295,6 +294,8 @@ import { formatDateTime } from '../../../../shared/utils/format.js'
 import { useUserStore } from '@/shared/session/userStore.js'
 import { getOrderActionButtons } from '../../model/orderActions.js'
 import { getOrderCustomerDisplay, getCustomerRefundDisplay, getSplitCustomerDisplay } from '../../model/orderDisplay.js'
+
+const { afterSaleEnabled, refreshFeatures } = useSystemFeatures()
 
 
 const orderId = ref(null)
@@ -713,7 +714,7 @@ function splitItemQuantityText(split, item) {
 }
 
 const { pullEnabled, pullRefreshing, refreshDetail, restorePull } = useDetailRefresh(
-  () => orderRead.refresh('pull'),
+  () => Promise.all([orderRead.refresh('pull'), refreshFeatures({ force: true })]),
   () => !!orderId.value && !readingOrder.value && !reordering.value && !actionMenu.value,
 )
 </script>

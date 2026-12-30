@@ -47,7 +47,6 @@
 import { waitForPaginationResult } from '@/shared/utils/refreshAnimation.js'
 
 import { useSystemFeatures } from '@/shared/composables/useSystemFeatures.js'
-const { inventoryAfterSaleEnabled } = useSystemFeatures()
 import { computed, reactive, ref } from 'vue'
 import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { t } from '@/shared/i18n/index.js'
@@ -71,6 +70,8 @@ import { useInventoryReturnDraft } from '@/shared/model/inventoryReturnDraft.js'
 import { getDealerInventoryProducts, getDealerInventoryList } from '../../api/inventory.js'
 import { waitForRefreshAnimation } from '@/shared/utils/refreshAnimation.js'
 
+const { inventoryAfterSaleEnabled, refreshFeatures } = useSystemFeatures()
+
 const userStore = useUserStore()
 const canApplyAfterSale = computed(() => inventoryAfterSaleEnabled.value && userStore.hasPermission('INVENTORY_VIEW') && userStore.hasPermission('INVENTORY_RETURN'))
 const owner = () => String(userStore.dealerId || '') + ':' + String(userStore.userId || '')
@@ -87,7 +88,12 @@ const loadMoreStatus=computed(()=>loadMoreError.value?'error':loadingMore.value?
 const selectedSummary=computed(()=>t('account.inventory.selectedSummary',{products:new Set(draft.state.items.map(item=>item.productId)).size,skus:draft.state.items.length}))
 let generation=0,disposed=false,reading=false
 onLoad(options=>{if(tabs.value.some(tab=>tab.key===options?.stockStatus))activeTab.value=options.stockStatus})
-onShow(()=>{draft=useInventoryReturnDraft(owner());if(!canApplyAfterSale.value)selecting.value=false;if(!reading)reload()})
+onShow(() => {
+  const account = owner()
+  if (draft.state.owner !== account) selecting.value = false
+  draft = useInventoryReturnDraft(account)
+  if (!reading) reload()
+})
 onUnload(()=>{disposed=true;generation++})
 
 /** Refresh SPUs; selection is independent of server pages and query changes. */
@@ -139,8 +145,18 @@ function selectedQuantity(skuId){return draft.state.items.find(item=>item.skuId=
 function selectedFor(productId){return draft.state.items.filter(item=>item.productId===productId).length}
 /** Review all selected products in one return, including rows on other pages. */
 function reviewSelection(){if(canApplyAfterSale.value&&draft.state.items.length)return navigator.navigateTo(routes.order.inventoryAfterSaleApply())}
-/** Use the shared refresh animation. */
-async function handleRefresh(){if(isRefreshing.value)return;const start=Date.now();isRefreshing.value=true;try{await reload()}finally{await waitForRefreshAnimation(start);if(!disposed)isRefreshing.value=false}}
+/** 商品与售后开关并行刷新，不清空当前账号已选商品。 */
+async function handleRefresh() {
+  if (isRefreshing.value) return
+  const start = Date.now()
+  isRefreshing.value = true
+  try {
+    await Promise.all([reload(), refreshFeatures({ force: true })])
+  } finally {
+    await waitForRefreshAnimation(start)
+    if (!disposed) isRefreshing.value = false
+  }
+}
 /** Restore the native refresher after a request completes. */
 function handleRefresherRestore(){if(!reading)isRefreshing.value=false}
 /** Submit a trimmed search, preserving selected SKUs. */

@@ -14,7 +14,7 @@
               t('account.recharge.continueOrder')
             }}</AppButton>
           </view>
-          <view v-if="pendingRechargeNo && !pendingScan" class="service-card pending-recharge">
+          <view v-if="pendingRechargeNo && !pendingScan && !ordinaryDraft" class="service-card pending-recharge">
             <text class="section-title" role="status">{{ pendingDisplay.title }}</text>
             <AmountText v-if="pendingRequestAmount" class="pending-amount" :text="money(pendingRequestAmount)" />
             <view v-if="pendingPaymentChannel" class="pending-method">
@@ -64,7 +64,7 @@
               <AppIcon class="rule-icon" name="info" :size="16" color="currentColor" />
               <text class="rule-copy">{{ t(bonusRuleKey) }}</text>
             </view>
-            <button v-if="pendingScan" class="previous-scan" @tap="showPreviousScan(false)">
+            <button v-if="pendingScan && !ordinaryDraft" class="previous-scan" @tap="showPreviousScan(false)">
               <text>{{ t('account.recharge.lastScan') }} {{ money(pendingRequestAmount) }}</text>
               <view class="previous-scan-link">
                 <text>{{ t('account.recharge.scanDetails') }}</text>
@@ -72,7 +72,7 @@
               </view>
             </button>
           </view>
-          <view v-if="!pendingRechargeNo || pendingScan" class="service-card recharge-entry">
+          <view v-if="!pendingRechargeNo || pendingScan || ordinaryDraft" class="service-card recharge-entry">
             <view class="recharge-form">
               <text class="form-label">{{ t('account.recharge.amount') }}</text>
               <view class="amount-input-wrap">
@@ -105,10 +105,8 @@
                 </button>
               </view>
             </view>
-            <view class="funding-notice">
-              <text v-if="selectedPaymentChannel.receipt">{{ t('account.recharge.bankTerms') }}</text>
-              <text v-else-if="matchedBonus > 0">{{ t('account.recharge.promoTerms') }}</text>
-              <text v-else>{{ t('account.recharge.ordinaryTerms') }}</text>
+            <view v-if="selectedPaymentChannel.receipt" class="funding-notice">
+              <text>{{ t('account.recharge.bankTerms') }}</text>
             </view>
             <view class="channel-section">
               <text class="form-label">{{ t('account.recharge.paymentMethod') }}</text>
@@ -143,7 +141,7 @@
               class="recharge-submit"
               block
               :loading="submitting || pendingAction === 'resume'"
-              :disabled="rechargeReadOnly || selectedPaymentChannel.disabled || (pendingScan && pendingBusy)"
+              :disabled="rechargeReadOnly || selectedPaymentChannel.disabled || (pendingScan && !ordinaryDraft && pendingBusy)"
               @tap="startRecharge"
             >
               <text>{{ rechargeButtonText }}</text>
@@ -190,6 +188,7 @@
       </ConfirmPopup>
 
       <OnlinePaymentStatusPopup
+        v-if="!ordinaryDraft"
         v-model="onlineFeedbackVisible"
         :phase="onlineFeedbackPhase"
         :error="onlineFeedbackError"
@@ -203,7 +202,7 @@
         @check="checkRechargeResult()"
       />
       <ConfirmPopup
-        v-if="pendingScan"
+        v-if="pendingScan && !ordinaryDraft"
         v-model="previousScanVisible"
         presentation="action-sheet"
         :title="t('account.recharge.lastScan')"
@@ -365,7 +364,7 @@ let transferDraft = null
 const confirmingRecharge = ref(false)
 const rechargeLocked = computed(() => submitting.value || confirmingRecharge.value)
 const rechargeReadOnly = computed(() =>
-  rechargeLocked.value || Boolean(pendingAction.value) || (Boolean(pendingRechargeNo.value) && !pendingScan.value),
+  rechargeLocked.value || Boolean(pendingAction.value) || (Boolean(pendingRechargeNo.value) && !pendingScan.value && !ordinaryDraft.value),
 )
 const selectedChannel = ref('')
 const availableProviders = ref(null)
@@ -426,7 +425,12 @@ let pageVisible = true
 let successNoticePending = false
 const rechargeRealtime = createRechargeRealtime({
   getToken: () => userStore.token,
-  refresh: () => checkRechargeResult({ silent: true, afterCurrent: true }),
+  refresh: ({ reason } = {}) => {
+    // 普通充值返回表单后只响应到账通知，不因重新订阅或断线轮询原单。
+    if (ordinaryDraft.value && !nativeQrVisible.value && ['subscribed', 'fallback'].includes(reason))
+      return pendingRechargeStatus.value
+    return checkRechargeResult({ silent: true, afterCurrent: true })
+  },
 })
 
 /** 可见待支付页独占实时连接，终态、退出账号及页面隐藏立即释放。 */
@@ -490,7 +494,13 @@ watch(
   { flush: 'sync' },
 )
 
-// 待支付单只显示原渠道，渠道下线后不拿当前默认选项替代。
+// 普通线上单只订阅到账变化，允许独立编辑下一笔。订单及批次补款仍由原单控制。
+const ordinaryDraft = computed(() => !orderTopUp.value && Boolean(pendingRechargeNo.value) &&
+  [0, 1, 5].includes(pendingRechargeStatus.value))
+const editingDraft = computed(() => ordinaryDraft.value || pendingScan.value ||
+  (!orderTopUp.value && !pendingRechargeNo.value && Boolean(pendingClientRequestId.value)))
+
+// 补款处理原单时使用原渠道。
 const pendingPaymentChannel = computed(() =>
   visiblePaymentChannels.value.find(item => item.key === pendingRequestChannel.value),
 )
@@ -556,7 +566,7 @@ const selectedPaymentChannel = computed(
     },
 )
 const rechargeButtonText = computed(() => {
-  if (pendingScan.value) {
+  if (pendingScan.value && !ordinaryDraft.value) {
     if (sameScanDraft.value && canResumePayment.value) return t('account.recharge.scanAgain')
     return t(canCancelRecharge.value ? 'account.recharge.replaceScan' : 'account.recharge.lastScan')
   }
@@ -571,7 +581,7 @@ const paymentSupportHint = computed(() => {
   if (availableProviders.value && availableProviders.value[selectedPaymentChannel.value.provider] === false) {
     return t('account.recharge.unsupportedHint', { channel: selectedPaymentChannel.value.title })
   }
-  return t('account.recharge.balanceHint')
+  return ''
 })
 
 /** 路由只提供本地订单ID；ERP单号由后端校验，充值成功不自动扣款。 */
@@ -601,7 +611,10 @@ onShow(() => {
   restorePendingRequest()
   loadRechargeChannels(true)
   checkPaymentAvailability()
-  if (pendingRechargeNo.value) checkRechargeResult({ silent: true })
+  if (ordinaryDraft.value) {
+    previousScanVisible.value = false
+    onlineFeedbackVisible.value = false
+  } else if (pendingRechargeNo.value) checkRechargeResult({ silent: true })
   syncRechargeRealtime()
 })
 onHide(() => {
@@ -637,7 +650,7 @@ async function loadRechargeChannels(refresh = false) {
     paymentChannels.value = ui.methods
     quickAmounts.value = ui.quickAmounts
     tiers.value = ui.methods.some(channel => !channel.receipt) ? ui.tiers : []
-    if (pendingScan.value) {
+    if (editingDraft.value) {
       const available = visiblePaymentChannels.value.filter(item => !item.disabled)
       if (!available.some(item => item.key === selectedChannel.value))
         selectedChannel.value = available.find(item => item.key === pendingRequestChannel.value)?.key || available[0]?.key || ''
@@ -684,7 +697,7 @@ function contactFinance() {
   navigator.navigateTo(routes.content.help())
 }
 
-/** 恢复尚未确认的本地幂等键，避免网络中断后重复创建充值单。 */
+/** 普通充值恢复到账订阅和草稿；订单补款还需保留原请求供续付。 */
 function restorePendingRequest() {
   const pending = uni.getStorageSync(pendingStorageKey.value)
   if (
@@ -707,7 +720,7 @@ function restorePendingRequest() {
   pendingExpiresAt.value = String(pending.expiresAtUtc || '')
   nativeQrNow.value = Date.now()
   if (
-    (!pendingScan.value || !selectedChannel.value) &&
+    (!editingDraft.value || !selectedChannel.value) &&
     visiblePaymentChannels.value.some((item) => item.key === pendingRequestChannel.value && !item.disabled)
   ) {
     selectedChannel.value = pendingRequestChannel.value
@@ -741,7 +754,7 @@ function selectPaymentChannel(channel) {
     !visiblePaymentChannels.value.some((item) => item.key === channel.key && !item.disabled)
   )
     return
-  if (selectedChannel.value !== channel.key && pendingClientRequestId.value && !pendingScan.value) {
+  if (selectedChannel.value !== channel.key && pendingClientRequestId.value && !editingDraft.value) {
     uni.showToast({ title: t('account.recharge.retryOriginal'), icon: 'none' })
     return
   }
@@ -752,12 +765,12 @@ const orderTopUp = computed(() => Boolean(rechargeOrderId.value || rechargeCheck
 const negativePrincipal = computed(() =>
   finance.value?.canViewBalance && Number(finance.value.currentAccount?.cashBalance) < 0)
 
-/** 仅新建在线充值展示参加条件，已有付款单展示原单进度。 */
+/** 仅在有权查看的普通本金为负时解释本次无赠送。 */
 const bonusRuleKey = computed(() => {
   const channel = selectedPaymentChannel.value
-  if (orderTopUp.value || channel.receipt || pendingClientRequestId.value || pendingRechargeNo.value) return ''
+  if (orderTopUp.value || channel.receipt || (!editingDraft.value && pendingRechargeNo.value)) return ''
   if (!channel.key || channel.disabled) return ''
-  return negativePrincipal.value ? 'account.recharge.negativePrincipal' : 'account.recharge.bonusRule'
+  return negativePrincipal.value ? 'account.recharge.negativePrincipal' : ''
 })
 
 const eligibleTiers = computed(() => {
@@ -777,7 +790,7 @@ const matchedBonus = computed(() => {
   if (orderTopUp.value || selectedPaymentChannel.value.receipt) return 0
   const amount = rechargeAmount.value.trim()
   if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) return 0
-  if (sameScanDraft.value || (!pendingScan.value && pendingClientRequestId.value && pendingRequestAmount.value === amount))
+  if (pendingRechargeNo.value && !ordinaryDraft.value && pendingRequestAmount.value === amount)
     return pendingBonus.value
   return eligibleTiers.value.find(tier => tier.amount === Number(amount))?.bonusAmount ?? 0
 })
@@ -787,7 +800,7 @@ const creditedAmount = computed(() =>
 
 /** 扫码单仍由原请求标识保护，编辑草稿不能丢掉原单。 */
 function handleAmountChanged() {
-  if (pendingRechargeNo.value) return
+  if (pendingRechargeNo.value || (!orderTopUp.value && pendingClientRequestId.value)) return
   if (pendingRequestAmount.value && rechargeAmount.value !== pendingRequestAmount.value) clearPendingRequest()
 }
 
@@ -798,7 +811,7 @@ function selectQuickAmount(amount) {
   handleAmountChanged()
 }
 
-/** 创建或复用稳定的客户端请求标识，并持久化短时间的未确认支付上下文。 */
+/** 记录一次确认使用的请求号。只在补款重试或同一次确认内复用。 */
 function ensureClientRequestId(amount, channel, confirmedBonus) {
   if (
     pendingClientRequestId.value &&
@@ -827,6 +840,7 @@ function ensureClientRequestId(amount, channel, confirmedBonus) {
 
 /** 清理已不再可复用的本地充值幂等上下文。 */
 function clearPendingRequest() {
+  const requestId = pendingClientRequestId.value
   previousScanVisible.value = false
   replacingScan.value = false
   pendingExpiresAt.value = ''
@@ -836,16 +850,18 @@ function clearPendingRequest() {
   pendingClientRequestId.value = ''
   pendingRequestAmount.value = ''
   pendingRechargeNo.value = ''
-  uni.removeStorageSync(pendingStorageKey.value)
+  const storedId = uni.getStorageSync(pendingStorageKey.value)?.clientRequestId
+  if (orderTopUp.value || !storedId || storedId === requestId) uni.removeStorageSync(pendingStorageKey.value)
 }
 
-/** 保存服务端单号，恢复页面时只读查询此单，不重复调用创建接口。 */
+/** 保存本次单号供到账通知定位。其他页面已发起的新请求不被旧应答覆盖。 */
 function rememberRecharge(response) {
   if (!response.rechargeNo) return
   pendingRechargeStatus.value = Number(response.status ?? 5)
   pendingExpiresAt.value = String(response.expiresAtUtc || '')
   pendingRechargeNo.value = String(response.rechargeNo || '')
   const existing = uni.getStorageSync(pendingStorageKey.value) || {}
+  if (!orderTopUp.value && existing.clientRequestId && existing.clientRequestId !== pendingClientRequestId.value) return
   uni.setStorageSync(pendingStorageKey.value, {
     ...existing,
     userId: String(userStore.userId || ''),
@@ -924,6 +940,7 @@ async function launchRecharge(response, channel, isCurrent) {
     return
   }
   if (response.rechargeNo && lastFinalRecharge.value?.rechargeNo === response.rechargeNo) return
+  if (ordinaryDraft.value && ['mini_program', 'web_redirect'].includes(executed?.type)) return
   const confirmedStatus = await checkRechargeResult({ silent: true })
   if ([2, 3, 4].includes(confirmedStatus)) return
   await showPaymentResultPending()
@@ -1043,22 +1060,40 @@ function checkRechargeResult({ silent = false, afterCurrent = false } = {}) {
   return rechargeCheckPromise
 }
 
+/** 确认时突出实付金额，只在命中活动时列出赠送、合计和提现限制。 */
+function rechargeSummary(amount, bonus, channel) {
+  const rows = [{ label: t('account.recharge.amount'), value: money(amount), primary: true }]
+  if (bonus > 0) {
+    rows.push(
+      { label: t('account.recharge.bonusAmount'), value: '+' + money(bonus) },
+      { label: t('account.recharge.creditedTotal'), value: money(creditedAmount.value) },
+    )
+  }
+  let method = channel.title
+  if (channel.key === 'sqb_wechat') method = t('account.recharge.wechat')
+  if (channel.key === 'sqb_alipay') method = t('account.recharge.alipay')
+  rows.push({ label: t('account.recharge.paymentMethod'), value: method })
+  return { rows, note: bonus > 0 ? t('account.recharge.promoTerms') : '' }
+}
+
 /** 发起选定渠道 APP 充值，所有终态均以服务端回调或查单处理后的充值记录为准。 */
 async function startRecharge() {
-  if (rechargeLocked.value) return
-  if (pendingScan.value) {
+  if (rechargeLocked.value || pendingAction.value || !pageVisible) return
+  const startedBy = JSON.stringify([userStore.token, userStore.userId, userStore.dealerId])
+  const expectedRequest = pendingClientRequestId.value
+  if (!ordinaryDraft.value && pendingScan.value) {
     if (pendingBusy.value) return
     nativeQrNow.value = Date.now()
     if (sameScanDraft.value && canResumePayment.value) return actOnRecharge(false)
     return showPreviousScan(canCancelRecharge.value)
   }
-  if (pendingRechargeNo.value) return checkRechargeResult()
+  if (!ordinaryDraft.value && pendingRechargeNo.value) return checkRechargeResult()
   const initialAmount = rechargeAmount.value.trim()
   if (!/^\d+(?:\.\d{1,2})?$/.test(initialAmount) || Number(initialAmount) <= 0) {
     uni.showToast({ title: t('account.recharge.amountInvalid'), icon: 'none' })
     return
   }
-  if (pendingClientRequestId.value && pendingRequestChannel.value !== selectedChannel.value) {
+  if (orderTopUp.value && pendingClientRequestId.value && pendingRequestChannel.value !== selectedChannel.value) {
     uni.showToast({ title: t('account.recharge.retryOriginal'), icon: 'none' })
     return
   }
@@ -1070,7 +1105,8 @@ async function startRecharge() {
   } finally {
     confirmingRecharge.value = false
   }
-  if (!pageVisible) return
+  if (!pageVisible || startedBy !== JSON.stringify([userStore.token, userStore.userId, userStore.dealerId]) ||
+      pendingClientRequestId.value !== expectedRequest) return
   const channel = { ...selectedPaymentChannel.value }
   const channelIsAvailable = () =>
     visiblePaymentChannels.value.some((item) => item.key === channel.key && !item.disabled)
@@ -1108,11 +1144,7 @@ async function startRecharge() {
   try {
     const confirmed = await openAppDialog({
       title: t('account.recharge.confirmTitle'),
-      description: t(confirmedBonus ? 'account.recharge.confirmPromo' : 'account.recharge.confirmDescription', {
-        ...(confirmedBonus ? { gift: confirmedBonus, total: money(creditedAmount.value) } : {}),
-        amount: money(amount),
-        channel: channel.title,
-      }),
+      summary: rechargeSummary(amount, confirmedBonus, channel),
       confirmText: t('account.recharge.confirmAction'),
       cancelText: t('common.cancel'),
     })
@@ -1143,18 +1175,23 @@ async function startRecharge() {
         return
       }
     }
-    if (!isCurrent() || !channelIsAvailable()) return
-    const createRecharge = createAppRecharge
-    const response = await createRecharge({
+    if (!isCurrent() || !channelIsAvailable() || pendingClientRequestId.value !== expectedRequest ||
+        selectedChannel.value !== channel.key || rechargeAmount.value.trim() !== amount ||
+        matchedBonus.value !== confirmedBonus) return
+
+    // 一次明确确认只提交一次。普通充值只替换本地跟踪，不查询或取消旧单，补款沿用原请求。
+    if (!orderTopUp.value && (pendingClientRequestId.value || pendingRechargeNo.value)) clearPendingRequest()
+    const clientRequestId = ensureClientRequestId(amount, channel.key, confirmedBonus)
+    const response = await createAppRecharge({
       channel: channel.key,
       amount: Number(amount),
-      clientRequestId: ensureClientRequestId(amount, channel.key, confirmedBonus),
+      clientRequestId,
       orderTopUp: orderTopUp.value,
       confirmedBonus,
       fundAccountCode,
       ...(orderTopUp.value ? { purchaseOrderId: rechargeOrderId.value, purchaseBatchId: rechargeCheckoutBatchId.value } : {}),
     })
-    if (!isCurrent()) return
+    if (!isCurrent() || pendingClientRequestId.value !== clientRequestId) return
     createFinished = true
     createdRechargeNo = String(response.rechargeNo || '')
     rememberRecharge(response)
@@ -1171,6 +1208,13 @@ async function startRecharge() {
       return
     }
     if (!paymentActionReady(response.clientAction)) {
+      if (ordinaryDraft.value) {
+        // 这里已收到本次建单响应。没有可用的付款参数时保留原单，不误报为上一笔。
+        const needsLink = ['mini_program', 'web_redirect'].includes(channel.action)
+        const title = needsLink ? t('account.recharge.noPaymentLink') : t('account.recharge.paymentNotReady')
+        uni.showToast({ title, icon: 'none', duration: 3000 })
+        return
+      }
       await showPaymentResultPending()
       return
     }
@@ -1194,7 +1238,8 @@ async function startRecharge() {
 function showOnlinePaymentFeedback(error) {
   onlineFeedbackError.value = error
   onlineFeedbackPhase.value = pendingRechargeNo.value ? 'unknown' : 'error'
-  onlineFeedbackVisible.value = true
+  onlineFeedbackVisible.value = !ordinaryDraft.value
+  if (ordinaryDraft.value && pageVisible) uni.showToast({ title: paymentFailureMessage(error, t), icon: 'none' })
 }
 function retryOnlinePayment() {
   onlineFeedbackVisible.value = false
@@ -1256,7 +1301,7 @@ function copyNativeQrLink() {
 function showPaymentResultPending() {
   onlineFeedbackError.value = null
   onlineFeedbackPhase.value = 'unknown'
-  onlineFeedbackVisible.value = true
+  onlineFeedbackVisible.value = !ordinaryDraft.value
   return Promise.resolve()
 }
 

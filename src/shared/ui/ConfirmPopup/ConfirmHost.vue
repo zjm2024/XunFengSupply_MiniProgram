@@ -3,6 +3,7 @@
     :model-value="visible"
     :title="dialog.title"
     :description="dialog.description"
+    :summary="dialog.summary"
     :confirm-text="dialog.confirmText || undefined"
     :cancel-text="dialog.cancelText || undefined"
     :show-cancel="dialog.showCancel"

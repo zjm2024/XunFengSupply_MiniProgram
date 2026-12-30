@@ -6,6 +6,7 @@ const state = reactive({
   visible: false,
   title: '',
   description: '',
+  summary: null,
   confirmText: '',
   cancelText: '',
   showCancel: true,
@@ -20,6 +21,14 @@ export function openAppDialog(options = {}) {
   if (state.visible) settleAppDialog(false)
   state.title = String(options.title ?? '')
   state.description = String(options.description ?? options.content ?? '')
+  // 明细固定为打开时的文本快照，不在用户确认期间跟随业务数据变化。
+  const summary = options.summary
+  state.summary = Array.isArray(summary?.rows) && summary.rows.length ? {
+    rows: summary.rows.map(row => ({
+      label: String(row.label), value: String(row.value), primary: row.primary === true,
+    })),
+    note: String(summary.note ?? ''),
+  } : null
   state.confirmText = options.confirmText == null ? '' : String(options.confirmText)
   state.cancelText = options.cancelText == null ? '' : String(options.cancelText)
   state.showCancel = options.showCancel !== false
@@ -65,6 +74,7 @@ export function settleAppDialog(confirmed, hostId = null) {
   const result = state.input ? { confirmed: Boolean(confirmed), content: state.input.value } : Boolean(confirmed)
   state.resolve = null
   state.visible = false
+  state.summary = null
   state.input = null
   if (typeof resolve === 'function') resolve(result)
 }

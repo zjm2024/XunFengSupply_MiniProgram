@@ -83,14 +83,17 @@ export async function handlePendingRecharge({ rechargeNo, clientRequestId, cance
     ClientRequestId: clientRequestId,
   })
   if (!result || result.status == null || result.rechargeNo !== rechargeNo) throw new Error('Invalid recharge response')
-  return { ...normalizeRechargeAction(result), channelClosed: result.channelClosed === true }
+  return {
+    ...normalizeRechargeAction(result),
+    channelClosed: result.channelClosed === true,
+  }
 }
 
 function normalizeRechargeAction(result, fallbackChannel) {
   return {
     rechargeNo: String(result?.rechargeNo ?? ''),
     channel: String(result?.channel ?? fallbackChannel ?? ''),
-    status: Number(result?.status ?? 0),
+    status: Number(result?.status ?? 5),
     resultCertainty: Number(result?.resultCertainty ?? 0),
     clientAction: result?.clientAction ?? null,
     clientPayload: result?.clientPayload ?? null,
