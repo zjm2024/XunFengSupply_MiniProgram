@@ -34,23 +34,33 @@ export async function getWithdrawalAccounts() {
   return (await send('GetAccounts')).map(row => ({
     accountId: text(row, 'accountId'), accountName: text(row, 'accountName'),
     availableCash: Number(pick(row, 'availableCash')),
+    feeRatePercent: Number(pick(row, 'feeRatePercent') ?? NaN),
   }))
 }
 
 /** 同一笔表单重试保留客户端请求键，身份从登录会话读取。 */
 export function applyWithdrawal(form, clientRequestId) {
   return send('ApplyWithdrawal', { AccountId: form.accountId, BankCardId: form.bankCardId,
-    Amount: form.amount, ClientRequestId: clientRequestId })
+    Amount: form.amount,
+    ExpectedFeeRatePercent: form.feeRatePercent,
+    ClientRequestId: clientRequestId,
+  })
 }
 
 /** 分页读取经销商本人的提现申请。 */
 export async function getWithdrawalList(params) {
   const query = { ...page(params), ...(params.status == null ? {} : { Status: params.status }) }
+  if (params.withdrawalId) query.WithdrawalId = params.withdrawalId
   return paged(await send('GetWithdrawalList', query), row => ({
     withdrawalId: text(row, 'withdrawalId'), withdrawalNo: text(row, 'withdrawalNo'),
     accountName: text(row, 'accountName'), bankName: text(row, 'bankName'),
     accountLast4: text(row, 'accountLast4'), auditRemark: text(row, 'auditRemark'),
     createdAt: text(row, 'createdAt'), auditedAt: text(row, 'auditedAt'), amount: Number(pick(row, 'amount')),
+    feeRatePercent: Number(pick(row, 'feeRatePercent') ?? NaN),
+    feeAmount: Number(pick(row, 'feeAmount') ?? NaN),
+    payoutAmount: Number(pick(row, 'payoutAmount') ?? NaN),
+    heldAmount: Number(pick(row, 'heldAmount')),
+    shortfall: Number(pick(row, 'shortfall')),
     returnedAmount: Number(pick(row, 'returnedAmount')),
     status: Number(pick(row, 'status')), hasReceipt: Boolean(pick(row, 'hasReceipt')),
   }))

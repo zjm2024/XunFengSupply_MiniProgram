@@ -114,6 +114,7 @@ const filters = computed(() => [
   { label: t('account.fundFlow.transfers'), value: 'transfer' },
   { label: t('account.fundCenter.withdraw'), value: 'withdrawal' },
   { label: t('account.fundFlow.withdrawalReturn'), value: 'withdrawal_return' },
+  { label: t('account.refundDetail.flow'), value: 'recharge_refund' },
   { label: t('account.fundFlow.repayment'), value: 'credit_repayment' },
 ])
 const titleMap = computed(() => ({
@@ -124,6 +125,7 @@ const titleMap = computed(() => ({
   transfer: t('account.fundFlow.transfers'),
   withdrawal: t('account.withdrawal.paidEntry'),
   withdrawal_return: t('account.fundFlow.withdrawalReturn'),
+  recharge_refund: t('account.refundDetail.flow'),
   freeze: t('account.fundFlow.freeze'),
   unfreeze: t('account.fundFlow.unfreeze'),
   adjustment: t('account.fundFlow.adjustment'),
@@ -328,12 +330,12 @@ function formatMoney(value) {
   gap: 2px 8px;
 }
 .flow-title, .flow-amount { line-height: 24px; }
-.flow-title { flex: 1 1 96px; font-size: var(--type-label-size, 15px); }
+.flow-title { flex: 1 1 96px; }
 .flow-subline {
   margin-top: 4px;
   color: var(--type-secondary-color, #62666f);
-  font-size: var(--type-caption-size, 12px);
-  line-height: 18px;
+  font-size: var(--type-body-small-size, 13px);
+  line-height: var(--type-body-small-line-height, 20px);
 }
 .flow-amount, .flow-balance {
   flex: 0 0 auto;
@@ -355,8 +357,8 @@ function formatMoney(value) {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: 12px;
   color: var(--type-secondary-color, #62666f);
-  font-size: var(--type-body-small-size, 13px);
-  line-height: 1.5;
+  font-size: var(--type-body-size, 14px);
+  line-height: var(--type-body-line-height, 22px);
   overflow-wrap: anywhere;
 }
 .detail-value {
@@ -379,7 +381,6 @@ function formatMoney(value) {
 @media (min-width: 700px) {
   .flow-list { padding: 0 22px; }
   .flow-trigger { padding: 18px 0; column-gap: 12px; }
-  .flow-subline { font-size: var(--type-body-small-size, 13px); }
   .flow-details { padding: 16px; }
 }
 

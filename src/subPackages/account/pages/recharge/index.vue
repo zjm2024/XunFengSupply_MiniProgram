@@ -10,33 +10,72 @@
           <view v-if="rechargeOrderId || rechargeCheckoutBatchId" class="service-card order-recharge-context">
             <text class="section-title">{{ t('account.recharge.orderTopUp') }}</text>
             <text class="section-desc">{{ t('account.recharge.orderTopUpHint') }}</text>
-            <AppButton v-if="confirmedRechargeNo" block @tap="continueOrderPayment">{{
-              t('account.recharge.continueOrder')
-            }}</AppButton>
+            <AppButton v-if="confirmedRechargeNo" block @tap="continueOrderPayment">
+              {{ t('account.recharge.continueOrder') }}
+            </AppButton>
           </view>
-          <view v-if="pendingRechargeNo && !pendingScan && !ordinaryDraft" class="service-card pending-recharge">
+
+          <view
+            v-if="pendingRechargeNo && !pendingScan && !ordinaryDraft"
+            class="service-card pending-recharge"
+          >
             <text class="section-title" role="status">{{ pendingDisplay.title }}</text>
-            <AmountText v-if="pendingRequestAmount" class="pending-amount" :text="money(pendingRequestAmount)" />
+            <AmountText
+              v-if="pendingRequestAmount"
+              class="pending-amount"
+              :text="money(pendingRequestAmount)"
+            />
             <view v-if="pendingPaymentChannel" class="pending-method">
-              <AppIcon :name="pendingPaymentChannel.icon" :size="28" :color="pendingPaymentChannel.color"
-                :use-original-color="pendingPaymentChannel.useOriginalColor" />
+              <AppIcon
+                :name="pendingPaymentChannel.icon"
+                :size="28"
+                :color="pendingPaymentChannel.color"
+                :use-original-color="pendingPaymentChannel.useOriginalColor"
+              />
               <text>{{ pendingPaymentChannel.title }}</text>
             </view>
             <text class="section-desc" role="status">{{ pendingNotice || pendingDisplay.hint }}</text>
-            <AppButton v-if="canResumePayment" block :loading="pendingAction === 'resume'"
-              :disabled="pendingBusy" @tap="actOnRecharge(false)">
+            <AppButton
+              v-if="canResumePayment"
+              block
+              :loading="pendingAction === 'resume'"
+              :disabled="pendingBusy"
+              @tap="actOnRecharge(false)"
+            >
               {{ t('account.recharge.resumePayment') }}
             </AppButton>
-            <AppButton v-else block :loading="checkingRecharge" :disabled="pendingBusy" @tap="checkRechargeResult()">
+            <AppButton
+              v-else
+              block
+              :loading="checkingRecharge"
+              :disabled="pendingBusy"
+              @tap="checkRechargeResult()"
+            >
               {{ t(queryFailed ? 'account.recharge.refreshAgain' : 'account.recharge.checkProgress') }}
             </AppButton>
             <view class="pending-tools">
-              <AppButton v-if="canCancelRecharge" variant="secondary" :loading="pendingAction === 'cancel'"
-                :disabled="pendingBusy" @tap="actOnRecharge(true)">
-                {{ t(pendingRechargeStatus === 5 || pendingExpired || queryFailed ? 'account.recharge.verifyCancel' : 'account.recharge.cancelPayment') }}
+              <AppButton
+                v-if="canCancelRecharge"
+                variant="secondary"
+                :loading="pendingAction === 'cancel'"
+                :disabled="pendingBusy"
+                @tap="actOnRecharge(true)"
+              >
+                {{
+                  t(
+                    pendingRechargeStatus === 5 || pendingExpired || queryFailed
+                      ? 'account.recharge.verifyCancel'
+                      : 'account.recharge.cancelPayment',
+                  )
+                }}
               </AppButton>
-              <AppButton v-if="canResumePayment" variant="ghost" :loading="checkingRecharge"
-                :disabled="pendingBusy" @tap="checkRechargeResult()">
+              <AppButton
+                v-if="canResumePayment"
+                variant="ghost"
+                :loading="checkingRecharge"
+                :disabled="pendingBusy"
+                @tap="checkRechargeResult()"
+              >
                 {{ t('account.recharge.checkProgress') }}
               </AppButton>
               <AppButton v-else variant="ghost" @tap="leaveRecharge">
@@ -44,14 +83,16 @@
               </AppButton>
             </view>
           </view>
+
           <view class="service-card recharge-overview">
             <view class="section-head">
               <text class="balance-label">{{ t('account.recharge.availableBalance') }}</text>
-              <view class="records-entry"
-                ><AppButton size="sm" variant="ghost" @tap="goToRecords"
-                  ><text>{{ t('account.recharge.records') }}</text
-                  ><AppIcon name="chevron-right" :size="14" /></AppButton
-              ></view>
+              <view class="records-entry">
+                <AppButton size="sm" variant="ghost" @tap="goToRecords">
+                  <text>{{ t('account.recharge.records') }}</text>
+                  <AppIcon name="chevron-right" :size="14" />
+                </AppButton>
+              </view>
             </view>
 
             <view class="recharge-balance">
@@ -72,23 +113,24 @@
               </view>
             </button>
           </view>
+
           <view v-if="!pendingRechargeNo || pendingScan || ordinaryDraft" class="service-card recharge-entry">
             <view class="recharge-form">
               <text class="form-label">{{ t('account.recharge.amount') }}</text>
               <view class="amount-input-wrap">
                 <text class="amount-currency" aria-hidden="true">¥</text>
-                <input
-                  :aria-label="t('account.recharge.amount')"
-                  :placeholder-style="$inputPlaceholderStyle"
+                <FinanceAmountInput
+                  :label="t('account.recharge.amount')"
                   v-model="rechargeAmount"
+                  prominent
                   class="amount-input"
-                  type="digit"
+                  :integer-digits="0"
                   :placeholder="t('account.recharge.amountPlaceholder')"
-                  placeholder-class="amount-placeholder"
                   :disabled="rechargeReadOnly"
-                  @input="handleAmountChanged"
+                  @change="handleAmountChanged"
                 />
               </view>
+
               <view v-if="amountChoices.length" class="quick-amounts">
                 <button
                   v-for="choice in amountChoices"
@@ -101,7 +143,9 @@
                   @tap="selectQuickAmount(choice.amount)"
                 >
                   <text>{{ choice.amount.toLocaleString('zh-CN') }}</text>
-                  <text v-if="choice.bonusAmount > 0" class="tier-gift">{{ t('account.recharge.tierGift', { gift: choice.bonusAmount }) }}</text>
+                  <text v-if="choice.bonusAmount > 0" class="tier-gift">
+                    {{ t('account.recharge.tierGift', { gift: choice.bonusAmount }) }}
+                  </text>
                 </button>
               </view>
             </view>
@@ -127,38 +171,69 @@
                   hover-class="none"
                   @tap="selectPaymentChannel(channel)"
                 >
-                  <AppIcon :name="channel.icon" :size="28" :color="channel.color" :use-original-color="channel.useOriginalColor" />
+                  <AppIcon
+                    :name="channel.icon"
+                    :size="28"
+                    :color="channel.color"
+                    :use-original-color="channel.useOriginalColor"
+                  />
                   <text class="channel-title">{{ channel.title }}</text>
-                  <text v-if="channel.disabled" class="channel-unavailable">{{ t('account.recharge.channelUnavailable') }}</text>
-                  <view v-else class="channel-check" :class="{ 'is-selected': selectedChannel === channel.key }" aria-hidden="true">
+                  <text v-if="channel.disabled" class="channel-unavailable">
+                    {{ t('account.recharge.channelUnavailable') }}
+                  </text>
+                  <view
+                    v-else
+                    class="channel-check"
+                    :class="{ 'is-selected': selectedChannel === channel.key }"
+                    aria-hidden="true"
+                  >
                     <AppIcon v-if="selectedChannel === channel.key" name="check" :size="14" color="#FFFFFF" />
                   </view>
                 </button>
               </view>
             </view>
+
             <AppButton
               v-if="!selectedPaymentChannel.disabled"
               class="recharge-submit"
               block
               :loading="submitting || pendingAction === 'resume'"
-              :disabled="rechargeReadOnly || selectedPaymentChannel.disabled || (pendingScan && !ordinaryDraft && pendingBusy)"
+              :disabled="
+                rechargeReadOnly ||
+                waitingForBalance ||
+                selectedPaymentChannel.disabled ||
+                (pendingScan && !ordinaryDraft && pendingBusy)
+              "
               @tap="startRecharge"
             >
               <text>{{ rechargeButtonText }}</text>
             </AppButton>
-            <view v-if="paymentSupportHint" class="service-note"
-              ><AppIcon class="service-note-icon" name="info" :size="16" /><text class="service-note-copy">{{ paymentSupportHint }}</text></view
+            <AppButton
+              v-if="showFormRetry"
+              size="sm"
+              variant="ghost"
+              :disabled="rechargeLocked"
+              @tap="retryForm"
             >
+              {{ t('common.retry') }}
+            </AppButton>
+            <view v-if="paymentSupportHint" class="service-note">
+              <AppIcon class="service-note-icon" name="info" :size="16" />
+              <text class="service-note-copy">{{ paymentSupportHint }}</text>
+            </view>
           </view>
         </view>
       </AppContent>
     </template>
+
     <template #overlay>
       <ConfirmPopup
         presentation="action-sheet"
         v-model="transferVisible"
         :title="t('account.recharge.uploadTransfer')"
-        :confirm-text="confirmingRecharge ? t('account.recharge.sendingReceipt') : t('account.recharge.submitTransfer')"
+        :confirm-text="
+          confirmingRecharge ? t('account.recharge.sendingReceipt') : t('account.recharge.submitTransfer')
+        "
         :confirm-disabled="!receiptPreview || choosingReceipt || confirmingRecharge"
         :dismiss-disabled="confirmingRecharge"
         :close-on-overlay="false"
@@ -170,7 +245,12 @@
             <text class="transfer-label">{{ t('account.recharge.amount') }}</text>
             <AmountText :text="money(transferAmount)" />
           </view>
-          <button v-if="!receiptPreview" class="transfer-pick" :disabled="choosingReceipt" @click="pickReceipt">
+          <button
+            v-if="!receiptPreview"
+            class="transfer-pick"
+            :disabled="choosingReceipt"
+            @click="pickReceipt"
+          >
             <AppIcon name="upload" :size="26" color="#d7192d" />
             <text>{{ t('account.recharge.chooseReceipt') }}</text>
             <text class="transfer-hint">{{ t('account.recharge.receiptFormat') }}</text>
@@ -178,8 +258,12 @@
           <template v-else>
             <image class="transfer-image" :src="receiptPreview" mode="aspectFit" @click="previewReceipt" />
             <view class="transfer-actions">
-              <button :disabled="choosingReceipt || confirmingRecharge" @click="previewReceipt">{{ t('account.recharge.previewReceipt') }}</button>
-              <button :disabled="choosingReceipt || confirmingRecharge" @click="pickReceipt">{{ t('account.recharge.replaceReceipt') }}</button>
+              <button :disabled="choosingReceipt || confirmingRecharge" @click="previewReceipt">
+                {{ t('account.recharge.previewReceipt') }}
+              </button>
+              <button :disabled="choosingReceipt || confirmingRecharge" @click="pickReceipt">
+                {{ t('account.recharge.replaceReceipt') }}
+              </button>
             </view>
           </template>
           <text class="transfer-hint">{{ t('account.recharge.receiptGuide') }}</text>
@@ -201,6 +285,7 @@
         @retry="retryOnlinePayment"
         @check="checkRechargeResult()"
       />
+
       <ConfirmPopup
         v-if="pendingScan && !ordinaryDraft"
         v-model="previousScanVisible"
@@ -211,25 +296,42 @@
       >
         <view class="pending-recharge">
           <AmountText class="pending-amount" :text="money(pendingRequestAmount)" />
-          <text class="native-qr-number">{{ t('account.recharge.qrNumber', { number: pendingRechargeNo }) }}</text>
+          <text class="native-qr-number">
+            {{ t('account.recharge.qrNumber', { number: pendingRechargeNo }) }}
+          </text>
           <text class="section-title" role="status">{{ pendingDisplay.title }}</text>
           <text class="section-desc" role="status">{{ previousScanHint }}</text>
-          <AppButton v-if="canResumePayment && !replacingScan" block :disabled="pendingBusy"
-            :loading="pendingAction === 'resume'" @tap="actOnRecharge(false)">
+          <AppButton
+            v-if="canResumePayment && !replacingScan"
+            block
+            :disabled="pendingBusy"
+            :loading="pendingAction === 'resume'"
+            @tap="actOnRecharge(false)"
+          >
             {{ t('account.recharge.scanAgain') }}
           </AppButton>
           <view class="pending-tools">
-            <AppButton v-if="canCancelRecharge" variant="secondary" :disabled="pendingBusy"
-              :loading="pendingAction === 'cancel'" @tap="actOnRecharge(true)">
+            <AppButton
+              v-if="canCancelRecharge"
+              variant="secondary"
+              :disabled="pendingBusy"
+              :loading="pendingAction === 'cancel'"
+              @tap="actOnRecharge(true)"
+            >
               {{ t('account.recharge.verifyCancel') }}
             </AppButton>
-            <AppButton :variant="canResumePayment && !replacingScan ? 'ghost' : 'primary'"
-              :loading="checkingRecharge" :disabled="pendingBusy" @tap="checkRechargeResult()">
+            <AppButton
+              :variant="canResumePayment && !replacingScan ? 'ghost' : 'primary'"
+              :loading="checkingRecharge"
+              :disabled="pendingBusy"
+              @tap="checkRechargeResult()"
+            >
               {{ t(queryFailed ? 'account.recharge.refreshAgain' : 'account.recharge.checkProgress') }}
             </AppButton>
           </view>
         </view>
       </ConfirmPopup>
+
       <ConfirmPopup
         presentation="action-sheet"
         v-model="nativeQrVisible"
@@ -243,11 +345,14 @@
             <text class="finance-meta">{{ t('account.recharge.amount') }}</text>
             <AmountText class="native-qr-amount" :text="money(nativeQrAmount)" />
           </view>
-          <text class="native-qr-number">{{
-            t('account.recharge.qrNumber', { number: nativeQrNumber })
-          }}</text>
+          <text class="native-qr-number">
+            {{ t('account.recharge.qrNumber', { number: nativeQrNumber }) }}
+          </text>
+
           <view v-if="nativeQrStatus === 2" class="native-qr-result" role="status">
-            <view class="native-qr-success"><AppIcon name="check" :size="40" color="#168A52" /></view>
+            <view class="native-qr-success">
+              <AppIcon name="check" :size="40" color="#168A52" />
+            </view>
             <text class="native-qr-result-title">{{ t('account.recharge.successTitle') }}</text>
             <text class="native-qr-result-hint">{{ t('account.recharge.creditedHint') }}</text>
           </view>
@@ -255,12 +360,13 @@
             <text class="native-qr-result-title">{{ t('account.recharge.closedTitle') }}</text>
             <text class="native-qr-result-hint">{{ t('account.recharge.closedHint') }}</text>
           </view>
-          <text v-else class="native-qr-hint">{{
-            t(nativeQrExpired ? 'account.recharge.qrExpired' : 'account.recharge.qrHint')
-          }}</text>
-          <text v-if="nativeQrCountdown && ![2, 3, 4].includes(nativeQrStatus)" class="native-qr-hint">{{
-            t('account.recharge.qrRemaining', { time: nativeQrCountdown })
-          }}</text>
+          <text v-else class="native-qr-hint">
+            {{ t(nativeQrExpired ? 'account.recharge.qrExpired' : 'account.recharge.qrHint') }}
+          </text>
+          <text v-if="nativeQrCountdown && ![2, 3, 4].includes(nativeQrStatus)" class="native-qr-hint">
+            {{ t('account.recharge.qrRemaining', { time: nativeQrCountdown }) }}
+          </text>
+
           <view v-if="![2, 3, 4].includes(nativeQrStatus) && !nativeQrExpired" class="native-qr-code">
             <view v-for="(row, rowIndex) in nativeQrMatrix" :key="rowIndex" class="native-qr-row">
               <view
@@ -276,19 +382,21 @@
             block
             variant="secondary"
             @tap="copyNativeQrLink"
-            >{{ t('account.recharge.qrCopyLink') }}</AppButton
           >
+            {{ t('account.recharge.qrCopyLink') }}
+          </AppButton>
           <AppButton
             v-if="![2, 3, 4].includes(nativeQrStatus)"
             block
             :loading="checkingRecharge"
             :disabled="checkingRecharge"
             @tap="checkRechargeResult()"
-            >{{ t(checkingRecharge ? 'account.recharge.checking' : 'account.recharge.checkPaid') }}</AppButton
           >
-          <AppButton v-else block variant="ghost" @tap="closeNativeQr">{{
-            t('account.recharge.qrClose')
-          }}</AppButton>
+            {{ t(checkingRecharge ? 'account.recharge.checking' : 'account.recharge.checkPaid') }}
+          </AppButton>
+          <AppButton v-else block variant="ghost" @tap="closeNativeQr">
+            {{ t('account.recharge.qrClose') }}
+          </AppButton>
         </view>
       </ConfirmPopup>
     </template>
@@ -298,8 +406,10 @@
 <script setup>
 import { computed, ref, watch, onScopeDispose } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
+
 import { t, getLocale } from '@/shared/i18n/index.js'
 import '@/subPackages/account/i18n/register.js'
+
 import AppButton from '@/shared/ui/AppButton/AppButton.vue'
 import AmountText from '@/shared/ui/AmountText/AmountText.vue'
 import ConfirmPopup from '@/shared/ui/ConfirmPopup/ConfirmPopup.vue'
@@ -307,8 +417,10 @@ import { formatFinanceAmount as money } from '../../model/financeDisplay.js'
 import AppHeader from '@/shared/ui/AppHeader/AppHeader.vue'
 import AppPageShell from '@/shared/ui/AppPageShell/AppPageShell.vue'
 import AppContent from '@/shared/ui/AppContent/AppContent.vue'
+import FinanceAmountInput from '../../components/FinanceAmountInput.vue'
 import AppIcon from '@/shared/ui/AppIcon/AppIcon.vue'
 import OnlinePaymentStatusPopup from '@/shared/payments/OnlinePaymentStatusPopup.vue'
+
 import { paymentFailureMessage } from '@/shared/payments/paymentFeedback.js'
 import {
   ensurePaymentAvailable,
@@ -316,10 +428,17 @@ import {
   paymentActionReady,
   normalizePaymentPlatform,
 } from '@/shared/payments/paymentClient.js'
+
 import { chooseReceipt } from '../../api/settlementFiles.js'
 import { allowedAmount, submitBankRecharge } from '../../api/settlement.js'
 import { getPaymentOptions, clearPaymentOptionsCache } from '@/shared/api/paymentOptions.js'
-import { createAppRecharge, handlePendingRecharge, getRechargeStatus, getDealerFinanceContext } from '@/shared/api/dealerFinance.js'
+import {
+  createAppRecharge,
+  handlePendingRecharge,
+  getRechargeStatus,
+  getDealerFinanceContext,
+} from '@/shared/api/dealerFinance.js'
+
 import { DEALER_PERMISSIONS, useUserStore } from '@/shared/session/userStore.js'
 import { navigator } from '@/app/navigation/navigator.js'
 import { routes } from '@/app/config/routes.js'
@@ -331,43 +450,72 @@ import { registerSessionCleanup, unregisterSessionCleanup } from '@/shared/sessi
 
 const uniPlatform = normalizePaymentPlatform(uni.getSystemInfoSync().uniPlatform)
 const userStore = useUserStore()
+
 const finance = ref(userStore.financeContext)
-let financeGeneration = 0
+const financeRead = createFormRead(() => {
+  finance.value = null
+  userStore.updateFinanceContext()
+})
+const channelRead = createFormRead(clearChannels)
+
 const quickAmounts = ref([])
 const tiers = ref([])
 const pendingBonus = ref(0)
 const paymentChannels = ref([])
-const canUseReceipt = computed(() =>
-  !rechargeOrderId.value && !rechargeCheckoutBatchId.value &&
-  !pendingClientRequestId.value && !pendingRechargeNo.value &&
-  userStore.hasPermission(DEALER_PERMISSIONS.BALANCE_VIEW) &&
-  userStore.hasPermission(DEALER_PERMISSIONS.BANK_RECHARGE),
+
+const canUseReceipt = computed(
+  () =>
+    !rechargeOrderId.value &&
+    !rechargeCheckoutBatchId.value &&
+    !pendingClientRequestId.value &&
+    !pendingRechargeNo.value &&
+    userStore.hasPermission(DEALER_PERMISSIONS.BALANCE_VIEW) &&
+    userStore.hasPermission(DEALER_PERMISSIONS.BANK_RECHARGE),
 )
+
 const visiblePaymentChannels = computed(() =>
-  paymentChannels.value.filter(channel => channel.receipt ? canUseReceipt.value : userStore.hasPermission('ONLINE_RECHARGE')).map((channel) => ({
-    ...channel,
-    title: getLocale() === 'en-US' ? channel.nameEn || channel.name : channel.name,
-    color: channel.receipt ? '#000000' : ['alipay', 'alipay_mini'].includes(channel.provider) ? '#1677FF' : '#1AAD19',
-    useOriginalColor: channel.receipt || channel.useOriginalColor,
-    icon: channel.receipt ? 'pay-bank-transfer' : ['pay-wechat', 'pay-alipay'].includes(channel.icon) ? channel.icon : 'wallet',
-    disabled: availableProviders.value?.[channel.provider] === false,
-  })),
+  paymentChannels.value
+    .filter((channel) => (channel.receipt ? canUseReceipt.value : userStore.hasPermission('ONLINE_RECHARGE')))
+    .map((channel) => ({
+      ...channel,
+      title: getLocale() === 'en-US' ? channel.nameEn || channel.name : channel.name,
+      color: channel.receipt
+        ? '#000000'
+        : ['alipay', 'alipay_mini'].includes(channel.provider)
+          ? '#1677FF'
+          : '#1AAD19',
+      useOriginalColor: channel.receipt || channel.useOriginalColor,
+      icon: channel.receipt
+        ? 'pay-bank-transfer'
+        : ['pay-wechat', 'pay-alipay'].includes(channel.icon)
+          ? channel.icon
+          : 'wallet',
+      disabled: availableProviders.value?.[channel.provider] === false,
+    })),
 )
+
 const rechargeAmount = ref('')
 const submitting = ref(false)
+
 const transferVisible = ref(false)
 const transferAmount = ref('')
 const receiptPreview = ref('')
 const choosingReceipt = ref(false)
 const transferError = ref('')
 let transferDraft = null
+
 const confirmingRecharge = ref(false)
 const rechargeLocked = computed(() => submitting.value || confirmingRecharge.value)
-const rechargeReadOnly = computed(() =>
-  rechargeLocked.value || Boolean(pendingAction.value) || (Boolean(pendingRechargeNo.value) && !pendingScan.value && !ordinaryDraft.value),
+const rechargeReadOnly = computed(
+  () =>
+    rechargeLocked.value ||
+    Boolean(pendingAction.value) ||
+    (Boolean(pendingRechargeNo.value) && !pendingScan.value && !ordinaryDraft.value),
 )
+
 const selectedChannel = ref('')
 const availableProviders = ref(null)
+
 const pendingClientRequestId = ref('')
 const pendingRequestAmount = ref('')
 const pendingRequestChannel = ref('')
@@ -375,6 +523,7 @@ const pendingOrderId = ref(null)
 const pendingRechargeStorageKey = 'finance:pending-app-recharge'
 const rechargeOrderId = ref(null)
 const rechargeCheckoutBatchId = ref(null)
+
 const pendingStorageKey = computed(() => {
   if (rechargeCheckoutBatchId.value) {
     return `${pendingRechargeStorageKey}:checkout:${rechargeCheckoutBatchId.value}:default`
@@ -383,9 +532,11 @@ const pendingStorageKey = computed(() => {
     ? `${pendingRechargeStorageKey}:order:${rechargeOrderId.value}`
     : pendingRechargeStorageKey
 })
-const onlineFeedbackVisible = ref(false),
-  onlineFeedbackPhase = ref('error'),
-  onlineFeedbackError = ref(null)
+
+const onlineFeedbackVisible = ref(false)
+const onlineFeedbackPhase = ref('error')
+const onlineFeedbackError = ref(null)
+
 const nativeQrVisible = ref(false)
 const nativeQrLink = ref('')
 const nativeQrNumber = ref('')
@@ -394,6 +545,7 @@ const nativeQrMatrix = ref([])
 const nativeQrStatus = ref(0)
 const nativeQrExpiresAt = ref('')
 const nativeQrNow = ref(Date.now())
+
 const nativeQrSeconds = computed(() => {
   const expires = parseUtcToLocal(nativeQrExpiresAt.value).getTime()
   return Number.isFinite(expires) ? Math.max(0, Math.ceil((expires - nativeQrNow.value) / 1000)) : null
@@ -408,6 +560,7 @@ const nativeQrCountdown = computed(() =>
 )
 let nativeQrTimer = null
 let nativeQrExpiryChecked = ''
+
 const pendingRechargeNo = ref('')
 const previousScanVisible = ref(false)
 const replacingScan = ref(false)
@@ -417,12 +570,16 @@ const pendingNotice = ref('')
 const queryFailed = ref(false)
 const checkingRecharge = ref(false)
 const pendingAction = ref('')
-const pendingBusy = computed(() => Boolean(pendingAction.value) || checkingRecharge.value || rechargeLocked.value)
+const pendingBusy = computed(
+  () => Boolean(pendingAction.value) || checkingRecharge.value || rechargeLocked.value,
+)
 const confirmedRechargeNo = ref('')
 const lastFinalRecharge = ref(null)
 let rechargeCheckPromise = null
+
 let pageVisible = true
 let successNoticePending = false
+
 const rechargeRealtime = createRechargeRealtime({
   getToken: () => userStore.token,
   refresh: ({ reason } = {}) => {
@@ -439,19 +596,18 @@ function syncRechargeRealtime() {
     rechargeRealtime.start(pendingRechargeNo.value)
   else rechargeRealtime.stop()
 }
+
 const rechargeCleanupKey = 'finance-recharge-' + Date.now() + '-' + Math.random().toString(36).slice(2)
+
 /** 统一退出会话钩子主动关闭缓存页连接，并清除该页所有待支付显示上下文。 */
 function resetRechargeSession() {
   clearTransfer()
-  financeGeneration++
+  stopFormReads()
   finance.value = null
-  tiers.value = []
+  clearChannels()
   pendingBonus.value = 0
-  channelGeneration++
-  paymentChannels.value = []
   selectedChannel.value = ''
   rechargeAmount.value = ''
-  quickAmounts.value = []
   clearPaymentOptionsCache()
   stopNativeQrClock()
   rechargeRealtime.stop()
@@ -464,19 +620,26 @@ function resetRechargeSession() {
   successNoticePending = false
   clearPendingRequest()
 }
+
 registerSessionCleanup(rechargeCleanupKey, resetRechargeSession)
 onScopeDispose(() => {
   clearTransfer()
   pageVisible = false
-  financeGeneration++
+  detachReturnEvents()
+  stopFormReads()
   stopNativeQrClock()
   rechargeRealtime.stop()
   unregisterSessionCleanup(rechargeCleanupKey)
 })
+
 watch(() => pendingRechargeNo.value, syncRechargeRealtime)
-watch(canUseReceipt, allowed => {
-  if (!allowed) clearTransfer()
-}, { flush: 'sync' })
+watch(
+  canUseReceipt,
+  (allowed) => {
+    if (!allowed) clearTransfer()
+  },
+  { flush: 'sync' },
+)
 watch(
   () => [userStore.token, userStore.userId, userStore.dealerId],
   ([token, userId, dealerId], previous) => {
@@ -495,25 +658,43 @@ watch(
 )
 
 // 普通线上单只订阅到账变化，允许独立编辑下一笔。订单及批次补款仍由原单控制。
-const ordinaryDraft = computed(() => !orderTopUp.value && Boolean(pendingRechargeNo.value) &&
-  [0, 1, 5].includes(pendingRechargeStatus.value))
-const editingDraft = computed(() => ordinaryDraft.value || pendingScan.value ||
-  (!orderTopUp.value && !pendingRechargeNo.value && Boolean(pendingClientRequestId.value)))
+const ordinaryDraft = computed(
+  () =>
+    !orderTopUp.value && Boolean(pendingRechargeNo.value) && [0, 1, 5].includes(pendingRechargeStatus.value),
+)
+const editingDraft = computed(
+  () =>
+    ordinaryDraft.value ||
+    pendingScan.value ||
+    (!orderTopUp.value && !pendingRechargeNo.value && Boolean(pendingClientRequestId.value)),
+)
 
 // 补款处理原单时使用原渠道。
 const pendingPaymentChannel = computed(() =>
-  visiblePaymentChannels.value.find(item => item.key === pendingRequestChannel.value),
+  visiblePaymentChannels.value.find((item) => item.key === pendingRequestChannel.value),
 )
+
 // 截止时间只影响续付展示。过期和离开页面均不能释放原单。
-const pendingExpired = computed(() => Boolean(pendingExpiresAt.value) &&
-  parseUtcToLocal(pendingExpiresAt.value).getTime() <= nativeQrNow.value)
-const canCancelRecharge = computed(() =>
-  userStore.hasPermission('ONLINE_RECHARGE') && Boolean(pendingClientRequestId.value) && [0, 5].includes(pendingRechargeStatus.value),
+const pendingExpired = computed(
+  () =>
+    Boolean(pendingExpiresAt.value) && parseUtcToLocal(pendingExpiresAt.value).getTime() <= nativeQrNow.value,
 )
-const canResumePayment = computed(() =>
-  userStore.hasPermission('ONLINE_RECHARGE') && pendingRechargeStatus.value === 0 && !pendingExpired.value && !queryFailed.value &&
-  Boolean(pendingPaymentChannel.value) && !pendingPaymentChannel.value.disabled,
+const canCancelRecharge = computed(
+  () =>
+    userStore.hasPermission('ONLINE_RECHARGE') &&
+    Boolean(pendingClientRequestId.value) &&
+    [0, 5].includes(pendingRechargeStatus.value),
 )
+const canResumePayment = computed(
+  () =>
+    userStore.hasPermission('ONLINE_RECHARGE') &&
+    pendingRechargeStatus.value === 0 &&
+    !pendingExpired.value &&
+    !queryFailed.value &&
+    Boolean(pendingPaymentChannel.value) &&
+    !pendingPaymentChannel.value.disabled,
+)
+
 const pendingDisplay = computed(() => {
   if (pendingRechargeStatus.value === 1)
     return { title: t('account.recharge.processingTitle'), hint: t('account.recharge.processingHint') }
@@ -535,13 +716,20 @@ function leaveRecharge() {
 }
 
 // 扫码单凭证与表单草稿分离，渠道暂时下线也要能查看旧单。
-const pendingScan = computed(() => Boolean(pendingRechargeNo.value) &&
-  (pendingRequestChannel.value === 'wechat_native' || pendingPaymentChannel.value?.native ||
-    pendingRechargeNo.value === nativeQrNumber.value))
-const sameScanDraft = computed(() => pendingScan.value &&
-  selectedChannel.value === pendingRequestChannel.value &&
-  /^\d+(?:\.\d{1,2})?$/.test(rechargeAmount.value.trim()) &&
-  Number(rechargeAmount.value) === Number(pendingRequestAmount.value))
+const pendingScan = computed(
+  () =>
+    Boolean(pendingRechargeNo.value) &&
+    (pendingRequestChannel.value === 'wechat_native' ||
+      pendingPaymentChannel.value?.native ||
+      pendingRechargeNo.value === nativeQrNumber.value),
+)
+const sameScanDraft = computed(
+  () =>
+    pendingScan.value &&
+    selectedChannel.value === pendingRequestChannel.value &&
+    /^\d+(?:\.\d{1,2})?$/.test(rechargeAmount.value.trim()) &&
+    Number(rechargeAmount.value) === Number(pendingRequestAmount.value),
+)
 const previousScanHint = computed(() => {
   if (pendingNotice.value) return pendingNotice.value
   if (replacingScan.value && canCancelRecharge.value) return t('account.recharge.replaceScanHint')
@@ -573,8 +761,12 @@ const rechargeButtonText = computed(() => {
   if (selectedPaymentChannel.value.receipt) return t('account.recharge.uploadTransfer')
   return submitting.value ? t('account.recharge.starting') : t('account.recharge.start')
 })
+
 const paymentSupportHint = computed(() => {
-  if (!visiblePaymentChannels.value.length) return t('account.recharge.noPaymentMethod')
+  if (!visiblePaymentChannels.value.length) {
+    if (recoverForm.value && channelRead.status.value !== 'ready') return ''
+    return t('account.recharge.noPaymentMethod')
+  }
   if (!selectedPaymentChannel.value.title) return ''
   if (selectedPaymentChannel.value.receipt) return ''
   if (selectedPaymentChannel.value.native) return t('account.recharge.wechatNativeHint')
@@ -594,6 +786,14 @@ onLoad((options = {}) => {
     if (Number(options.amount) > 0) rechargeAmount.value = Number(options.amount).toFixed(2)
   }
   if (typeof options.channel === 'string') selectedChannel.value = options.channel
+  // #ifdef H5
+  if (uniPlatform === 'h5' && recoverForm.value && typeof window !== 'undefined') {
+    returnPage = topPage()
+    if (!returnPage) return
+    window.addEventListener('pagehide', cachePage)
+    window.addEventListener('pageshow', restoreCachedPage)
+  }
+  // #endif
 })
 
 /** 继续订单收银台，扣款仍需用户确认并由后端重新检查订单状态。 */
@@ -603,94 +803,211 @@ function continueOrderPayment() {
   else if (rechargeOrderId.value) navigator.redirectTo(routes.order.pay(rechargeOrderId.value))
 }
 
-onShow(() => {
+const recoverForm = computed(() => !orderTopUp.value && ['app', 'h5'].includes(uniPlatform))
+let formActive = false
+let returnPage = null
+
+// #ifdef H5
+/** 同一路径可能同时保留普通充值和补款页，按页面实例区分各自的恢复事件。 */
+function topPage() {
+  const pages = getCurrentPages()
+  return pages[pages.length - 1]
+}
+
+function cachePage(event) {
+  if (event.persisted && pageVisible) hideRecharge()
+}
+
+function restoreCachedPage(event) {
+  if (event.persisted && returnPage && userStore.token) showRecharge()
+}
+// #endif
+
+function detachReturnEvents() {
+  // #ifdef H5
+  if (returnPage && typeof window !== 'undefined') {
+    returnPage = null
+    window.removeEventListener('pagehide', cachePage)
+    window.removeEventListener('pageshow', restoreCachedPage)
+  }
+  // #endif
+}
+
+/** H5 历史恢复和前台事件共用入口，只允许可见栈顶实例读取一次。 */
+function showRecharge() {
+  if (recoverForm.value && formActive) return
+  // #ifdef H5
+  if (returnPage && (returnPage !== topPage() || globalThis.document?.visibilityState === 'hidden')) return
+  // #endif
+
+  formActive = true
   pageVisible = true
   if (nativeQrVisible.value) startNativeQrClock()
   if (successNoticePending) announceRechargeSuccess()
-  loadFinance()
+
+  const attempt = recoverForm.value ? 0 : -1
+  loadFinance(attempt)
   restorePendingRequest()
-  loadRechargeChannels(true)
+  loadRechargeChannels(true, attempt)
   checkPaymentAvailability()
+
   if (ordinaryDraft.value) {
     previousScanVisible.value = false
     onlineFeedbackVisible.value = false
   } else if (pendingRechargeNo.value) checkRechargeResult({ silent: true })
   syncRechargeRealtime()
-})
-onHide(() => {
-  financeGeneration++
+}
+
+function hideRecharge() {
+  stopFormReads()
   previousScanVisible.value = false
   closeNativeQr()
   pageVisible = false
   rechargeRealtime.stop()
-})
+}
+
+onShow(showRecharge)
+onHide(hideRecharge)
 onUnload(() => {
+  detachReturnEvents()
   clearTransfer()
-  financeGeneration++
+  stopFormReads()
   stopNativeQrClock()
   pageVisible = false
   rechargeRealtime.stop()
 })
 
-let channelGeneration = 0
-async function loadRechargeChannels(refresh = false) {
-  const current = ++channelGeneration
-  const identity = JSON.stringify([userStore.userId, userStore.dealerId, userStore.token])
-  try {
-    const ui = await getPaymentOptions({
-      scene: 'recharge', platform: uniPlatform, refresh,
+const retryDelays = [800, 2200]
+const waitingForBalance = computed(() => recoverForm.value && financeRead.status.value === 'loading')
+
+const showFormRetry = computed(
+  () => recoverForm.value && (channelRead.status.value === 'failed' || financeRead.status.value === 'failed'),
+)
+
+/** 每项展示数据独立计次。隐藏、切号及新的读取会使旧响应和定时器失效。 */
+function createFormRead(clearUnauthorized) {
+  const status = ref('idle')
+  let generation = 0
+  let timer
+
+  function stop() {
+    generation++
+    clearTimeout(timer)
+    status.value = 'idle'
+  }
+
+  async function read(load, apply, attempt) {
+    if (!pageVisible) return
+    clearTimeout(timer)
+    const current = ++generation
+    const { userId, dealerId, token } = userStore
+    const active = () =>
+      pageVisible && current === generation && userId === userStore.userId && dealerId === userStore.dealerId
+    status.value = 'loading'
+    let result
+    let error
+    try {
+      result = await load()
+    } catch (cause) {
+      error = cause
+    }
+    if (!active()) return
+    // 补款和小程序延续原规则，令牌变更只丢弃旧响应。
+    if (!recoverForm.value && token !== userStore.token) return
+    if (result && token === userStore.token) {
+      apply(result)
+      status.value = 'ready'
+      return true
+    }
+
+    if (
+      recoverForm.value &&
+      token === userStore.token &&
+      ['auth', 'permission', 'frozen'].includes(error?.kind)
+    ) {
+      clearUnauthorized()
+      status.value = 'failed'
+      return false
+    }
+    // 同一账号刷新令牌时丢弃原结果。仅展示读取可重试，确认和提交不进入定时器。
+    const retryable =
+      token !== userStore.token ||
+      error?.errorCode === 'STALE_SESSION_RESPONSE' ||
+      error?.retryable === true ||
+      (!error?.kind && error?.retryable !== false)
+    if (retryable && userStore.token && recoverForm.value && attempt >= 0 && attempt < retryDelays.length) {
+      timer = setTimeout(() => {
+        if (active() && userStore.token) read(load, apply, attempt + 1)
+      }, retryDelays[attempt])
+    } else {
+      status.value = 'failed'
+    }
+    return false
+  }
+
+  return { status, read, stop }
+}
+
+function stopFormReads() {
+  formActive = false
+  financeRead.stop()
+  channelRead.stop()
+}
+
+/** 自动恢复耗尽后仅手动重读失败项，不触发支付或查单。 */
+function retryForm() {
+  if (!pageVisible || rechargeLocked.value || !showFormRetry.value) return
+  if (financeRead.status.value === 'failed') loadFinance()
+  if (channelRead.status.value === 'failed') loadRechargeChannels(true)
+}
+
+async function loadRechargeChannels(refresh = false, attempt = -1) {
+  const load = () =>
+    getPaymentOptions({
+      scene: 'recharge',
+      platform: uniPlatform,
+      refresh,
       includeReceipt: !rechargeOrderId.value && !rechargeCheckoutBatchId.value,
     })
-    if (
-      !pageVisible ||
-      current !== channelGeneration ||
-      identity !== JSON.stringify([userStore.userId, userStore.dealerId, userStore.token])
-    )
-      return
-    paymentChannels.value = ui.methods
-    quickAmounts.value = ui.quickAmounts
-    tiers.value = ui.methods.some(channel => !channel.receipt) ? ui.tiers : []
-    if (editingDraft.value) {
-      const available = visiblePaymentChannels.value.filter(item => !item.disabled)
-      if (!available.some(item => item.key === selectedChannel.value))
-        selectedChannel.value = available.find(item => item.key === pendingRequestChannel.value)?.key || available[0]?.key || ''
-    } else if (pendingClientRequestId.value) selectedChannel.value = pendingRequestChannel.value
-    else if (!selectedChannel.value) selectedChannel.value = visiblePaymentChannels.value.find(item => !item.disabled)?.key || ''
-    else if (!visiblePaymentChannels.value.some(item => item.key === selectedChannel.value)) selectedChannel.value = ''
-  } catch {
-    // 失败响应也只属于发起它的页面代际和账号，不能清空后来已确认的渠道和快捷金额。
-    if (
-      !pageVisible ||
-      current !== channelGeneration ||
-      identity !== JSON.stringify([userStore.userId, userStore.dealerId, userStore.token])
-    )
-      return
-    paymentChannels.value = []
-    quickAmounts.value = []
-    tiers.value = []
-  }
+  const loaded = await channelRead.read(
+    load,
+    (ui) => {
+      paymentChannels.value = ui.methods
+      quickAmounts.value = ui.quickAmounts
+      tiers.value = ui.methods.some((channel) => !channel.receipt) ? ui.tiers : []
+      if (editingDraft.value) {
+        const available = visiblePaymentChannels.value.filter((item) => !item.disabled)
+        if (!available.some((item) => item.key === selectedChannel.value))
+          selectedChannel.value =
+            available.find((item) => item.key === pendingRequestChannel.value)?.key || available[0]?.key || ''
+      } else if (pendingClientRequestId.value) selectedChannel.value = pendingRequestChannel.value
+      else if (!selectedChannel.value)
+        selectedChannel.value = visiblePaymentChannels.value.find((item) => !item.disabled)?.key || ''
+      else if (!visiblePaymentChannels.value.some((item) => item.key === selectedChannel.value))
+        selectedChannel.value = ''
+    },
+    attempt,
+  )
+  if (loaded === false && !recoverForm.value) clearChannels()
+  return loaded
+}
+
+function clearChannels() {
+  paymentChannels.value = []
+  quickAmounts.value = []
+  tiers.value = []
 }
 
 /** 余额只接受当前可见页面、当前登录主体最后一次读取的结果。 */
-async function loadFinance() {
-  if (!pageVisible) return
-  const current = ++financeGeneration
-  const { userId, dealerId, token } = userStore
-  try {
-    const context = await getDealerFinanceContext()
-    if (
-      !pageVisible ||
-      current !== financeGeneration ||
-      userStore.userId !== userId ||
-      userStore.dealerId !== dealerId ||
-      userStore.token !== token
-    )
-      return
-    finance.value = context
-    userStore.updateFinanceContext(context)
-  } catch {
-    // 余额展示刷新失败时保留最近一次可信值，不记录接口原始异常或改变充值结果。
-  }
+function loadFinance(attempt = -1) {
+  return financeRead.read(
+    getDealerFinanceContext,
+    (context) => {
+      finance.value = context
+      userStore.updateFinanceContext(context)
+    },
+    attempt,
+  )
 }
 
 function contactFinance() {
@@ -703,7 +1020,8 @@ function restorePendingRequest() {
   if (
     !pending ||
     !pending.clientRequestId ||
-    !Number.isFinite(pending.confirmedBonus) || pending.confirmedBonus < 0 ||
+    !Number.isFinite(pending.confirmedBonus) ||
+    pending.confirmedBonus < 0 ||
     (pending.userId && pending.userId !== String(userStore.userId || '')) ||
     (pending.dealerId && pending.dealerId !== String(userStore.dealerId || ''))
   ) {
@@ -762,8 +1080,9 @@ function selectPaymentChannel(channel) {
 }
 
 const orderTopUp = computed(() => Boolean(rechargeOrderId.value || rechargeCheckoutBatchId.value))
-const negativePrincipal = computed(() =>
-  finance.value?.canViewBalance && Number(finance.value.currentAccount?.cashBalance) < 0)
+const negativePrincipal = computed(
+  () => finance.value?.canViewBalance && Number(finance.value.currentAccount?.cashBalance) < 0,
+)
 
 /** 仅在有权查看的普通本金为负时解释本次无赠送。 */
 const bonusRuleKey = computed(() => {
@@ -778,11 +1097,11 @@ const eligibleTiers = computed(() => {
   if (orderTopUp.value || !channel.key || channel.receipt || channel.disabled) return []
   // 普通本金为负时不能参与赠送，零赠送档位仍是普通充值快捷金额。
   return !Number.isFinite(finance.value?.currentAccount?.cashBalance) || negativePrincipal.value
-    ? tiers.value.filter(tier => tier.bonusAmount === 0)
+    ? tiers.value.filter((tier) => tier.bonusAmount === 0)
     : tiers.value
 })
 const amountChoices = computed(() => {
-  const amounts = new Map(quickAmounts.value.map(amount => [amount, { amount, bonusAmount: 0 }]))
+  const amounts = new Map(quickAmounts.value.map((amount) => [amount, { amount, bonusAmount: 0 }]))
   for (const tier of eligibleTiers.value) amounts.set(tier.amount, tier)
   return [...amounts.values()].sort((left, right) => left.amount - right.amount)
 })
@@ -792,10 +1111,10 @@ const matchedBonus = computed(() => {
   if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) return 0
   if (pendingRechargeNo.value && !ordinaryDraft.value && pendingRequestAmount.value === amount)
     return pendingBonus.value
-  return eligibleTiers.value.find(tier => tier.amount === Number(amount))?.bonusAmount ?? 0
+  return eligibleTiers.value.find((tier) => tier.amount === Number(amount))?.bonusAmount ?? 0
 })
-const creditedAmount = computed(() =>
-  (Math.round(Number(rechargeAmount.value) * 100) + Math.round(matchedBonus.value * 100)) / 100,
+const creditedAmount = computed(
+  () => (Math.round(Number(rechargeAmount.value) * 100) + Math.round(matchedBonus.value * 100)) / 100,
 )
 
 /** 扫码单仍由原请求标识保护，编辑草稿不能丢掉原单。 */
@@ -861,7 +1180,12 @@ function rememberRecharge(response) {
   pendingExpiresAt.value = String(response.expiresAtUtc || '')
   pendingRechargeNo.value = String(response.rechargeNo || '')
   const existing = uni.getStorageSync(pendingStorageKey.value) || {}
-  if (!orderTopUp.value && existing.clientRequestId && existing.clientRequestId !== pendingClientRequestId.value) return
+  if (
+    !orderTopUp.value &&
+    existing.clientRequestId &&
+    existing.clientRequestId !== pendingClientRequestId.value
+  )
+    return
   uni.setStorageSync(pendingStorageKey.value, {
     ...existing,
     userId: String(userStore.userId || ''),
@@ -884,7 +1208,10 @@ function applyRechargeResult(response) {
   const status = Number(response.status ?? 5)
   if (status !== pendingRechargeStatus.value && ![2, 3, 4].includes(status)) {
     const saved = uni.getStorageSync(pendingStorageKey.value)
-    if (saved?.rechargeNo === pendingRechargeNo.value && saved.clientRequestId === pendingClientRequestId.value)
+    if (
+      saved?.rechargeNo === pendingRechargeNo.value &&
+      saved.clientRequestId === pendingClientRequestId.value
+    )
       uni.setStorageSync(pendingStorageKey.value, { ...saved, status })
   }
   pendingRechargeStatus.value = status
@@ -931,7 +1258,8 @@ async function launchRecharge(response, channel, isCurrent) {
   const executed = await executePaymentAction(response.clientAction, {
     invalidMessage: t('account.recharge.createFailed', { channel: channel.title }),
     unavailableMessage: t('account.recharge.unavailableContent', { channel: channel.title }),
-    expectedType: channel.action, expectedChannel: channel.key,
+    expectedType: channel.action,
+    expectedChannel: channel.key,
     isCurrent,
   })
   if (!isCurrent() || pendingRechargeNo.value !== response.rechargeNo) return
@@ -959,9 +1287,14 @@ async function actOnRecharge(cancel) {
   const user = userStore.userId
   const dealer = userStore.dealerId
   if (!rechargeNo || !clientRequestId) return
-  const isCurrent = () => pageVisible && key === pendingStorageKey.value &&
-    token === userStore.token && user === userStore.userId && dealer === userStore.dealerId &&
-    rechargeNo === pendingRechargeNo.value && clientRequestId === pendingClientRequestId.value
+  const isCurrent = () =>
+    pageVisible &&
+    key === pendingStorageKey.value &&
+    token === userStore.token &&
+    user === userStore.userId &&
+    dealer === userStore.dealerId &&
+    rechargeNo === pendingRechargeNo.value &&
+    clientRequestId === pendingClientRequestId.value
   pendingAction.value = cancel ? 'cancel' : 'resume'
   try {
     if (cancel) {
@@ -982,17 +1315,31 @@ async function actOnRecharge(cancel) {
       await loadFinance()
       return
     }
-    if ([3, 4].includes(result.status) || (result.channelClosed && (result.status === 0 || (cancel && result.status === 5)))) {
+    if (
+      [3, 4].includes(result.status) ||
+      (result.channelClosed && (result.status === 0 || (cancel && result.status === 5)))
+    ) {
       applyRechargeResult({ ...result, status: result.channelClosed ? 4 : result.status })
       closeNativeQr()
       onlineFeedbackVisible.value = false
-      uni.showToast({ title: t(cancel && (result.status === 4 || result.channelClosed)
-        ? 'account.recharge.cancelled' : 'account.recharge.closedTitle'), icon: 'none' })
+      uni.showToast({
+        title: t(
+          cancel && (result.status === 4 || result.channelClosed)
+            ? 'account.recharge.cancelled'
+            : 'account.recharge.closedTitle',
+        ),
+        icon: 'none',
+      })
       return
     }
-    if (!cancel && result.status === 0 && canResumePayment.value &&
-        channel.key === pendingPaymentChannel.value?.key && paymentActionReady(result.clientAction) &&
-        parseUtcToLocal(result.expiresAtUtc).getTime() > Date.now()) {
+    if (
+      !cancel &&
+      result.status === 0 &&
+      canResumePayment.value &&
+      channel.key === pendingPaymentChannel.value?.key &&
+      paymentActionReady(result.clientAction) &&
+      parseUtcToLocal(result.expiresAtUtc).getTime() > Date.now()
+    ) {
       await launchRecharge(result, channel, isCurrent)
       return
     }
@@ -1021,8 +1368,11 @@ function checkRechargeResult({ silent = false, afterCurrent = false } = {}) {
   const statusToken = userStore.token
   const statusUser = userStore.userId
   const statusDealer = userStore.dealerId
-  const isCurrent = () => pendingRechargeNo.value === rechargeNo &&
-    userStore.token === statusToken && userStore.userId === statusUser && userStore.dealerId === statusDealer
+  const isCurrent = () =>
+    pendingRechargeNo.value === rechargeNo &&
+    userStore.token === statusToken &&
+    userStore.userId === statusUser &&
+    userStore.dealerId === statusDealer
   if (!rechargeNo) return Promise.resolve(null)
   checkingRecharge.value = true
   rechargeCheckPromise = (async () => {
@@ -1034,7 +1384,8 @@ function checkRechargeResult({ silent = false, afterCurrent = false } = {}) {
       applyRechargeResult(response)
       if (response.status === 2) await loadFinance()
       else if (!nativeQrVisible.value && !onlineFeedbackVisible.value && ![3, 4].includes(response.status)) {
-        if (!silent && pageVisible && unchanged) uni.showToast({ title: t('account.recharge.refreshUnchanged'), icon: 'none' })
+        if (!silent && pageVisible && unchanged)
+          uni.showToast({ title: t('account.recharge.refreshUnchanged'), icon: 'none' })
       } else if (!silent && pageVisible)
         uni.showToast({
           title: t(
@@ -1078,7 +1429,7 @@ function rechargeSummary(amount, bonus, channel) {
 
 /** 发起选定渠道 APP 充值，所有终态均以服务端回调或查单处理后的充值记录为准。 */
 async function startRecharge() {
-  if (rechargeLocked.value || pendingAction.value || !pageVisible) return
+  if (rechargeLocked.value || pendingAction.value || !pageVisible || waitingForBalance.value) return
   const startedBy = JSON.stringify([userStore.token, userStore.userId, userStore.dealerId])
   const expectedRequest = pendingClientRequestId.value
   if (!ordinaryDraft.value && pendingScan.value) {
@@ -1093,7 +1444,11 @@ async function startRecharge() {
     uni.showToast({ title: t('account.recharge.amountInvalid'), icon: 'none' })
     return
   }
-  if (orderTopUp.value && pendingClientRequestId.value && pendingRequestChannel.value !== selectedChannel.value) {
+  if (
+    orderTopUp.value &&
+    pendingClientRequestId.value &&
+    pendingRequestChannel.value !== selectedChannel.value
+  ) {
     uni.showToast({ title: t('account.recharge.retryOriginal'), icon: 'none' })
     return
   }
@@ -1101,17 +1456,31 @@ async function startRecharge() {
   const selectedBeforeRefresh = { ...selectedPaymentChannel.value }
   confirmingRecharge.value = true
   try {
-    await loadRechargeChannels(true)
+    // 保留的渠道仅用于显示，下单必须拿到本次刷新结果。余额读取失败时也重新确认账户和赠送条件。
+    const channelsReady = await loadRechargeChannels(true)
+    const financeReady =
+      channelsReady && recoverForm.value && financeRead.status.value === 'failed' ? await loadFinance() : true
+    if (recoverForm.value && (!channelsReady || !financeReady)) {
+      if (pageVisible && (channelsReady === false || financeReady === false))
+        uni.showToast({ title: t('common.errors.operation'), icon: 'none' })
+      return
+    }
   } finally {
     confirmingRecharge.value = false
   }
-  if (!pageVisible || startedBy !== JSON.stringify([userStore.token, userStore.userId, userStore.dealerId]) ||
-      pendingClientRequestId.value !== expectedRequest) return
+  if (
+    !pageVisible ||
+    startedBy !== JSON.stringify([userStore.token, userStore.userId, userStore.dealerId]) ||
+    pendingClientRequestId.value !== expectedRequest
+  )
+    return
   const channel = { ...selectedPaymentChannel.value }
   const channelIsAvailable = () =>
     visiblePaymentChannels.value.some((item) => item.key === channel.key && !item.disabled)
-  const selectionChanged = selectedBeforeRefresh.key &&
-    (channel.key !== selectedBeforeRefresh.key || (selectedBeforeRefresh.action && channel.action !== selectedBeforeRefresh.action))
+  const selectionChanged =
+    selectedBeforeRefresh.key &&
+    (channel.key !== selectedBeforeRefresh.key ||
+      (selectedBeforeRefresh.action && channel.action !== selectedBeforeRefresh.action))
   if (!channelIsAvailable() || channel.receipt || selectionChanged) {
     uni.showToast({
       title: t('account.recharge.unavailableTitle', {
@@ -1175,9 +1544,15 @@ async function startRecharge() {
         return
       }
     }
-    if (!isCurrent() || !channelIsAvailable() || pendingClientRequestId.value !== expectedRequest ||
-        selectedChannel.value !== channel.key || rechargeAmount.value.trim() !== amount ||
-        matchedBonus.value !== confirmedBonus) return
+    if (
+      !isCurrent() ||
+      !channelIsAvailable() ||
+      pendingClientRequestId.value !== expectedRequest ||
+      selectedChannel.value !== channel.key ||
+      rechargeAmount.value.trim() !== amount ||
+      matchedBonus.value !== confirmedBonus
+    )
+      return
 
     // 一次明确确认只提交一次。普通充值只替换本地跟踪，不查询或取消旧单，补款沿用原请求。
     if (!orderTopUp.value && (pendingClientRequestId.value || pendingRechargeNo.value)) clearPendingRequest()
@@ -1189,7 +1564,9 @@ async function startRecharge() {
       orderTopUp: orderTopUp.value,
       confirmedBonus,
       fundAccountCode,
-      ...(orderTopUp.value ? { purchaseOrderId: rechargeOrderId.value, purchaseBatchId: rechargeCheckoutBatchId.value } : {}),
+      ...(orderTopUp.value
+        ? { purchaseOrderId: rechargeOrderId.value, purchaseBatchId: rechargeCheckoutBatchId.value }
+        : {}),
     })
     if (!isCurrent() || pendingClientRequestId.value !== clientRequestId) return
     createFinished = true
@@ -1231,7 +1608,9 @@ async function startRecharge() {
     else showOnlinePaymentFeedback(error)
   } finally {
     submitting.value = false
-    if (isCurrent()) await loadFinance()
+    // 外跳后由页面恢复事件刷新，避免离开时的额外请求覆盖返回时的新读取。
+    const external = ['mini_program', 'web_redirect'].includes(channel.action)
+    if (isCurrent() && !(recoverForm.value && external && ordinaryDraft.value)) await loadFinance()
   }
 }
 
@@ -1239,7 +1618,8 @@ function showOnlinePaymentFeedback(error) {
   onlineFeedbackError.value = error
   onlineFeedbackPhase.value = pendingRechargeNo.value ? 'unknown' : 'error'
   onlineFeedbackVisible.value = !ordinaryDraft.value
-  if (ordinaryDraft.value && pageVisible) uni.showToast({ title: paymentFailureMessage(error, t), icon: 'none' })
+  if (ordinaryDraft.value && pageVisible)
+    uni.showToast({ title: paymentFailureMessage(error, t), icon: 'none' })
 }
 function retryOnlinePayment() {
   onlineFeedbackVisible.value = false
@@ -1306,7 +1686,13 @@ function showPaymentResultPending() {
 }
 
 function openTransfer() {
-  if (transferVisible.value || rechargeReadOnly.value || !canUseReceipt.value || !selectedPaymentChannel.value.receipt) return
+  if (
+    transferVisible.value ||
+    rechargeReadOnly.value ||
+    !canUseReceipt.value ||
+    !selectedPaymentChannel.value.receipt
+  )
+    return
   const amount = rechargeAmount.value.trim()
   if (!allowedAmount(amount, Number.MAX_SAFE_INTEGER / 100)) {
     uni.showToast({ title: t('account.recharge.amountInvalid'), icon: 'none' })
@@ -1331,9 +1717,17 @@ function clearTransfer() {
 
 // 相册返回或切换登录后，旧弹框的回单不得写进新申请。
 function matchesTransfer(draft) {
-  return draft && draft === transferDraft && draft.token && draft.token === userStore.token &&
-    draft.userId === userStore.userId && draft.dealerId === userStore.dealerId &&
-    draft.amount === rechargeAmount.value.trim() && draft.channel === selectedChannel.value && canUseReceipt.value
+  return (
+    draft &&
+    draft === transferDraft &&
+    draft.token &&
+    draft.token === userStore.token &&
+    draft.userId === userStore.userId &&
+    draft.dealerId === userStore.dealerId &&
+    draft.amount === rechargeAmount.value.trim() &&
+    draft.channel === selectedChannel.value &&
+    canUseReceipt.value
+  )
 }
 
 async function pickReceipt() {
@@ -1367,9 +1761,17 @@ async function submitTransfer() {
   confirmingRecharge.value = true
   transferError.value = ''
   try {
-    await loadRechargeChannels(true)
+    const loaded = await loadRechargeChannels(true)
     if (!pageVisible || draft !== transferDraft) return
-    if (!matchesTransfer(draft) || !selectedPaymentChannel.value.receipt || selectedPaymentChannel.value.disabled) {
+    if (recoverForm.value && !loaded) {
+      transferError.value = t('common.errors.operation')
+      return
+    }
+    if (
+      !matchesTransfer(draft) ||
+      !selectedPaymentChannel.value.receipt ||
+      selectedPaymentChannel.value.disabled
+    ) {
       transferError.value = t('account.recharge.channelUnavailable')
       return
     }
@@ -1391,7 +1793,6 @@ async function submitTransfer() {
   }
 }
 
-
 function goToRecords() {
   navigator.navigateTo(routes.account.rechargeRecords())
 }
@@ -1401,6 +1802,7 @@ function goToRecords() {
 @use '@/shared/styles/disabledButton.scss' as disabled;
 @import '../finance-ui.scss';
 @import '@/shared/payments/payment-choice.scss';
+
 .recharge-page {
   display: grid;
   width: 100%;
@@ -1409,20 +1811,24 @@ function goToRecords() {
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
 }
+
 .balance-label {
   color: var(--type-secondary-color, #62666f);
   font-size: var(--type-body-size, 14px);
   line-height: 1.5;
 }
+
 .recharge-balance {
   min-width: 0;
   padding-top: 4px;
 }
+
 .recharge-balance-value {
   font-size: var(--type-display-size, 28px);
   font-weight: 700;
   line-height: 1.3;
 }
+
 .service-card {
   min-width: 0;
   padding: 16px;
@@ -1430,9 +1836,11 @@ function goToRecords() {
   border-radius: var(--radius-card, 16px);
   box-shadow: 0 4px 14px rgba(32, 53, 84, .035);
 }
+
 .recharge-overview {
   @include finance-silver;
 }
+
 .previous-scan {
   display: flex;
   align-items: center;
@@ -1450,7 +1858,11 @@ function goToRecords() {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.previous-scan::after { border: 0; }
+
+.previous-scan::after {
+  border: 0;
+}
+
 .previous-scan-link {
   display: flex;
   flex-shrink: 0;
@@ -1458,6 +1870,7 @@ function goToRecords() {
   margin-left: 8px;
   color: var(--primary-color, #d7192d);
 }
+
 .pending-recharge {
   display: flex;
   flex-direction: column;
@@ -1465,12 +1878,14 @@ function goToRecords() {
   gap: 10px;
   text-align: center;
 }
+
 .pending-amount {
   max-width: 100%;
   font-size: var(--type-money-display-size, 28px);
   line-height: 1.3;
   font-weight: var(--font-weight-bold, 700);
 }
+
 .pending-method {
   display: flex;
   align-items: center;
@@ -1481,7 +1896,13 @@ function goToRecords() {
   font-weight: var(--font-weight-medium, 500);
   overflow-wrap: anywhere;
 }
-.pending-recharge .section-desc { margin: 2px 0 8px; max-width: 100%; text-wrap: pretty; }
+
+.pending-recharge .section-desc {
+  margin: 2px 0 8px;
+  max-width: 100%;
+  text-wrap: pretty;
+}
+
 .pending-tools {
   width: 100%;
   display: flex;
@@ -1489,6 +1910,7 @@ function goToRecords() {
   align-items: center;
   gap: 8px;
 }
+
 .pending-tools :deep(.app-button) {
   min-width: 0;
   flex: 1 1 112px;
@@ -1498,41 +1920,57 @@ function goToRecords() {
   line-height: 1.45;
   white-space: normal;
 }
-.pending-tools :deep(.variant-ghost) { color: var(--type-secondary-color, #62666f); }
+
+.pending-tools :deep(.variant-ghost) {
+  color: var(--type-secondary-color, #62666f);
+}
+
 .native-qr-content :deep(.app-button[disabled]),
 .pending-recharge :deep(.app-button[disabled]),
-.recharge-entry :deep(.app-button[disabled]) { @include payment-inactive; }
+.recharge-entry :deep(.app-button[disabled]) {
+  @include payment-inactive;
+}
+
 .order-recharge-context {
   display: grid;
   gap: 8px;
 }
+
 .section-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
 }
+
 .section-head > :first-child {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
 .records-entry {
   justify-self: end;
   min-width: 0;
 }
+
 .records-entry :deep(.app-button) {
   margin: 0;
   gap: 4px;
   padding-right: 0;
   color: var(--type-secondary-color, #62666f);
 }
-.form-label { display: block; }
+
+.form-label {
+  display: block;
+}
+
 .section-title,
 .form-label {
   font-size: var(--type-card-title-size, 16px);
   font-weight: var(--font-weight-semibold, 600);
   line-height: 1.4;
 }
+
 .section-desc,
 .service-note {
   color: var(--type-secondary-color, #62666f);
@@ -1540,7 +1978,11 @@ function goToRecords() {
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
-.recharge-form { min-width: 0; }
+
+.recharge-form {
+  min-width: 0;
+}
+
 .amount-input-wrap {
   display: flex;
   align-items: center;
@@ -1549,27 +1991,25 @@ function goToRecords() {
   border-bottom: 1px solid var(--color-border-default, #e5e7eb);
   color: var(--type-title-color, #1b1c20);
 }
+
 .amount-input-wrap:focus-within {
   border-bottom-color: var(--color-brand, #d7192d);
 }
+
 .amount-currency {
   flex: none;
   margin-right: 8px;
   font-size: var(--type-page-title-size, 20px);
   font-weight: var(--font-weight-semibold, 600);
 }
+
 .amount-input {
+  --amount-input-height: 56px;
   flex: 1;
   min-width: 0;
   height: 56px;
-  font-size: var(--type-display-size, 28px);
-  font-weight: var(--font-weight-semibold, 600);
-  font-variant-numeric: tabular-nums;
 }
-.amount-placeholder {
-  font-size: var(--type-body-size, 14px);
-  font-weight: 400;
-}
+
 .bonus-rule {
   display: flex;
   align-items: flex-start;
@@ -1578,13 +2018,24 @@ function goToRecords() {
   font-size: var(--type-body-small-size, 13px);
   line-height: 20px;
 }
-.rule-icon { flex: none; margin: 2px 6px 0 0; }
-.rule-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.rule-icon {
+  flex: none;
+  margin: 2px 6px 0 0;
+}
+
+.rule-copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .quick-amounts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
+
 .quick-amount {
   display: flex;
   flex-direction: column;
@@ -1606,67 +2057,109 @@ function goToRecords() {
   font-weight: var(--font-weight-medium, 500);
   font-variant-numeric: tabular-nums;
 }
+
 .quick-amount.active:not([disabled]) {
   border-color: var(--color-brand, #d7192d);
   color: var(--color-brand, #d7192d);
   background: var(--color-brand-soft, #fff1f2);
   font-weight: var(--font-weight-semibold, 600);
 }
-.quick-amount[disabled] { @include payment-inactive; }
-.quick-amount.active[disabled] { border-color: var(--border-color-dark, #c7c9ce) !important; }
-.quick-amount[disabled] .tier-gift { color: inherit; }
-.quick-amount--pressed { opacity: .75; }
+
+.quick-amount[disabled] {
+  @include payment-inactive;
+}
+
+.quick-amount.active[disabled] {
+  border-color: var(--border-color-dark, #c7c9ce) !important;
+}
+
+.quick-amount[disabled] .tier-gift {
+  color: inherit;
+}
+
+.quick-amount--pressed {
+  opacity: .75;
+}
+
 .quick-amount::after {
   border: 0;
 }
-.channel-section { margin-top: 20px; }
+
+.channel-section {
+  margin-top: 20px;
+}
+
 .channel-picker {
   display: grid;
   gap: 0;
   margin-top: 6px;
 }
+
 .channel-card {
   @include payment-row;
 }
-.channel-card + .channel-card { border-top: 1px solid var(--border-light, #eef0f3); }
-.channel-title { flex: 1; min-width: 0; margin-left: 10px; }
+
+.channel-card + .channel-card {
+  border-top: 1px solid var(--border-light, #eef0f3);
+}
+
+.channel-title {
+  flex: 1;
+  min-width: 0;
+  margin-left: 10px;
+}
+
 .channel-unavailable {
   max-width: 48%;
   margin-left: 8px;
   text-align: right;
   font-size: var(--type-body-small-size, 13px);
 }
-.channel-check { @include payment-mark; }
+
+.channel-check {
+  @include payment-mark;
+}
+
 .service-note {
   display: flex;
   align-items: flex-start;
   gap: 6px;
   margin-top: 12px;
 }
-.service-note-copy { flex: 1; min-width: 0; }
+
+.service-note-copy {
+  flex: 1;
+  min-width: 0;
+}
+
 .service-note-icon {
   flex: none;
   margin-top: 2px;
 }
+
 .recharge-submit {
   min-height: 50px;
   margin-top: 20px;
 }
+
 @media (min-width: 700px) {
   .service-card {
     padding: 22px;
   }
 }
+
 .native-qr-content {
   display: grid;
   gap: 8px;
   min-width: 0;
 }
+
 .native-qr-summary {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
 }
+
 .native-qr-number {
   display: block;
   overflow-wrap: anywhere;
@@ -1674,12 +2167,14 @@ function goToRecords() {
   font-size: var(--type-caption-size, 12px);
   line-height: 18px;
 }
+
 .native-qr-hint {
   display: block;
   color: #6f7680;
   font-size: var(--type-caption-size, 12px);
   line-height: 18px;
 }
+
 .native-qr-code {
   display: flex;
   width: 208px;
@@ -1694,26 +2189,31 @@ function goToRecords() {
   border: 1px solid #eceef1;
   border-radius: var(--radius-card, 14px);
 }
+
 .native-qr-row {
   display: flex;
   min-height: 0;
   flex: 1;
 }
+
 .native-qr-cell {
   min-width: 0;
   min-height: 0;
   flex: 1;
   background: #fff;
 }
+
 .native-qr-cell.dark {
   background: #14171c;
 }
+
 .native-qr-amount {
   margin-left: 8px;
   font-size: var(--type-money-total-size, 24px);
   font-weight: var(--font-weight-bold, 700);
   font-variant-numeric: tabular-nums;
 }
+
 .native-qr-result {
   display: flex;
   align-items: center;
@@ -1721,6 +2221,7 @@ function goToRecords() {
   padding: 28px 6px;
   text-align: center;
 }
+
 .native-qr-success {
   display: flex;
   align-items: center;
@@ -1731,12 +2232,14 @@ function goToRecords() {
   border-radius: 50%;
   background: #eaf7ef;
 }
+
 .native-qr-result-title {
   display: block;
   font-size: var(--type-page-title-size, 20px);
   line-height: 28px;
   font-weight: var(--font-weight-bold, 700);
 }
+
 .native-qr-result-hint {
   display: block;
   margin-top: 10px;
@@ -1745,15 +2248,18 @@ function goToRecords() {
   line-height: 21px;
   overflow-wrap: anywhere;
 }
+
 @media (max-height: 600px) {
   .native-qr-content {
     gap: 6px;
   }
+
   .native-qr-code {
     width: 184px;
     height: 184px;
   }
 }
+
 .funding-notice {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1764,20 +2270,23 @@ function goToRecords() {
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
+
 .tier-gift {
   font-size: var(--type-caption-size, 12px);
   color: var(--color-brand-600, #b91224);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+
 .transfer-content {
   display: flex;
   flex-direction: column;
   gap: 12px;
   color: var(--type-body-color, #1b1c20);
-  font-size: 14px;
+  font-size: var(--type-body-size, 14px);
   line-height: 1.5;
 }
+
 .transfer-summary, .transfer-actions {
   display: flex;
   align-items: center;
@@ -1785,23 +2294,33 @@ function goToRecords() {
   flex-wrap: wrap;
   gap: 4px;
 }
-.transfer-summary { font-size: 20px; font-weight: 700; }
+
+.transfer-summary {
+  font-size: var(--type-page-title-size, 20px);
+  font-weight: 700;
+}
+
 .transfer-label, .transfer-hint {
   font-weight: 400;
-  font-size: 13px;
+  font-size: var(--type-body-small-size, 13px);
   color: var(--type-secondary-color, #62666f);
 }
+
 .transfer-content button {
   margin: 0;
   padding: 0 8px;
   background: transparent;
-  font-size: 14px;
+  font-size: var(--type-body-size, 14px);
   font-weight: 600;
   line-height: 1.5;
   color: var(--color-brand-600, #b91224);
   min-height: 44px;
-  &::after { border: 0; }
+
+  &::after {
+    border: 0;
+  }
 }
+
 .transfer-content .transfer-pick, .transfer-image {
   width: 100%;
   box-sizing: border-box;
@@ -1809,6 +2328,7 @@ function goToRecords() {
   background: #f7f8fa;
   border-radius: 10px;
 }
+
 .transfer-content .transfer-pick {
   display: flex;
   flex-direction: column;
@@ -1817,11 +2337,24 @@ function goToRecords() {
   gap: 6px;
   border: 1px dashed #a5acb8;
 }
-.transfer-actions { margin-top: -8px; }
-.transfer-actions button { flex: 1; }
-.transfer-error { color: var(--color-brand-600, #b91224); }
 
+.transfer-actions {
+  margin-top: -8px;
+}
 
-.channel-card[disabled] { @include disabled.inset-row; }
-.channel-card[disabled] + .channel-card[disabled] { @include disabled.join-rows; }
+.transfer-actions button {
+  flex: 1;
+}
+
+.transfer-error {
+  color: var(--color-brand-600, #b91224);
+}
+
+.channel-card[disabled] {
+  @include disabled.inset-row;
+}
+
+.channel-card[disabled] + .channel-card[disabled] {
+  @include disabled.join-rows;
+}
 </style>

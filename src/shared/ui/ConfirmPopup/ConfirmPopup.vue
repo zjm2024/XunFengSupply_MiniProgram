@@ -273,14 +273,15 @@ function handleOverlayClick() {
 
 .popup-summary {
   padding-top: 8px;
-  font-size: var(--font-size-base, 14px);
-  line-height: 1.5;
+  font-size: var(--type-body-size, 14px);
+  line-height: var(--type-body-line-height, 22px);
 }
 .summary-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 2px 12px;
   color: var(--text-secondary, #62666F);
 }
 .summary-row + .summary-row {
@@ -288,9 +289,12 @@ function handleOverlayClick() {
 }
 .summary-label {
   flex: 0 0 auto;
-  max-width: 45%;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .summary-value {
+  margin-left: auto;
+  max-width: 100%;
   min-width: 0;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -305,9 +309,9 @@ function handleOverlayClick() {
   color: var(--text-primary, #1B1C20);
 }
 .summary-row.is-primary .summary-value {
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 1.25;
+  font-size: var(--type-page-title-size, 20px);
+  font-weight: var(--font-weight-semibold, 600);
+  line-height: var(--type-page-title-line-height, 28px);
 }
 .summary-note {
   display: block;

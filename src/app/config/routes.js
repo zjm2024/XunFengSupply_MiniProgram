@@ -73,6 +73,7 @@ export const SECURITY = '/subPackages/account/pages/security/index'
 export const FUND_CENTER = '/subPackages/account/pages/fund-center/index'
 export const RECHARGE = '/subPackages/account/pages/recharge/index'
 export const RECHARGE_RECORDS = '/subPackages/account/pages/recharge/records'
+export const RECHARGE_DETAIL = '/subPackages/account/pages/recharge/detail'
 export const FUND_FLOW = '/subPackages/account/pages/fund-flow/index'
 export const CREDIT_FLOW = '/subPackages/account/pages/credit-flow/index'
 export const EXPRESS_FEE_PAY = '/subPackages/account/pages/express-fee/pay'
@@ -81,6 +82,7 @@ export const BILL_LIST = '/subPackages/account/pages/bill/list'
 export const INVOICE_TITLES = '/subPackages/account/pages/invoice/titles'
 export const INVOICE = '/subPackages/account/pages/invoice/index'
 export const WITHDRAWAL = '/subPackages/account/pages/withdrawal/index'
+export const WITHDRAWAL_DETAIL = '/subPackages/account/pages/withdrawal/detail'
 export const WITHDRAWAL_BANK_CARDS = '/subPackages/account/pages/withdrawal/bank-cards'
 export const VOUCHER = '/subPackages/account/pages/voucher/index'
 export const SUB_ACCOUNT_FORM = '/subPackages/account/pages/sub-account/sub-account-form/index'
@@ -122,7 +124,7 @@ export const REGISTERED_ROUTES = Object.freeze([
   ORDER_LIST, ORDER_DETAIL, ORDER_LOGISTICS, PAY_PAGE, FULFILLMENT_SPLIT, APPLY_AFTER_SALE, APPLY_INVENTORY_AFTER_SALE, AFTER_SALE_LIST, AFTER_SALE_DETAIL, CANCEL_ORDER,
   ACCOUNT_CENTER, ACCOUNT_PROFILE, ADDRESS, ADDRESS_FORM, SUB_ACCOUNT, SUB_ACCOUNT_FORM,
   DEALER_INVENTORY, DEALER_INVENTORY_DETAIL, DEALER_INVENTORY_OVERVIEW, DEALER_INVENTORY_LEDGER, SECURITY,
-  FUND_CENTER, RECHARGE, RECHARGE_RECORDS, FUND_FLOW, CREDIT_FLOW, EXPRESS_FEES, EXPRESS_FEE_PAY, BILL_LIST, INVOICE, INVOICE_TITLES, WITHDRAWAL, WITHDRAWAL_BANK_CARDS, VOUCHER, LANGUAGE, SETTINGS, NOTIFICATION_SETTINGS,
+  FUND_CENTER, RECHARGE, RECHARGE_RECORDS, RECHARGE_DETAIL, FUND_FLOW, CREDIT_FLOW, EXPRESS_FEES, EXPRESS_FEE_PAY, BILL_LIST, INVOICE, INVOICE_TITLES, WITHDRAWAL, WITHDRAWAL_DETAIL, WITHDRAWAL_BANK_CARDS, VOUCHER, LANGUAGE, SETTINGS, NOTIFICATION_SETTINGS,
   NEWS, NEWS_DETAIL, MANUAL, MANUAL_PREVIEW, MANUAL_PDF_PREVIEW, MESSAGE, MESSAGE_LIST, MESSAGE_DETAIL, HELP, HELP_DETAIL, ABOUT, COMPANY,
 ])
 
@@ -379,6 +381,14 @@ export const ROUTE_META = Object.freeze({
     requiredPermission: 'BALANCE_VIEW', anyPermission: ['ONLINE_RECHARGE', 'BANK_RECHARGE'],
     owner: null,
   },
+  [RECHARGE_DETAIL]: {
+    title: '充值详情',
+    requireAuth: true,
+    requireSign: true,
+    allowFrozen: true,
+    requiredPermission: 'BALANCE_VIEW',
+    owner: null,
+  },
   [RECHARGE_RECORDS]: {
     title: '充值记录',
     requireAuth: true,
@@ -406,6 +416,7 @@ export const ROUTE_META = Object.freeze({
     owner: null,
   },
   [WITHDRAWAL]: { title: '提现中心', requireAuth: true, requireSign: true, allowFrozen: false, owner: 'main', surface: 'dealer' },
+  [WITHDRAWAL_DETAIL]: { title: '提现明细', requireAuth: true, requireSign: true, allowFrozen: false, owner: 'main', surface: 'dealer' },
   [WITHDRAWAL_BANK_CARDS]: { title: '银行卡管理', requireAuth: true, requireSign: true, allowFrozen: false, owner: 'main', surface: 'dealer' },
   [INVOICE_TITLES]: { title: '发票抬头', requireAuth: true, requireSign: true, allowFrozen: false, owner: null },
   [INVOICE]: {
@@ -821,12 +832,16 @@ export const routes = {
     recharge: ({ orderId, checkoutBatchId, amount, channel, fundAccountCode } = {}) =>
       withQuery(RECHARGE, { orderId, checkoutBatchId, amount, channel, fundAccountCode }),
     rechargeRecords: () => RECHARGE_RECORDS,
+    rechargeDetail: rechargeNo => withQuery(RECHARGE_DETAIL, { rechargeNo }),
     fundFlow: () => FUND_FLOW,
     creditFlow: () => CREDIT_FLOW,
     expressFees: ({ status } = {}) => withQuery(EXPRESS_FEES, { status }),
     expressFeePay: feeId => withQuery(EXPRESS_FEE_PAY, { feeId: assertValidId(feeId, 'account.expressFeePay') }),
     billList: () => BILL_LIST,
     withdrawal: ({ mode } = {}) => withQuery(WITHDRAWAL, { mode }),
+    withdrawalDetail: withdrawalId => withQuery(WITHDRAWAL_DETAIL, {
+      withdrawalId: assertValidId(withdrawalId, 'account.withdrawalDetail'),
+    }),
     withdrawalBankCards: (params = {}) => withQuery(WITHDRAWAL_BANK_CARDS, { selectMode: params.selectMode }),
     withdrawalReceiptPreview: (withdrawalId) => withQuery(MANUAL_PDF_PREVIEW, {
       withdrawalId: assertValidId(withdrawalId, 'account.withdrawalReceiptPreview'),

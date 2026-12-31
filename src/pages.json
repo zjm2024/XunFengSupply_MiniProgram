@@ -304,6 +304,13 @@
                     }
                 },
                 {
+                    "path": "pages/recharge/detail",
+                    "style": {
+                        "navigationStyle": "custom",
+                        "navigationBarTitleText": ""
+                    }
+                },
+                {
                     "path": "pages/recharge/records",
                     "style": {
                         "navigationStyle": "custom",
@@ -339,6 +346,12 @@
                 },
                 {
                     "path": "pages/withdrawal/index",
+                    "style": {
+                        "navigationStyle": "custom"
+                    }
+                },
+                {
+                    "path": "pages/withdrawal/detail",
                     "style": {
                         "navigationStyle": "custom"
                     }

@@ -27,6 +27,7 @@ export async function submitBankRecharge(amount, content) {
 export function normalizeRechargeRecord(source = {}) {
   return {
     rechargeId: String(pick(source, 'rechargeId', '') || ''),
+    refundState: numberOf(source.refundState),
     auditRemark: String(source.auditRemark || ''),
     bonusAmount: numberOf(source.bonusAmount),
     repaidAmount: source.repaidAmount == null ? null : numberOf(source.repaidAmount),
@@ -96,6 +97,22 @@ function normalizePaged(result, mapper) {
     pageSize: numberOf(pick(result, 'pageSize', 20)) || 20,
     totalPages: numberOf(pick(result, 'totalPages', 0)),
   }
+}
+
+/** 只在用户主动刷新时请求原号查退，页面初次加载及恢复保持只读。 */
+export async function getRechargeDetail(rechargeNo, checkRefund = false) {
+  if (!rechargeNo) throw new Error()
+  const result = await dispatch('Finance', 'Mini.RechargeRefundController', checkRefund === true ? 'Refresh' : 'Detail', { rechargeNo })
+  if (result?.record?.rechargeNo !== rechargeNo) throw new Error()
+  return {
+    ...result,
+    record: normalizeRechargeRecord(result.record),
+    canApply: result.canApply === true && Number.isInteger(result.revision),
+  }
+}
+
+export function applyRechargeRefund(rechargeNo, revision) {
+  return dispatch('Finance', 'Mini.RechargeRefundController', 'Apply', { rechargeNo, revision })
 }
 
 export async function getRechargeList(params = {}) {

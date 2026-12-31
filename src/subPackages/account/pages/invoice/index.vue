@@ -59,7 +59,11 @@
             <AppIcon name="chevron-right" :size="16" color="#969AA3" />
           </view>
           <text class="field-label">{{ t('account.invoice.amount') }}</text>
-          <view class="invoice-amount-input"><text>¥</text><input :placeholder-style="$inputPlaceholderStyle" v-model="form.amount" :disabled="submitting" type="digit" maxlength="16" placeholder-class="amount-placeholder"  :placeholder="t('account.invoice.amountPlaceholder')" /></view>
+          <view class="invoice-amount-input">
+            <text>¥</text>
+            <FinanceAmountInput v-model="form.amount" class="invoice-input" :disabled="submitting"
+              :label="t('account.invoice.amountPlaceholder')" :placeholder="t('account.invoice.amountPlaceholder')" />
+          </view>
           <text v-if="formError" class="amount-error">{{ formError }}</text>
         </view>
       </ConfirmPopup>
@@ -90,6 +94,7 @@ import AppPageState from '@/shared/ui/AppPageState/AppPageState.vue'
 import ConfirmPopup from '@/shared/ui/ConfirmPopup/ConfirmPopup.vue'
 import PdfDocument from '@/shared/ui/PdfDocument/PdfDocument.vue'
 import AppButton from '@/shared/ui/AppButton/AppButton.vue'
+import FinanceAmountInput from '../../components/FinanceAmountInput.vue'
 import AppIcon from '@/shared/ui/AppIcon/AppIcon.vue'
 import AppLoadMore from '@/shared/ui/AppLoadMore/AppLoadMore.vue'
 import { formatDateTime } from '@/shared/utils/format.js'
@@ -394,7 +399,11 @@ async function loadPdf() {
 .field-label { display:block; margin:12px 0 8px; font-size:var(--type-body-size,14px); }
 .application-form input { min-height:44px; padding:0 12px; background:var(--bg-secondary,#F6F6F6); border-radius:var(--radius-control,10px); font-size:var(--type-body-size,14px); }
 .invoice-amount-input { display:flex; align-items:center; gap:10px; padding-left:12px; background:var(--bg-secondary,#F6F6F6); border-radius:var(--radius-control,10px); font-size:var(--type-body-size,14px); }
-.invoice-amount-input input { flex:1; min-width:0; }
+.invoice-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+}
 .amount-error { display:block; margin-top:10px; color:var(--primary-color,#D7192D); font-size:var(--type-caption-size,12px); line-height:18px; }
 .title-picker { display:flex; align-items:center; gap:12px; min-height:48px; padding:10px 12px; background:var(--bg-secondary,#F6F6F6); border-radius:var(--radius-control,10px); font-size:var(--type-body-size,14px); }
 .title-picker-copy { flex:1; min-width:0; overflow-wrap:anywhere; }

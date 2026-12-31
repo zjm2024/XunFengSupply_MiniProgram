@@ -33,45 +33,31 @@
               <template #default>
                 <view class="record-grid">
                   <view v-for="record in records" :key="record.rechargeId" class="record-card">
-                    <button class="record-trigger" :aria-expanded="expandedId === record.rechargeId"
-                      :aria-label="t(expandedId === record.rechargeId ? 'account.fundCenter.hideDetails' : 'account.fundCenter.showDetails') + ' ' + money(record.amount)"
-                      @tap="toggleRecord(record.rechargeId)">
+                    <button
+                      class="record-trigger"
+                      :aria-label="t('account.refundDetail.title') + ' ' + money(record.amount)"
+                      @tap="openRecord(record)"
+                    >
                       <view class="method-copy">
-                        <AmountText class="amount-value" :class="{ 'is-received': record.status === 2 }" :text="(record.status === 2 ? '+' : '') + money(record.amount)" />
+                        <AmountText
+                          class="amount-value"
+                          :class="{ 'is-received': record.status === 2 && record.refundState !== 3 }"
+                          :text="(record.status === 2 && record.refundState !== 3 ? '+' : '') + money(record.amount)"
+                        />
                         <text class="record-channel">{{ payMethodText(record.payMethod) }}</text>
-                        <text class="finance-meta">{{ record.createdAt ? formatDateTime(record.createdAt, 'YYYY-MM-DD HH:mm') : '—' }}</text>
+                        <text class="finance-meta">
+                          {{ record.createdAt ? formatDateTime(record.createdAt, 'YYYY-MM-DD HH:mm') : '—' }}
+                        </text>
                       </view>
                       <view class="status-wrap">
-                        <StatusTag variant="dot" :type="statusType(record.status)" :text="record.payMethod === 'offline' && record.status === 3 ? t('account.recharge.rejectedTransfer') : statusText(record.status)" />
-                        <AppIcon :name="expandedId === record.rechargeId ? 'chevron-down' : 'chevron-right'" :size="16" color="#727983" />
+                        <StatusTag
+                          variant="dot"
+                          :type="record.refundState ? 'info' : statusType(record.status)"
+                          :text="recordStatus(record)"
+                        />
+                        <AppIcon name="chevron-right" :size="16" color="#727983" />
                       </view>
                     </button>
-                    <view v-if="expandedId === record.rechargeId" class="record-details">
-                      <text class="finance-title">{{ payMethodText(record.payMethod) }}</text>
-                      <view class="detail-row"><text>{{ t('account.rechargeRecords.number') }}</text><text>{{ record.rechargeNo || '-' }}</text></view>
-                      <view class="detail-row"><text>{{ t('account.rechargeRecords.account') }}</text><text>{{ record.accountId ? t('account.rechargeRecords.accountRef', { id: record.accountId }) : '-' }}</text></view>
-                      <view v-if="record.auditRemark" class="detail-row"><text>{{ record.auditRemark }}</text></view>
-                      <view v-if="record.payMethod === 'offline' && record.status === 3" class="detail-row">
-                        <text>{{ t('account.recharge.resubmitTransfer') }}</text>
-                      </view>
-                      <view v-if="record.bonusAmount > 0" class="detail-row"><text>{{ t('account.recharge.tierGift', { gift: record.bonusAmount }) }}</text></view>
-              <view v-if="record.repaidAmount != null" class="detail-row">
-                <text>{{ t('account.rechargeRecords.repaid') }}</text><text>{{ money(record.repaidAmount) }}</text>
-              </view>
-              <view v-if="record.remainingCash != null" class="detail-row">
-                <text>{{ t('account.rechargeRecords.remainingCash') }}</text><text>{{ money(record.remainingCash) }}</text>
-              </view>
-                      <view v-if="record.transactionId" class="detail-row"><text>{{ t('account.rechargeRecords.transaction') }}</text><text>{{ record.transactionId }}</text></view>
-                      <view v-if="isConfirming(record)" class="recovery-note">
-                        <AppIcon name="refresh" :size="14" />
-                        <text>{{ t('account.rechargeRecords.processingHint') }}</text>
-                      </view>
-                      <view v-if="record.failureMessage" class="recovery-note is-failure">
-                        <AppIcon name="info" :size="14" />
-                        <text>{{ record.failureMessage }}</text>
-                      </view>
-                      <view v-if="record.completedAt" class="detail-row"><text>{{ t('account.rechargeRecords.completedAt') }}</text><text>{{ formatDateTime(record.completedAt) }}</text></view>
-                    </view>
                   </view>
                 </view>
               </template>
@@ -89,6 +75,8 @@
 </template>
 
 <script setup>
+import { navigator } from '@/app/navigation/navigator.js'
+import { routes } from '@/app/config/routes.js'
 import { waitForPaginationResult } from '@/shared/utils/refreshAnimation.js'
 
 import StatusTag from '@/shared/ui/StatusTag/StatusTag.vue'
@@ -109,7 +97,7 @@ import { getRechargeList } from '../../api/settlement.js'
 import { formatDateTime } from '../../../../shared/utils/format.js'
 import { waitForRefreshAnimation } from '../../../../shared/utils/refreshAnimation.js'
 
-const expandedId = ref(null)
+let opening = false
 let requestSequence = 0
 const records = ref([])
 const totalCount = ref(0)
@@ -139,11 +127,27 @@ onHide(invalidateRecords)
 onUnload(invalidateRecords)
 onShow(() => { reload() })
 
-function toggleRecord(id) { expandedId.value = expandedId.value === id ? null : id }
+async function openRecord(record) {
+  if (opening || !record.rechargeNo) return
+  opening = true
+  try {
+    await navigator.navigateTo(routes.account.rechargeDetail(record.rechargeNo))
+  } finally {
+    opening = false
+  }
+}
+
+function recordStatus(record) {
+  if (record.refundState) return t('account.refundDetail.state' + record.refundState)
+  if (record.payMethod === 'offline' && record.status === 3) return t('account.recharge.rejectedTransfer')
+  if (record.status === 4) return t('account.refundDetail.closed')
+  if (isConfirming(record)) return t('account.rechargeRecords.creditProcessing')
+  return statusText(record.status)
+}
 
 async function reload() {
   pageNum.value = 1
-  expandedId.value = null
+  opening = false
   loadingMore.value = false
   records.value = []
   pageState.value = PageStatus.LOADING
@@ -213,7 +217,11 @@ function isConfirming(record) { return Number(record?.status) === 1 }
 
 /** 仅翻译已存在的充值渠道显示名，未知渠道使用通用标题。 */
 function payMethodText(method) {
-  return ({ wechat_native: t('account.recharge.wechatNative'), offline: t('account.rechargeRecords.offline'), wechat: t('account.rechargeRecords.wechat'), alipay: t('account.rechargeRecords.alipay') })[String(method || '').toLowerCase()] || t('account.rechargeRecords.fallback')
+  return ({
+    sqb_wechat: t('account.refundDetail.wechat'),
+    sqb_alipay: t('account.refundDetail.alipay'),
+    sqb_h5: t('account.refundDetail.h5'),
+    wechat_native: t('account.recharge.wechatNative'), offline: t('account.rechargeRecords.offline'), wechat: t('account.rechargeRecords.wechat'), alipay: t('account.rechargeRecords.alipay') })[String(method || '').toLowerCase()] || t('account.rechargeRecords.fallback')
 }
 
 
@@ -236,13 +244,4 @@ function payMethodText(method) {
 .amount-value { font-size: var(--type-money-size, 18px); font-weight: var(--font-weight-bold, 700); font-variant-numeric: tabular-nums; }
 .amount-value.is-received { color: #087853; }
 .status-wrap { display: flex; align-items: center; flex: 0 1 auto; gap: 6px; min-width: 0; }
-.record-details { display: grid; gap: 10px; margin-bottom: 14px; padding: 12px; border-radius: var(--radius-control, 10px); background: var(--surface-page, #f4f5f8); }
-.detail-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; color: var(--type-secondary-color, #62666f); font-size: var(--type-body-size, 14px); line-height: 1.45; overflow-wrap: anywhere; }
-.detail-row > :last-child { color: var(--type-body-color, #1b1c20); text-align: right; }
-.recovery-note { display: flex; align-items: flex-start; gap: 6px; color: #775020; font-size: var(--type-body-small-size, 13px); line-height: 1.5; overflow-wrap: anywhere; }
-.recovery-note.is-failure { color: #a4142c; }
-@media (max-width: 380px) {
-  .detail-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .detail-row > :last-child { text-align: left; }
-}
 </style>

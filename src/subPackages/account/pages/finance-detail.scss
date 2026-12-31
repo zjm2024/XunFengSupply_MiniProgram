@@ -1,0 +1,61 @@
+@import './finance-ui.scss';
+
+// 充值和提现共用金额、状态与键值行的展示层级。
+.finance-detail {
+  width: 100%;
+  max-width: 660px;
+  margin: 0 auto;
+  color: var(--type-body-color, #1b1c20);
+  font-size: var(--type-body-size, 14px);
+  line-height: var(--type-body-line-height, 22px);
+}
+
+.finance-detail .summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0 20px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-color, #eceef1);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.finance-detail .total {
+  margin: 6px 0;
+  font-size: var(--type-money-display-size, 28px);
+  line-height: var(--type-money-display-line-height, 36px);
+  font-weight: var(--font-weight-bold, 700);
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-detail .status {
+  max-width: 100%;
+  font-weight: var(--font-weight-medium, 500);
+}
+
+.finance-detail .line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 8px 0;
+}
+
+.finance-detail .label {
+  color: var(--type-secondary-color, #62666f);
+}
+
+.finance-detail .label,
+.finance-detail .value {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.finance-detail .value {
+  margin-left: auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
